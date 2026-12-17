@@ -498,6 +498,7 @@
       if (kabKotaLoaded) return kabKotaOptions;
       const datalistEl = document.getElementById('indonesiaKabKotaList');
       try {
+        // Mengambil seluruh 38 provinsi & 514 kabupaten/kota resmi dari API publik emsifa
         const provRes = await fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json');
         if (!provRes.ok) throw new Error('Gagal memuat daftar provinsi');
         const provinces = await provRes.json();
@@ -570,14 +571,14 @@
               { value: 'Lainnya', label: 'Lainnya' }
             ]
           },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'dicatat_oleh' }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
       webinar: {
         label: 'Webinar',
         fields: [
           {
-            name: 'brand', label: 'Brand', type: 'select', required: true,
+            name: 'brand', label: 'Brand', type: 'select', required: false,
             options: [
               { value: '', label: '-- Pilih Brand --' },
               { value: 'Dokter Spesial', label: 'Dokter Spesial' },
@@ -586,1296 +587,930 @@
               { value: 'Klinik Ilmiah', label: 'Klinik Ilmiah' }
             ]
           },
-          { name: 'tanggal_pelaksanaan', label: 'Tanggal Pelaksanaan', type: 'date', required: false },
-          { name: 'topik_webinar', label: 'Topik Webinar', type: 'text', required: true, placeholder: 'contoh: Update Tatalaksana Hipertensi' },
-          { name: 'jumlah_skp', label: 'Jumlah SKP', type: 'number', required: false, defaultValue: 0 },
-          { name: 'link_pendaftaran', label: 'Link Pendaftaran', type: 'text', required: false, placeholder: 'https://...' },
-          { name: 'status_webinar', label: 'Status Webinar', type: 'select', required: false, defaultValue: 'Aktif', options: [{ value: 'Aktif', label: 'Aktif' }, { value: 'Selesai', label: 'Selesai' }, { value: 'Batal', label: 'Batal' }] },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'nama_webinar', label: 'Nama Webinar', type: 'text', required: true, placeholder: 'contoh: Update Nyeri Kronis 2026' },
+          { name: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date', required: true, placeholder: '2026-12-20' },
+          { name: 'tanggal_selesai', label: 'Tanggal Selesai / Akhir', type: 'date', required: false, placeholder: '2026-12-21' },
+          { name: 'judul_panggilan', label: 'Judul Panggilan Event', type: 'text', required: true, placeholder: 'contoh: Nyeri Kronis Batch 1' }
         ]
       },
       transaksi: {
         label: 'Transaksi',
         fields: [
           { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'id_webinar', label: 'ID Webinar', type: 'number', required: false, placeholder: 'contoh: 1' },
-          { name: 'topik_webinar', label: 'Topik Webinar', type: 'text', required: true, placeholder: 'Ketik / pilih topik webinar...' },
-          { name: 'brand', label: 'Brand', type: 'select', required: true, options: [
-            { value: '', label: '-- Pilih Brand --' },
-            { value: 'Dokter Spesial', label: 'Dokter Spesial' },
-            { value: 'Dokter Dentist', label: 'Dokter Dentist' },
-            { value: 'Global Pain Academy', label: 'Global Pain Academy' },
-            { value: 'Klinik Ilmiah', label: 'Klinik Ilmiah' }
-          ]},
-          { name: 'tanggal_pelaksanaan', label: 'Tanggal Pelaksanaan', type: 'date', required: false },
-          { name: 'jenis_paket', label: 'Jenis Paket', type: 'text', required: false, placeholder: 'contoh: Paket SKP + Sertifikat' },
-          { name: 'nominal_tagihan', label: 'Nominal Tagihan (Rp)', type: 'text', inputmode: 'numeric', required: true, defaultValue: '0' },
-          { name: 'nominal_terbayar', label: 'Nominal Terbayar (Rp)', type: 'text', inputmode: 'numeric', required: false, defaultValue: '0' },
-          { name: 'sisa_tagihan', label: 'Sisa Tagihan (Rp)', type: 'text', inputmode: 'numeric', required: false, defaultValue: '0' },
-          { name: 'status_transaksi', label: 'Status Transaksi', type: 'select', required: false, defaultValue: 'Belum Lunas', options: [
-            { value: 'Belum Lunas', label: 'Belum Lunas' },
-            { value: 'Lunas', label: 'Lunas' },
-            { value: 'Batal', label: 'Batal' }
-          ]},
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: false, placeholder: 'ID angka webinar' },
+          { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 0' },
+          { name: 'sisa', label: 'Sisa (Rp) - Otomatis', type: 'number', required: false, defaultValue: '0', placeholder: 'Dihitung otomatis' },
+          {
+            name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Belum Lunas',
+            options: [
+              { value: 'Belum Lunas', label: 'Belum Lunas' },
+              { value: 'Lunas', label: 'Lunas' },
+              { value: 'Batal', label: 'Batal' }
+            ]
+          },
+          { name: 'keterangan', label: 'Keterangan (tulis Free SKP jika gratis)', type: 'text', required: false, placeholder: 'Catatan tambahan / Free SKP (opsional)' },
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
       pembayaran: {
         label: 'Pembayaran',
         fields: [
-          { name: 'id_transaksi', label: 'ID Transaksi', type: 'number', required: false, placeholder: 'Opsional' },
-          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'tanggal_bayar', label: 'Tanggal Bayar', type: 'date', required: false },
-          { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false },
-          { name: 'nominal', label: 'Nominal (Rp)', type: 'text', inputmode: 'numeric', required: true, defaultValue: '0' },
-          { name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'select', required: true, options: [
-            { value: '', label: '-- Pilih Metode --' },
-            { value: 'QRIS', label: 'QRIS' },
-            { value: 'Transfer BCA', label: 'Transfer BCA' },
-            { value: 'Transfer Mandiri', label: 'Transfer Mandiri' },
-            { value: 'Transfer BRI', label: 'Transfer BRI' },
-            { value: 'Transfer BNI', label: 'Transfer BNI' },
-            { value: 'Transfer Bank Lain', label: 'Transfer Bank Lain' },
-            { value: 'E-Wallet', label: 'E-Wallet' },
-            { value: 'Tunai', label: 'Tunai' }
-          ]},
-          { name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Aktif', options: [
-            { value: 'Aktif', label: 'Aktif' },
-            { value: 'Batal', label: 'Batal' }
-          ]},
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 6281234567890' },
+          { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
+          { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150.000' },
+          {
+            name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'select', required: false,
+            options: [
+              { value: '', label: '-- Pilih Metode --' },
+              { value: 'QRIS', label: 'QRIS' },
+              { value: 'Transfer BCA', label: 'Transfer BCA' },
+              { value: 'Transfer Mandiri', label: 'Transfer Mandiri' },
+              { value: 'Transfer BRI', label: 'Transfer BRI' },
+              { value: 'Transfer BNI', label: 'Transfer BNI' },
+              { value: 'Transfer Bank Lain', label: 'Transfer Bank Lain' },
+              { value: 'E-Wallet', label: 'E-Wallet' },
+              { value: 'Tunai', label: 'Tunai' },
+              { value: '__LAINNYA__', label: '+ Tambah / Ketik Metode Lain...' }
+            ]
+          },
+          {
+            name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Aktif',
+            options: [{ value: 'Aktif', label: 'Aktif' }, { value: 'Batal', label: 'Batal' }]
+          },
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       }
     };
 
-    const TABLE_PK_MAP = {
-      pelanggan: 'id_pelanggan',
-      webinar: 'id_webinar',
-      transaksi: 'id_transaksi',
-      pembayaran: 'id_pembayaran'
+    const SEARCH_CONFIG = {
+      pelanggan: {
+        title: 'Cari Pelanggan & Input Pembayaran Cepat',
+        placeholder: 'Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email...',
+        btnLabel: 'Cari Pelanggan',
+        columns: ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran']
+      },
+      webinar: {
+        title: 'Cari Data Webinar',
+        placeholder: 'Cari webinar berdasarkan Brand, Nama Webinar, atau Judul Panggilan...',
+        btnLabel: 'Cari Webinar',
+        columns: ['brand', 'nama_webinar', 'judul_panggilan', 'tanggal_mulai']
+      },
+      transaksi: {
+        title: 'Cari Data Transaksi',
+        placeholder: 'Cari transaksi berdasarkan Nomor WA, Status, atau Keterangan...',
+        btnLabel: 'Cari Transaksi',
+        columns: ['nomor_wa', 'status', 'keterangan']
+      },
+      pembayaran: {
+        title: 'Cari Data Pembayaran',
+        placeholder: 'Cari pembayaran berdasarkan Nomor WA, Metode, atau Status...',
+        btnLabel: 'Cari Pembayaran',
+        columns: ['nomor_wa', 'metode_pembayaran', 'status']
+      }
     };
 
-    const CURRENCY_FIELDS = new Set(['nominal', 'nominal_tagihan', 'nominal_terbayar', 'sisa_tagihan']);
+    let currentTab = 'dashboard';
+    let currentTable = 'pelanggan';
+    let currentUserEmail = 'system';
+    let currentRowsCache = [];
+    let editingRowData = null;
+    const PAGE_SIZES = [5, 10, 20, 50, 100];
+    const tablePagerState = { items: [], page: 1, size: 10 };
+    const dashPagerState = { items: [], page: 1, size: 10 };
+    let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
 
-    let currentTable = 'dashboard';
-    let currentRows = [];
-    let currentUser = null;
-    let editingRow = null;
-    let authMode = 'login';
-
-    let cachePelanggan = [];
-    let cacheWebinar = [];
-    let cacheTransaksi = [];
-    let cachePembayaran = [];
-
-    let tablePage = 1;
-    let tablePageSize = 15;
-    let dashPage = 1;
-    let dashPageSize = 15;
-
-    // ================= HELPER FORMAT & PARSE =================
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function parseNumber(val) {
-      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
-      if (!val) return 0;
-      const cleaned = String(val).replace(/[^0-9-]/g, '');
-      const num = parseInt(cleaned, 10);
-      return Number.isNaN(num) ? 0 : num;
-    }
-
-    function formatRupiah(num) {
-      return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
-    }
-
-    function formatInputRupiah(el) {
-      if (!el) return;
-      const raw = parseNumber(el.value);
-      el.value = raw === 0 && el.value.trim() === '' ? '' : raw.toLocaleString('id-ID');
-    }
-
-    function normalizeWa(val) {
-      if (!val) return '';
-      let digits = String(val).replace(/\D/g, '');
-      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-      if (digits.startsWith('8')) digits = '62' + digits;
-      return digits;
-    }
-
-    function parseNikInfo(nikRaw) {
-      const nik = String(nikRaw || '').replace(/\D/g, '');
-      if (nik.length !== 16) return null;
-      let day = parseInt(nik.slice(6, 8), 10);
-      const month = parseInt(nik.slice(8, 10), 10);
-      let yearTwo = parseInt(nik.slice(10, 12), 10);
-      let jk = 'L';
-      if (day > 40) {
-        day -= 40;
-        jk = 'P';
-      }
-      if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-      const now = new Date();
-      const curTwo = now.getFullYear() % 100;
-      const fullYear = yearTwo <= curTwo + 5 ? 2000 + yearTwo : 1900 + yearTwo;
-      let age = now.getFullYear() - fullYear;
-      const mDiff = (now.getMonth() + 1) - month;
-      if (mDiff < 0 || (mDiff === 0 && now.getDate() < day)) age--;
-      return { jk, usia: Math.max(0, age) };
-    }
-
-    function wireNikAutofill(containerEl) {
-      if (!containerEl) return;
-      const nikInput = containerEl.querySelector('[name="nik"]');
-      const jkInput = containerEl.querySelector('[name="jenis_kelamin"]');
-      const usiaInput = containerEl.querySelector('[name="usia"]');
-      if (!nikInput) return;
-      nikInput.addEventListener('input', () => {
-        const info = parseNikInfo(nikInput.value);
-        if (info) {
-          if (jkInput && !jkInput.value) jkInput.value = info.jk;
-          if (usiaInput && !usiaInput.value) usiaInput.value = info.usia;
-        }
-      });
-    }
-
-    function wireCurrencyInputs(containerEl) {
-      if (!containerEl) return;
-      containerEl.querySelectorAll('input[inputmode="numeric"]').forEach(inp => {
-        inp.addEventListener('input', () => {
-          const caretEnd = inp.selectionStart;
-          const prevLen = inp.value.length;
-          const n = parseNumber(inp.value);
-          inp.value = n.toLocaleString('id-ID');
-          const diff = inp.value.length - prevLen;
-          try { inp.setSelectionRange(Math.max(0, caretEnd + diff), Math.max(0, caretEnd + diff)); } catch (_) {}
-        });
-      });
-    }
-
-    function wireTransaksiAutoCalc(containerEl) {
-      if (!containerEl) return;
-      const tagihanEl = containerEl.querySelector('[name="nominal_tagihan"]');
-      const terbayarEl = containerEl.querySelector('[name="nominal_terbayar"]');
-      const sisaEl = containerEl.querySelector('[name="sisa_tagihan"]');
-      const statusEl = containerEl.querySelector('[name="status_transaksi"]');
-      if (!tagihanEl || !terbayarEl || !sisaEl) return;
-
-      const recalc = () => {
-        const tagihan = parseNumber(tagihanEl.value);
-        const terbayar = parseNumber(terbayarEl.value);
-        const sisa = Math.max(0, tagihan - terbayar);
-        sisaEl.value = sisa.toLocaleString('id-ID');
-        if (statusEl && statusEl.value !== 'Batal') {
-          statusEl.value = (tagihan > 0 && terbayar >= tagihan) ? 'Lunas' : 'Belum Lunas';
-        }
-      };
-
-      tagihanEl.addEventListener('input', recalc);
-      terbayarEl.addEventListener('input', recalc);
-    }
-
-    function wireWebinarAutocomplete(containerEl) {
-      if (!containerEl) return;
-      const topikEl = containerEl.querySelector('[name="topik_webinar"]');
-      const idWebEl = containerEl.querySelector('[name="id_webinar"]');
-      const brandEl = containerEl.querySelector('[name="brand"]');
-      const tglEl = containerEl.querySelector('[name="tanggal_pelaksanaan"]');
-      if (!topikEl) return;
-
-      let listEl = containerEl.querySelector('.webinar-suggest');
-      if (!listEl) {
-        const wrap = document.createElement('div');
-        wrap.style.position = 'relative';
-        topikEl.parentNode.insertBefore(wrap, topikEl);
-        wrap.appendChild(topikEl);
-        listEl = document.createElement('div');
-        listEl.className = 'suggest-list webinar-suggest';
-        wrap.appendChild(listEl);
-      }
-
-      const renderSuggest = () => {
-        const q = topikEl.value.trim().toLowerCase();
-        const matches = cacheWebinar.filter(w =>
-          !q ||
-          String(w.topik_webinar || '').toLowerCase().includes(q) ||
-          String(w.brand || '').toLowerCase().includes(q) ||
-          String(w.id_webinar || '').includes(q)
-        ).slice(0, 12);
-
-        if (!matches.length) {
-          listEl.innerHTML = `<div class="suggest-empty">Tidak ada webinar cocok (bisa tetap diketik manual).</div>`;
-        } else {
-          listEl.innerHTML = matches.map(w => `
-            <div class="suggest-item" data-id="${escapeHtml(w.id_webinar)}">
-              <span class="suggest-name">${escapeHtml(w.topik_webinar || '-')}</span>
-              <span class="suggest-meta">ID: ${escapeHtml(w.id_webinar)} • ${escapeHtml(w.brand || '-')} • ${escapeHtml(w.tanggal_pelaksanaan || '-')}</span>
-            </div>
-          `).join('');
-          listEl.querySelectorAll('.suggest-item').forEach(item => {
-            item.addEventListener('mousedown', (e) => {
-              e.preventDefault();
-              const chosen = cacheWebinar.find(x => String(x.id_webinar) === item.dataset.id);
-              if (chosen) {
-                topikEl.value = chosen.topik_webinar || '';
-                if (idWebEl) idWebEl.value = chosen.id_webinar || '';
-                if (brandEl && chosen.brand) brandEl.value = chosen.brand;
-                if (tglEl && chosen.tanggal_pelaksanaan) tglEl.value = chosen.tanggal_pelaksanaan;
-              }
-              listEl.classList.remove('show');
-            });
-          });
-        }
-        listEl.classList.add('show');
-      };
-
-      topikEl.addEventListener('focus', renderSuggest);
-      topikEl.addEventListener('input', renderSuggest);
-      topikEl.addEventListener('blur', () => setTimeout(() => listEl.classList.remove('show'), 150));
-    }
-
-    function renderPager(containerEl, totalItems, page, pageSize, onPageChange, onSizeChange) {
-      if (!containerEl) return;
-      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-      const safePage = Math.min(Math.max(1, page), totalPages);
-      const start = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
-      const end = Math.min(totalItems, safePage * pageSize);
-
-      containerEl.innerHTML = `
-        <div class="pager">
-          <div class="pager-left">
-            <span>Menampilkan ${start}–${end} dari ${totalItems} data</span>
-            <label style="display:inline;margin:0;">Baris/hal:</label>
-            <select class="pager-size">
-              ${[10, 15, 25, 50, 100].map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n}</option>`).join('')}
-            </select>
-          </div>
-          <div class="pager-btns">
-            <button type="button" class="secondary btn-sm pager-prev" ${safePage <= 1 ? 'disabled' : ''}>‹ Prev</button>
-            <span>Hal ${safePage} / ${totalPages}</span>
-            <button type="button" class="secondary btn-sm pager-next" ${safePage >= totalPages ? 'disabled' : ''}>Next ›</button>
-          </div>
-        </div>
-      `;
-      containerEl.querySelector('.pager-prev').addEventListener('click', () => onPageChange(safePage - 1));
-      containerEl.querySelector('.pager-next').addEventListener('click', () => onPageChange(safePage + 1));
-      containerEl.querySelector('.pager-size').addEventListener('change', (e) => onSizeChange(parseInt(e.target.value, 10) || 15));
-    }
-
-    // ================= AUTH =================
+    const sidebar = document.getElementById('sidebar');
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
-    const loginForm = document.getElementById('loginForm');
-    const loginEmail = document.getElementById('loginEmail');
-    const loginPassword = document.getElementById('loginPassword');
-    const passwordFieldGroup = document.getElementById('passwordFieldGroup');
-    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
-    const loginAlert = document.getElementById('loginAlert');
     const authTitle = document.getElementById('authTitle');
-    const authSubtitle = document.getElementById('authSubtitle');
     const tabLoginBtn = document.getElementById('tabLoginBtn');
     const tabRegisterBtn = document.getElementById('tabRegisterBtn');
     const tabForgotBtn = document.getElementById('tabForgotBtn');
+    const passwordFieldGroup = document.getElementById('passwordFieldGroup');
+    const loginForm = document.getElementById('loginForm');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+    const loginAlert = document.getElementById('loginAlert');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
     const userEmailPill = document.getElementById('userEmailPill');
     const logoutBtn = document.getElementById('logoutBtn');
+    const navButtons = document.querySelectorAll('.nav-btn');
+    const dashboardSection = document.getElementById('dashboardSection');
+    const crudSection = document.getElementById('crudSection');
 
-    function setAuthMode(mode) {
+    const dashMetric = document.getElementById('dashMetric');
+    const dashChartMode = document.getElementById('dashChartMode');
+    const dashTargetPct = document.getElementById('dashTargetPct');
+    const refreshDashBtn = document.getElementById('refreshDashBtn');
+    const dashProgMount = document.getElementById('dashProgMount');
+    const statTagihan = document.getElementById('statTagihan');
+    const statTagihanSub = document.getElementById('statTagihanSub');
+    const statTerbayar = document.getElementById('statTerbayar');
+    const statTerbayarSub = document.getElementById('statTerbayarSub');
+    const statSisa = document.getElementById('statSisa');
+    const statSisaSub = document.getElementById('statSisaSub');
+    const statCount = document.getElementById('statCount');
+    const statCountSub = document.getElementById('statCountSub');
+    const dSearch = document.getElementById('dSearch');
+    const dBrand = document.getElementById('dBrand');
+    const dStatus = document.getElementById('dStatus');
+    const dJk = document.getElementById('dJk');
+    const dTglDari = document.getElementById('dTglDari');
+    const dTglSampai = document.getElementById('dTglSampai');
+    const dDataset = document.getElementById('dDataset');
+    const resetDashFilterBtn = document.getElementById('resetDashFilterBtn');
+    const exportDashCsvBtn = document.getElementById('exportDashCsvBtn');
+    const dashHead = document.getElementById('dashHead');
+    const dashBody = document.getElementById('dashBody');
+    const dashPager = document.getElementById('dashPager');
+
+    const quickSearchTitle = document.getElementById('quickSearchTitle');
+    const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
+    const quickPayBody = document.getElementById('quickPayBody');
+    const searchPelangganInput = document.getElementById('searchPelangganInput');
+    const searchPelangganBtn = document.getElementById('searchPelangganBtn');
+    const resetSearchBtn = document.getElementById('resetSearchBtn');
+    const searchResultBox = document.getElementById('searchResultBox');
+    const searchSuggestList = document.getElementById('searchSuggestList');
+    const quickPayAlert = document.getElementById('quickPayAlert');
+    const quickPayForm = document.getElementById('quickPayForm');
+    const qpNomorWa = document.getElementById('qp_nomor_wa');
+    const qpNominal = document.getElementById('qp_nominal');
+    const qpMetodeSelect = document.getElementById('qp_metode_pembayaran');
+    const qpMetodeCustom = document.getElementById('qp_metode_custom');
+    const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
+    const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
+    const tableTitle = document.getElementById('tableTitle');
+    const alertBox = document.getElementById('alertBox');
+    const dataHead = document.getElementById('dataHead');
+    const dataBody = document.getElementById('dataBody');
+    const tablePager = document.getElementById('tablePager');
+    const toggleFormBtn = document.getElementById('toggleFormBtn');
+    const cancelFormBtn = document.getElementById('cancelFormBtn');
+    const addForm = document.getElementById('addForm');
+    const dynamicFields = document.getElementById('dynamicFields');
+    const reloadBtn = document.getElementById('reloadBtn');
+    const tableFilterInput = document.getElementById('tableFilterInput');
+    const schemaHint = document.getElementById('schemaHint');
+    const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const importCsvBtn = document.getElementById('importCsvBtn');
+    const importCsvInput = document.getElementById('importCsvInput');
+    const editModal = document.getElementById('editModal');
+    const editModalTitle = document.getElementById('editModalTitle');
+    const editModalAlert = document.getElementById('editModalAlert');
+    const editForm = document.getElementById('editForm');
+    const editFields = document.getElementById('editFields');
+    const closeEditModalBtn = document.getElementById('closeEditModalBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+    let authMode = 'login';
+    let suggestTimer = null;
+    let suggestItems = [];
+
+    mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+    async function getNextAvailableId(tableName) {
+      const { data, error } = await db.from(tableName).select('id').order('id', { ascending: true });
+      if (error || !data || !data.length) return 1;
+      const usedIds = new Set(data.map(r => Number(r.id)).filter(n => Number.isInteger(n) && n > 0));
+      let nextId = 1;
+      while (usedIds.has(nextId)) nextId++;
+      return nextId;
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+    function setAlert(type, msg) { alertBox.className = `alert ${type}`; alertBox.textContent = msg; }
+    function setQuickPayAlert(type, msg) {
+      if (!msg) { quickPayAlert.className = 'alert hidden'; quickPayAlert.textContent = ''; return; }
+      quickPayAlert.className = `alert ${type}`; quickPayAlert.textContent = msg;
+    }
+    function normalizeWa(val) {
+      let digits = String(val || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      else if (digits.startsWith('8')) digits = '62' + digits;
+      return digits;
+    }
+    function normalizeTimeHHMM(val) {
+      const m = /^(\d{1,2}):(\d{2})/.exec(String(val || '').trim());
+      if (!m) return String(val || '').trim();
+      const hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
+      return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+    function formatRibuan(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    }
+    function parseRibuanToNumber(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? Number(digits) : NaN;
+    }
+    function attachRibuanFormatter(inputEl) {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', () => { inputEl.value = formatRibuan(inputEl.value); });
+      if (inputEl.value) inputEl.value = formatRibuan(inputEl.value);
+    }
+    function syncMetodeSelectWithCustom(selectEl, customEl) {
+      if (!selectEl || !customEl) return;
+      selectEl.addEventListener('change', () => {
+        if (selectEl.value === '__LAINNYA__') { customEl.classList.remove('hidden'); customEl.focus(); }
+        else { customEl.classList.add('hidden'); customEl.value = ''; }
+      });
+    }
+    function parseNikInfo(rawNik) {
+      const nik = String(rawNik || '').replace(/\D/g, '');
+      if (nik.length !== 16) return null;
+      let dd = parseInt(nik.slice(6, 8), 10);
+      const mm = parseInt(nik.slice(8, 10), 10);
+      const yy = parseInt(nik.slice(10, 12), 10);
+      let jenisKelamin = 'L';
+      if (dd > 40) { jenisKelamin = 'P'; dd -= 40; }
+      if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+      const today = new Date();
+      const year = (yy <= (today.getFullYear() % 100) ? 2000 : 1900) + yy;
+      const dob = new Date(year, mm - 1, dd);
+      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) return null;
+      let usia = today.getFullYear() - year;
+      if (today.getMonth() < (mm - 1) || (today.getMonth() === (mm - 1) && today.getDate() < dd)) usia--;
+      return (usia >= 0 && usia <= 120) ? { jenisKelamin, usia } : null;
+    }
+    function toIsoDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+    }
+    function withinDateRange(iso, dari, sampai) {
+      if (!dari && !sampai) return true;
+      if (!iso) return false;
+      if (dari && iso < dari) return false;
+      if (sampai && iso > sampai) return false;
+      return true;
+    }
+    function badgeStatus(st) {
+      const low = String(st || '').toLowerCase();
+      const cls = low === 'lunas' || low === 'aktif' ? 'lunas' : (low === 'batal' ? 'batal' : 'belum');
+      return `<span class="badge ${cls}">${escapeHtml(st || '-')}</span>`;
+    }
+    function renderPager(containerEl, state, onChange) {
+      const total = state.items.length;
+      if (!total) { containerEl.innerHTML = ''; return; }
+      const totalPages = Math.max(1, Math.ceil(total / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
+      const start = (state.page - 1) * state.size;
+      const end = Math.min(start + state.size, total);
+      containerEl.innerHTML = `
+        <div class="pager">
+          <div class="pager-left">
+            <span>Tampil</span>
+            <select data-pager-size>${PAGE_SIZES.map(n => `<option value="${n}" ${n === state.size ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <span>baris · Menampilkan <b>${start + 1}–${end}</b> dari <b>${total}</b> (Hal ${state.page}/${totalPages})</span>
+          </div>
+          <div class="pager-btns">
+            <button type="button" class="secondary btn-sm" data-pager-prev ${state.page <= 1 ? 'disabled' : ''}>‹ Prev</button>
+            <button type="button" class="secondary btn-sm" data-pager-next ${state.page >= totalPages ? 'disabled' : ''}>Next ›</button>
+          </div>
+        </div>`;
+      containerEl.querySelector('[data-pager-size]').addEventListener('change', e => { state.size = Number(e.target.value) || 10; state.page = 1; onChange(); });
+      containerEl.querySelector('[data-pager-prev]').addEventListener('click', () => { if (state.page > 1) { state.page--; onChange(); } });
+      containerEl.querySelector('[data-pager-next]').addEventListener('click', () => { if (state.page < totalPages) { state.page++; onChange(); } });
+    }
+    function formatPesanError(err, ctx = {}, prefix = 'Gagal') {
+      const raw = String((err && err.message) || err || '').trim();
+      const lower = raw.toLowerCase();
+      if (lower.includes('invalid login credentials')) return `${prefix}: Email atau password salah.`;
+      if (lower.includes('duplicate key') && lower.includes('nomor_wa')) return `${prefix}: Nomor WA sudah terdaftar (${ctx.nomor_wa || ''}).`;
+      if (lower.includes('duplicate key')) return `${prefix}: Data duplikat terdeteksi.`;
+      if (lower.includes('failed to fetch')) return `${prefix}: Koneksi jaringan terputus.`;
+      return `${prefix}: ${raw}`;
+    }
+
+    attachRibuanFormatter(qpNominal);
+    syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
+
+    function aktifkanTab(tabName) {
+      currentTab = tabName;
+      sidebar.classList.remove('open');
+      navButtons.forEach(b => b.classList.toggle('active', b.dataset.table === tabName));
+      if (tabName === 'dashboard') {
+        dashboardSection.classList.remove('hidden');
+        crudSection.classList.add('hidden');
+        loadDashboardAll();
+      } else {
+        dashboardSection.classList.add('hidden');
+        crudSection.classList.remove('hidden');
+        currentTable = tabName;
+        updateSearchPanelForTable(tabName);
+        loadTableData(tabName);
+      }
+    }
+    navButtons.forEach(btn => btn.addEventListener('click', () => aktifkanTab(btn.dataset.table)));
+
+    // ================= DASHBOARD =================
+    async function loadDashboardAll() {
+      dashBody.innerHTML = `<tr><td colspan="6" class="empty">Mengambil data dari Supabase...</td></tr>`;
+      const [pelRes, webRes, trxRes, payRes] = await Promise.all([
+        db.from('pelanggan').select('*').order('id', { ascending: true }).limit(2000),
+        db.from('webinar').select('*').order('id', { ascending: true }).limit(1000),
+        db.from('transaksi').select('*').order('id', { ascending: true }).limit(2000),
+        db.from('pembayaran').select('*').order('id', { ascending: true }).limit(2000)
+      ]);
+      dashData.pelanggan = pelRes.data || [];
+      dashData.webinar = webRes.data || [];
+      dashData.transaksi = trxRes.data || [];
+      dashData.pembayaran = payRes.data || [];
+      populateDashBrands();
+      applyDashboardFilters();
+    }
+
+    function populateDashBrands() {
+      const cur = dBrand.value;
+      const set = new Set(['Dokter Spesial', 'Dokter Dentist', 'Global Pain Academy', 'Klinik Ilmiah']);
+      dashData.webinar.forEach(w => { if (w.brand) set.add(String(w.brand).trim()); });
+      dBrand.innerHTML = `<option value="">Semua Brand</option>` +
+        Array.from(set).map(b => `<option value="${escapeHtml(b)}" ${cur === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
+    }
+
+    function applyDashboardFilters() {
+      const q = dSearch.value.trim().toLowerCase();
+      const brand = dBrand.value.trim().toLowerCase();
+      const status = dStatus.value.trim();
+      const jk = dJk.value.trim();
+      const dari = dTglDari.value;
+      const sampai = dTglSampai.value;
+      const dataset = dDataset.value;
+
+      const pelMap = new Map(dashData.pelanggan.map(p => [normalizeWa(p.nomor_wa), p]));
+      const webMap = new Map(dashData.webinar.map(w => [String(w.id), w]));
+
+      const enrichedTrx = dashData.transaksi.map(t => {
+        const p = pelMap.get(normalizeWa(t.nomor_wa)) || {};
+        const w = webMap.get(String(t.webinar_id)) || {};
+        return {
+          ...t, _nama: p.nama_lengkap_gelar || '-', _jk: p.jenis_kelamin || '',
+          _kota: p.kota_domisili || '', _brand: w.brand || '',
+          _judul: w.judul_panggilan || w.nama_webinar || (t.webinar_id ? `Webinar #${t.webinar_id}` : '-'),
+          _tglIso: toIsoDate(t.created_at)
+        };
+      });
+
+      const filteredTrx = enrichedTrx.filter(t => {
+        if (brand && String(t._brand).toLowerCase() !== brand) return false;
+        if (status && String(t.status || '') !== status) return false;
+        if (jk && String(t._jk || '') !== jk) return false;
+        if (!withinDateRange(t._tglIso, dari, sampai)) return false;
+        if (q && ![t.id, t.nomor_wa, t._nama, t._brand, t._judul, t._kota, t.keterangan].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const filteredPel = dashData.pelanggan.filter(p => {
+        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
+        if (!withinDateRange(toIsoDate(p.created_at), dari, sampai)) return false;
+        if (q && ![p.id, p.nomor_wa, p.nik, p.nama_lengkap_gelar, p.kota_domisili, p.asal_instansi, p.label_profesi].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const filteredPay = dashData.pembayaran.filter(pm => {
+        const p = pelMap.get(normalizeWa(pm.nomor_wa)) || {};
+        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
+        if (!withinDateRange(toIsoDate(pm.created_at), dari, sampai)) return false;
+        if (q && ![pm.id, pm.nomor_wa, p.nama_lengkap_gelar, pm.metode_pembayaran, pm.status].join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      }).map(pm => ({ ...pm, _nama: (pelMap.get(normalizeWa(pm.nomor_wa)) || {}).nama_lengkap_gelar || '-', _tglIso: toIsoDate(pm.created_at) }));
+
+      renderDashboardKPIs(filteredTrx);
+      dashPagerState.items = dataset === 'pelanggan' ? filteredPel : (dataset === 'pembayaran' ? filteredPay : filteredTrx);
+      dashPagerState.page = 1;
+      renderDashboardTable();
+    }
+
+    function renderDashboardKPIs(filteredTrx) {
+      let totTagihan = 0, totTerbayar = 0, totSisa = 0, cLunas = 0, cBelum = 0, cAktif = 0;
+      filteredTrx.forEach(t => {
+        if (String(t.status || '').toLowerCase() === 'batal') return;
+        cAktif++;
+        totTagihan += Number(t.total_tagihan || 0);
+        totTerbayar += Number(t.terbayar || 0);
+        totSisa += Number(t.sisa || 0);
+        if (String(t.status || '').toLowerCase() === 'lunas') cLunas++;
+        else cBelum++;
+      });
+      statTagihan.textContent = `Rp ${formatRibuan(totTagihan) || '0'}`;
+      statTagihanSub.textContent = `${cAktif} transaksi aktif`;
+      statTerbayar.textContent = `Rp ${formatRibuan(totTerbayar) || '0'}`;
+      statTerbayarSub.textContent = `${cLunas} transaksi lunas`;
+      statSisa.textContent = `Rp ${formatRibuan(totSisa) || '0'}`;
+      statSisaSub.textContent = `${cBelum} belum lunas`;
+      statCount.textContent = `${dashData.pelanggan.length} / ${dashData.webinar.length}`;
+      statCountSub.textContent = `Total ${dashData.pembayaran.length} baris pembayaran`;
+
+      const metric = dashMetric.value, mode = dashChartMode.value;
+      const targetPct = Math.max(1, Number(dashTargetPct.value || 100));
+      let rawPct = 100, label = 'Terbayar vs Tagihan', sub = `Rp ${formatRibuan(totTerbayar) || '0'} dari Rp ${formatRibuan(totTagihan) || '0'}`;
+      if (metric === 'trx') {
+        rawPct = cAktif > 0 ? Math.round((cLunas / cAktif) * 100) : 100;
+        label = 'Transaksi Lunas vs Aktif';
+        sub = `${cLunas} Lunas dari ${cAktif} Transaksi Aktif`;
+      } else if (metric === 'custom_pct') {
+        const base = totTagihan > 0 ? (totTerbayar / totTagihan) * 100 : 100;
+        rawPct = Math.round((base / targetPct) * 100);
+        label = `Capaian Target (${targetPct}%)`;
+        sub = `Realisasi ${Math.round(base)}% dari target ${targetPct}%`;
+      } else {
+        rawPct = totTagihan > 0 ? Math.round((totTerbayar / totTagihan) * 100) : 100;
+      }
+      const clamped = Math.max(0, Math.min(100, rawPct));
+      const r = 34, circ = 2 * Math.PI * r, offset = circ - (clamped / 100) * circ;
+      const barHtml = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:600;">${escapeHtml(label)} <small style="color:#6b7280;font-weight:400;">(${escapeHtml(sub)})</small></span>
+        <span class="dash-pct">${rawPct}%</span></div><div class="prog-track"><div class="prog-fill" style="width:${clamped}%"></div></div>`;
+      const donutHtml = `<div class="donut-row"><svg width="86" height="86" viewBox="0 0 86 86">
+        <circle cx="43" cy="43" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="9"></circle>
+        <circle cx="43" cy="43" r="${r}" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 43 43)"></circle>
+        <text x="43" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${rawPct}%</text></svg>
+        <div><div style="font-size:14px;font-weight:700;">${escapeHtml(label)}</div>
+        <div style="font-size:13px;color:#6b7280;">${escapeHtml(sub)}</div>
+        <div style="font-size:12px;color:#047857;margin-top:4px;">Lunas: <b>${cLunas}</b> · Belum Lunas: <b>${cBelum}</b></div></div></div>`;
+      dashProgMount.innerHTML = mode === 'donut' ? donutHtml : (mode === 'both' ? donutHtml + barHtml : barHtml);
+    }
+
+    function renderDashboardTable() {
+      const dataset = dDataset.value, items = dashPagerState.items;
+      if (!items.length) {
+        dashHead.innerHTML = `<tr><th>Info</th></tr>`;
+        dashBody.innerHTML = `<tr><td class="empty">Tidak ada data yang cocok dengan filter dashboard.</td></tr>`;
+        dashPager.innerHTML = ''; return;
+      }
+      const start = (dashPagerState.page - 1) * dashPagerState.size;
+      const rows = items.slice(start, start + dashPagerState.size);
+      if (dataset === 'pelanggan') {
+        dashHead.innerHTML = `<tr><th>ID</th><th>Nama</th><th>No. WA</th><th>JK / Usia</th><th>Kota</th><th>Profesi</th></tr>`;
+        dashBody.innerHTML = rows.map(p => `<tr><td>${escapeHtml(p.id)}</td><td><strong>${escapeHtml(p.nama_lengkap_gelar || '-')}</strong></td><td>${escapeHtml(p.nomor_wa || '-')}</td><td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td><td>${escapeHtml(p.kota_domisili || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
+      } else if (dataset === 'pembayaran') {
+        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>No. WA</th><th>Nominal</th><th>Metode</th><th>Status</th></tr>`;
+        dashBody.innerHTML = rows.map(pm => `<tr><td><strong>#${escapeHtml(pm.id)}</strong><br><small style="color:#6b7280">${escapeHtml(pm._tglIso || '-')}</small></td><td>${escapeHtml(pm._nama)}</td><td>${escapeHtml(pm.nomor_wa || '-')}</td><td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td><td>${escapeHtml(pm.metode_pembayaran || '-')}</td><td>${badgeStatus(pm.status || 'Aktif')}</td></tr>`).join('');
+      } else {
+        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>Kegiatan</th><th>Tagihan</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr>`;
+        dashBody.innerHTML = rows.map(t => `<tr><td><strong>#${escapeHtml(t.id)}</strong><br><small style="color:#6b7280">${escapeHtml(t._tglIso || '-')}</small></td><td><strong>${escapeHtml(t._nama)}</strong><br><small style="color:#6b7280">${escapeHtml(t.nomor_wa || '-')}</small></td><td>${escapeHtml(t._judul)}<br><small style="color:#6b7280">${escapeHtml(t._brand || '')}</small></td><td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td><td>${badgeStatus(t.status)}</td></tr>`).join('');
+      }
+      renderPager(dashPager, dashPagerState, renderDashboardTable);
+    }
+
+    function exportDashboardCsv() {
+      const items = dashPagerState.items;
+      if (!items.length) return alert('Tidak ada data terfilter untuk diekspor.');
+      const dataset = dDataset.value;
+      const clean = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const headers = dataset === 'pelanggan'
+        ? ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi']
+        : (dataset === 'pembayaran' ? ['id', '_tglIso', 'nomor_wa', '_nama', 'nominal', 'metode_pembayaran', 'status'] : ['id', '_tglIso', 'nomor_wa', '_nama', '_brand', '_judul', 'total_tagihan', 'terbayar', 'sisa', 'status', 'keterangan']);
+      triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
+    }
+
+    [dashMetric, dashChartMode, dashTargetPct, dBrand, dStatus, dJk, dTglDari, dTglSampai, dDataset].forEach(el => el.addEventListener('change', applyDashboardFilters));
+    dSearch.addEventListener('input', applyDashboardFilters);
+    dashTargetPct.addEventListener('input', applyDashboardFilters);
+    refreshDashBtn.addEventListener('click', loadDashboardAll);
+    exportDashCsvBtn.addEventListener('click', exportDashboardCsv);
+    resetDashFilterBtn.addEventListener('click', () => {
+      dSearch.value = ''; dBrand.value = ''; dStatus.value = ''; dJk.value = '';
+      dTglDari.value = ''; dTglSampai.value = ''; dDataset.value = 'transaksi';
+      dashMetric.value = 'nominal'; dashChartMode.value = 'bar'; dashTargetPct.value = '100';
+      applyDashboardFilters();
+    });
+
+    // ================= QUICK SEARCH & TAMBAH OTOMATIS =================
+    function hideSuggestions() { searchSuggestList.classList.remove('show'); searchSuggestList.innerHTML = ''; suggestItems = []; }
+    function bukaFormTambahPelangganOtomatis(prefillText = '') {
+      aktifkanTab('pelanggan');
+      setTimeout(() => {
+        addForm.classList.add('show');
+        const cleanedDigits = String(prefillText).replace(/\D/g, '');
+        if (cleanedDigits.length >= 8 && document.getElementById('field_nomor_wa')) {
+          document.getElementById('field_nomor_wa').value = normalizeWa(prefillText);
+        } else if (prefillText && document.getElementById('field_nama_lengkap_gelar')) {
+          document.getElementById('field_nama_lengkap_gelar').value = prefillText.trim();
+        }
+        addForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 200);
+    }
+
+    function pilihPelangganUntukBayar(p) {
+      hideSuggestions();
+      searchPelangganInput.value = p.nama_lengkap_gelar || p.nomor_wa || '';
+      qpNomorWa.value = normalizeWa(p.nomor_wa || '');
+      quickPayForm.classList.add('show');
+      searchResultBox.innerHTML = `
+        <div class="pelanggan-info">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <strong>Pelanggan ditemukan:</strong>
+            <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
+          </div>
+          <div class="pelanggan-meta">
+            <div><strong>ID:</strong> ${escapeHtml(p.id)}</div>
+            <div><strong>Nama:</strong> ${escapeHtml(p.nama_lengkap_gelar || '-')}</div>
+            <div><strong>No. WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
+            <div><strong>Profesi:</strong> ${escapeHtml(p.label_profesi || '-')}</div>
+          </div>
+        </div>`;
+      document.getElementById('editPelangganQuickBtn').addEventListener('click', () => openEditModal('pelanggan', p));
+    }
+
+    function updateSearchPanelForTable(tableName) {
+      const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
+      quickSearchTitle.textContent = cfg.title;
+      searchPelangganInput.placeholder = cfg.placeholder;
+      searchPelangganInput.value = '';
+      searchPelangganBtn.textContent = cfg.btnLabel;
+      hideSuggestions();
+      searchResultBox.innerHTML = '';
+      setQuickPayAlert('', '');
+      quickPayForm.classList.remove('show');
+    }
+
+    async function cariPelanggan() {
+      const raw = searchPelangganInput.value.trim();
+      setQuickPayAlert('', '');
+      quickPayForm.classList.remove('show');
+      if (!raw) {
+        searchResultBox.innerHTML = '';
+        if (currentTable !== 'pelanggan') { tableFilterInput.value = ''; applyTableFilter(); }
+        return;
+      }
+      if (currentTable !== 'pelanggan') { tableFilterInput.value = raw; applyTableFilter(); return; }
+      const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
+      const safeRaw = raw.replace(/[%_,]/g, '');
+      const filters = [`nama_lengkap_gelar.ilike.*${safeRaw}*`, `nomor_wa.ilike.*${safeRaw}*`, `nik.ilike.*${safeRaw}*`, `email_plataran.ilike.*${safeRaw}*`];
+      if (waNorm && waNorm !== safeRaw) filters.push(`nomor_wa.ilike.*${waNorm}*`);
+      const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(10);
+      if (error) {
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn"><span>${escapeHtml(formatPesanError(error, {}, 'Gagal mencari'))}</span></div>`;
+        return;
+      }
+      const matches = data || [];
+      if (!matches.length) {
+        searchResultBox.innerHTML = `
+          <div class="pelanggan-info warn">
+            <span>Pelanggan "<b>${escapeHtml(raw)}</b>" tidak ditemukan di database.</span>
+            <button type="button" id="btnAutoTambahPelanggan" class="primary btn-sm">+ Tambah Pelanggan Baru</button>
+          </div>`;
+        document.getElementById('btnAutoTambahPelanggan').addEventListener('click', () => bukaFormTambahPelangganOtomatis(raw));
+        return;
+      }
+      if (matches.length === 1) { pilihPelangganUntukBayar(matches[0]); return; }
+      searchResultBox.innerHTML = `<div class="pelanggan-info"><strong>Ditemukan ${matches.length} pelanggan:</strong>
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
+          ${matches.map((m, idx) => `<button type="button" class="secondary btn-sm" data-pick-idx="${idx}">${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})</button>`).join('')}
+        </div></div>`;
+      searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => btn.addEventListener('click', () => pilihPelangganUntukBayar(matches[Number(btn.dataset.pickIdx)])));
+    }
+
+    searchPelangganBtn.addEventListener('click', cariPelanggan);
+    toggleQuickPayBtn.addEventListener('click', () => { quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none'; });
+    resetSearchBtn.addEventListener('click', () => {
+      searchPelangganInput.value = ''; hideSuggestions(); searchResultBox.innerHTML = '';
+      setQuickPayAlert('', ''); quickPayForm.classList.remove('show'); quickPayForm.reset();
+      tableFilterInput.value = ''; applyTableFilter();
+    });
+    bukaTabPembayaranBtn.addEventListener('click', () => aktifkanTab('pembayaran'));
+    searchPelangganInput.addEventListener('input', () => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(async () => {
+        const q = searchPelangganInput.value.trim();
+        if (q.length < 2) { hideSuggestions(); return; }
+        const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
+        const safeRaw = q.replace(/[%_,]/g, '');
+        const { data } = await db.from(currentTable).select('*').or(cfg.columns.map(c => `${c}.ilike.*${safeRaw}*`).join(',')).limit(6);
+        suggestItems = data || [];
+        if (!suggestItems.length) {
+          searchSuggestList.innerHTML = currentTable === 'pelanggan'
+            ? `<div class="suggest-item" id="suggestAutoAddBtn"><span class="suggest-name" style="color:#059669;">+ Pelanggan "${escapeHtml(q)}" tidak ditemukan. Klik untuk tambah baru</span></div>`
+            : `<div class="suggest-empty">Tidak ada data cocok</div>`;
+          searchSuggestList.classList.add('show');
+          const addBtn = document.getElementById('suggestAutoAddBtn');
+          if (addBtn) addBtn.addEventListener('mousedown', ev => { ev.preventDefault(); hideSuggestions(); bukaFormTambahPelangganOtomatis(q); });
+          return;
+        }
+        searchSuggestList.innerHTML = suggestItems.map((r, i) => `
+          <div class="suggest-item" data-s-idx="${i}">
+            <span class="suggest-name">${escapeHtml(r.nama_lengkap_gelar || r.nama_webinar || r.nomor_wa || '#' + r.id)}</span>
+            <span class="suggest-meta">${escapeHtml(r.nomor_wa || r.brand || r.status || '')}</span>
+          </div>`).join('');
+        searchSuggestList.classList.add('show');
+        searchSuggestList.querySelectorAll('[data-s-idx]').forEach(el => {
+          el.addEventListener('mousedown', ev => {
+            ev.preventDefault();
+            const item = suggestItems[Number(el.dataset.sIdx)];
+            if (currentTable === 'pelanggan') pilihPelangganUntukBayar(item);
+            else { hideSuggestions(); searchPelangganInput.value = item.nama_webinar || item.nomor_wa || ''; tableFilterInput.value = searchPelangganInput.value; applyTableFilter(); }
+          });
+        });
+      }, 250);
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('.search-autocomplete')) hideSuggestions(); });
+
+    quickPayForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
+      if (buildErr) { setQuickPayAlert('error', buildErr); return; }
+      payload.id = await getNextAvailableId('pembayaran');
+      const { error } = await db.from('pembayaran').insert([payload]);
+      if (error) { setQuickPayAlert('error', formatPesanError(error, payload, 'Gagal menyimpan')); return; }
+      quickPayForm.reset(); qpNominal.value = '0'; qpDicatatOleh.value = currentUserEmail;
+      quickPayForm.classList.remove('show');
+      setQuickPayAlert('success', `Pembayaran (ID ${payload.id}) untuk ${payload.nomor_wa} berhasil disimpan.`);
+      aktifkanTab('pembayaran');
+    });
+
+    // ================= TABEL UTAMA CRUD =================
+    function buildPayload(formEl, fields) {
+      const formData = new FormData(formEl);
+      const payload = {};
+      for (const field of fields) {
+        const rawVal = formData.get(field.name);
+        if (rawVal === null || String(rawVal).trim() === '') continue;
+        let trimmed = String(rawVal).trim();
+        if (field.name === 'nomor_wa') trimmed = normalizeWa(trimmed);
+        else if (field.name === 'nik') trimmed = trimmed.replace(/\D/g, '');
+        else if (field.name === 'jam_bayar') trimmed = normalizeTimeHHMM(trimmed);
+        if (field.name === 'metode_pembayaran' && trimmed === '__LAINNYA__') {
+          const customEl = formEl.id === 'quickPayForm' ? qpMetodeCustom : document.getElementById(`field_${field.name}_custom`);
+          const cVal = customEl ? customEl.value.trim() : '';
+          if (!cVal) return { error: 'Ketik metode pembayaran baru terlebih dahulu.' };
+          payload[field.name] = cVal; continue;
+        }
+        const isNum = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
+        if (isNum) {
+          const num = parseRibuanToNumber(trimmed);
+          if (Number.isNaN(num)) return { error: `Kolom "${field.label}" harus berupa angka.` };
+          payload[field.name] = num;
+        } else { payload[field.name] = trimmed; }
+      }
+      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) payload.dicatat_oleh = currentUserEmail;
+      return { payload };
+    }
+
+    function renderFormForTable(tableName) {
+      dynamicFields.innerHTML = '';
+      const schema = TABLE_SCHEMAS[tableName];
+      if (!schema) return;
+      schema.fields.forEach(field => {
+        const wrap = document.createElement('div');
+        const reqMark = field.required ? ' <span class="req">*</span>' : '';
+        const reqAttr = field.required ? 'required' : '';
+        const listAttr = field.list ? `list="${field.list}"` : '';
+        const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue ?? '');
+        if (field.type === 'select') {
+          wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
+            <select id="field_${field.name}" name="${field.name}" ${reqAttr}>
+              ${(field.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(initVal) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+            </select>`;
+        } else {
+          const isCurr = ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name);
+          wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
+            <input id="field_${field.name}" name="${field.name}" type="${isCurr ? 'text' : field.type}" ${isCurr ? 'inputmode="numeric"' : ''} ${listAttr} value="${escapeHtml(initVal)}" placeholder="${escapeHtml(field.placeholder || '')}" ${reqAttr} />`;
+        }
+        dynamicFields.appendChild(wrap);
+        const el = document.getElementById(`field_${field.name}`);
+        if (['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name)) attachRibuanFormatter(el);
+        if (field.name === 'dicatat_oleh') { el.value = currentUserEmail; el.readOnly = true; }
+      });
+      if (tableName === 'pelanggan') {
+        loadIndonesiaKabKota();
+        const nikEl = document.getElementById('field_nik');
+        if (nikEl) nikEl.addEventListener('input', () => {
+          const info = parseNikInfo(nikEl.value);
+          if (info) { document.getElementById('field_jenis_kelamin').value = info.jenisKelamin; document.getElementById('field_usia').value = info.usia; }
+        });
+      }
+      schemaHint.textContent = `Form tabel "${tableName}" siap digunakan (${schema.fields.length} kolom). ID di-generate otomatis mengisi nomor kosong terkecil.`;
+    }
+
+    async function loadTableData(tableName) {
+      currentTable = tableName;
+      tableFilterInput.value = '';
+      tableTitle.textContent = `Data ${TABLE_SCHEMAS[tableName]?.label || tableName}`;
+      addForm.classList.remove('show');
+      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(1000);
+      if (error) {
+        setAlert('error', formatPesanError(error, {}, `Gagal memuat "${tableName}"`));
+        dataBody.innerHTML = `<tr><td class="empty">Terjadi kesalahan.</td></tr>`; return;
+      }
+      currentRowsCache = data || [];
+      tablePagerState.items = currentRowsCache;
+      tablePagerState.page = 1;
+      renderFormForTable(tableName);
+      renderRowsTablePaged();
+      setAlert('success', `Menampilkan ${currentRowsCache.length} total baris (diurutkan ID terkecil ke terbesar) dari tabel "${tableName}".`);
+    }
+
+    function applyTableFilter() {
+      const q = tableFilterInput.value.trim().toLowerCase();
+      tablePagerState.items = !q ? currentRowsCache : currentRowsCache.filter(row => Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q)));
+      tablePagerState.page = 1;
+      renderRowsTablePaged();
+    }
+
+    function renderRowsTablePaged() {
+      const items = tablePagerState.items;
+      if (!items.length) {
+        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
+        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(currentTable)}.</td></tr>`;
+        tablePager.innerHTML = ''; return;
+      }
+      const start = (tablePagerState.page - 1) * tablePagerState.size;
+      const rows = items.slice(start, start + tablePagerState.size);
+      const headers = Object.keys(rows[0]);
+      dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+      dataBody.innerHTML = rows.map((row, idx) => `
+        <tr>
+          <td><div class="row-actions">
+            <button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button>
+            <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
+          </div></td>
+          ${headers.map(h => {
+            let val = row[h];
+            if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && val !== null && val !== '') val = formatRibuan(val);
+            if (h === 'status') return `<td>${badgeStatus(val)}</td>`;
+            return `<td>${escapeHtml(val ?? '')}</td>`;
+          }).join('')}
+        </tr>`).join('');
+      dataBody.querySelectorAll('[data-edit-i]').forEach(btn => btn.addEventListener('click', () => openEditModal(currentTable, rows[Number(btn.dataset.editI)])));
+      dataBody.querySelectorAll('[data-del-i]').forEach(btn => btn.addEventListener('click', () => deleteRowRecord(currentTable, rows[Number(btn.dataset.delI)])));
+      renderPager(tablePager, tablePagerState, renderRowsTablePaged);
+    }
+
+    function openEditModal(tableName, row) {
+      editingRowData = row;
+      editModalAlert.classList.add('hidden');
+      editModalTitle.textContent = `Edit ${TABLE_SCHEMAS[tableName]?.label || tableName} (ID: ${row.id})`;
+      editFields.innerHTML = '';
+      if (tableName === 'pelanggan') loadIndonesiaKabKota();
+      (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
+        const wrap = document.createElement('div');
+        const val = row[f.name] ?? '';
+        const reqAttr = f.required ? 'required' : '';
+        const listAttr = f.list ? `list="${f.list}"` : '';
+        if (f.type === 'select') {
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
+            <select id="edit_${f.name}" name="${f.name}" ${reqAttr}>
+              ${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+            </select>`;
+        } else {
+          const isCurr = ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
+            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" ${listAttr} value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" ${reqAttr} />`;
+        }
+        editFields.appendChild(wrap);
+        if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
+      });
+      editModal.classList.remove('hidden');
+    }
+
+    function closeEditModal() { editModal.classList.add('hidden'); editingRowData = null; }
+    closeEditModalBtn.addEventListener('click', closeEditModal);
+    cancelEditBtn.addEventListener('click', closeEditModal);
+
+    editForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!editingRowData) return;
+      const { payload, error: bErr } = buildPayload(editForm, TABLE_SCHEMAS[currentTable].fields);
+      if (bErr) { editModalAlert.className = 'alert error'; editModalAlert.textContent = bErr; editModalAlert.classList.remove('hidden'); return; }
+      if (currentTable === 'transaksi') {
+        const tot = Number(payload.total_tagihan || 0), byr = Number(payload.terbayar || 0);
+        const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
+        payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+        if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+      }
+      const { error } = await db.from(currentTable).update(payload).eq('id', editingRowData.id);
+      if (error) { editModalAlert.className = 'alert error'; editModalAlert.textContent = formatPesanError(error, payload); editModalAlert.classList.remove('hidden'); return; }
+      closeEditModal(); loadTableData(currentTable);
+    });
+
+    async function deleteRowRecord(tableName, row) {
+      if (!window.confirm(`Yakin ingin menghapus data ID ${row.id} dari tabel "${tableName}"?`)) return;
+      const { error } = await db.from(tableName).delete().eq('id', row.id);
+      if (error) return setAlert('error', formatPesanError(error, row, 'Gagal menghapus'));
+      loadTableData(tableName);
+    }
+
+    addForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const { payload, error: bErr } = buildPayload(addForm, TABLE_SCHEMAS[currentTable].fields);
+      if (bErr) return setAlert('error', bErr);
+      if (currentTable === 'transaksi') {
+        const tot = Number(payload.total_tagihan || 0), byr = Number(payload.terbayar || 0);
+        const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
+        payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+        if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+      }
+      payload.id = await getNextAvailableId(currentTable);
+      const { error } = await db.from(currentTable).insert([payload]);
+      if (error) return setAlert('error', formatPesanError(error, payload, 'Gagal menambah'));
+      addForm.reset(); addForm.classList.remove('show');
+      await loadTableData(currentTable);
+      setAlert('success', `Data berhasil disimpan pada ID ${payload.id} (otomatis mengisi nomor kosong terkecil).`);
+    });
+
+    toggleFormBtn.addEventListener('click', () => addForm.classList.toggle('show'));
+    cancelFormBtn.addEventListener('click', () => { addForm.classList.remove('show'); addForm.reset(); });
+    reloadBtn.addEventListener('click', () => loadTableData(currentTable));
+    tableFilterInput.addEventListener('input', applyTableFilter);
+
+    // ================= CSV EXPORT / IMPORT =================
+    function triggerCsvDownload(filename, csvText) {
+      const blob = new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    }
+    downloadTemplateBtn.addEventListener('click', () => triggerCsvDownload(`template_${currentTable}.csv`, TABLE_SCHEMAS[currentTable].fields.map(f => f.name).join(',') + '\n'));
+    exportCsvBtn.addEventListener('click', () => {
+      if (!currentRowsCache.length) return setAlert('error', 'Tidak ada data untuk diekspor.');
+      const headers = Object.keys(currentRowsCache[0]);
+      const clean = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      triggerCsvDownload(`export_${currentTable}.csv`, [headers.join(','), ...currentRowsCache.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
+    });
+    importCsvBtn.addEventListener('click', () => { importCsvInput.value = ''; importCsvInput.click(); });
+    importCsvInput.addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const lines = (await file.text()).replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return setAlert('error', 'File CSV kosong.');
+      const delim = lines[0].includes(';') ? ';' : ',';
+      const headers = lines[0].split(delim).map(h => h.replace(/^"|"$/g, '').trim());
+      const allowed = new Set(TABLE_SCHEMAS[currentTable].fields.map(f => f.name));
+      const { data: existing } = await db.from(currentTable).select('id');
+      const usedIds = new Set((existing || []).map(r => Number(r.id)).filter(n => n > 0));
+      let nextId = 1;
+      const allocId = () => { while (usedIds.has(nextId)) nextId++; usedIds.add(nextId); return nextId++; };
+      const payloads = lines.slice(1).map(line => {
+        const vals = line.split(delim).map(v => v.replace(/^"|"$/g, '').trim());
+        const obj = {};
+        headers.forEach((h, i) => { if (allowed.has(h) && vals[i]) obj[h] = vals[i]; });
+        if (Object.keys(obj).length > 0) obj.id = allocId();
+        return obj;
+      }).filter(o => Object.keys(o).length > 0);
+      if (!payloads.length) return setAlert('error', 'Tidak ada baris valid.');
+      const { error } = await db.from(currentTable).insert(payloads);
+      if (error) return setAlert('error', formatPesanError(error, payloads[0], 'Gagal impor'));
+      loadTableData(currentTable);
+    });
+
+    // ================= AUTH =================
+    function setAuthMode(mode, msg, type = 'error') {
       authMode = mode;
-      loginAlert.classList.add('hidden');
       tabLoginBtn.classList.toggle('active', mode === 'login');
       tabRegisterBtn.classList.toggle('active', mode === 'register');
       tabForgotBtn.classList.toggle('active', mode === 'forgot');
-
-      if (mode === 'login') {
-        authTitle.textContent = 'Login Sistem Data Event';
-        authSubtitle.textContent = 'Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.';
-        passwordFieldGroup.classList.remove('hidden');
-        loginPassword.required = true;
-        loginSubmitBtn.textContent = 'Masuk';
-      } else if (mode === 'register') {
-        authTitle.textContent = 'Daftar Akun Baru';
-        authSubtitle.textContent = 'Buat akun baru untuk mengakses sistem data event.';
-        passwordFieldGroup.classList.remove('hidden');
-        loginPassword.required = true;
-        loginSubmitBtn.textContent = 'Daftar Akun';
-      } else {
-        authTitle.textContent = 'Lupa Password';
-        authSubtitle.textContent = 'Masukkan email terdaftar untuk menerima tautan reset password.';
-        passwordFieldGroup.classList.add('hidden');
-        loginPassword.required = false;
-        loginSubmitBtn.textContent = 'Kirim Link Reset';
-      }
+      passwordFieldGroup.classList.toggle('hidden', mode === 'forgot');
+      loginPassword.required = mode !== 'forgot';
+      authTitle.textContent = mode === 'login' ? 'Login Sistem Data Event' : (mode === 'register' ? 'Daftar Akun Baru' : 'Lupa Password');
+      loginSubmitBtn.textContent = mode === 'login' ? 'Masuk' : (mode === 'register' ? 'Daftar Akun' : 'Kirim Link Reset');
+      if (msg) { loginAlert.className = `alert ${type}`; loginAlert.textContent = msg; loginAlert.classList.remove('hidden'); }
+      else loginAlert.classList.add('hidden');
     }
-
-    function showLoginAlert(msg, type = 'error') {
-      loginAlert.textContent = msg;
-      loginAlert.className = `alert ${type}`;
-      loginAlert.classList.remove('hidden');
-    }
-
     tabLoginBtn.addEventListener('click', () => setAuthMode('login'));
     tabRegisterBtn.addEventListener('click', () => setAuthMode('register'));
     tabForgotBtn.addEventListener('click', () => setAuthMode('forgot'));
 
-    function syncDicatatOlehDefaults(email) {
-      const actor = email || 'system';
-      const qpDicatat = document.getElementById('qp_dicatat_oleh');
-      if (qpDicatat) qpDicatat.value = actor;
-      Object.values(TABLE_SCHEMAS).forEach(schema => {
-        const f = schema.fields.find(x => x.name === 'dicatat_oleh');
-        if (f) f.defaultValue = actor;
-      });
-    }
-
-    function showApp(session) {
-      currentUser = session.user;
-      userEmailPill.textContent = currentUser.email || 'Akun aktif';
-      syncDicatatOlehDefaults(currentUser.email);
+    async function showApp(session) {
+      currentUserEmail = session?.user?.email || 'system';
+      userEmailPill.textContent = currentUserEmail;
+      qpDicatatOleh.value = currentUserEmail;
       loginView.classList.add('hidden');
       appView.classList.remove('hidden');
       loadIndonesiaKabKota();
-      switchMenu('dashboard');
+      aktifkanTab('dashboard');
     }
-
-    function showLogin() {
-      currentUser = null;
-      appView.classList.add('hidden');
-      loginView.classList.remove('hidden');
-      setAuthMode('login');
-    }
-
-    loginForm.addEventListener('submit', async (e) => {
+    loginForm.addEventListener('submit', async e => {
       e.preventDefault();
-      loginAlert.classList.add('hidden');
-      const email = loginEmail.value.trim();
-      const password = loginPassword.value;
-      loginSubmitBtn.disabled = true;
-      loginSubmitBtn.textContent = 'Memproses...';
-
-      try {
-        if (authMode === 'login') {
-          const { data, error } = await db.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          if (data.session) showApp(data.session);
-        } else if (authMode === 'register') {
-          const { data, error } = await db.auth.signUp({ email, password });
-          if (error) throw error;
-          if (data.session) {
-            showApp(data.session);
-          } else {
-            showLoginAlert('Pendaftaran berhasil. Silakan cek email untuk verifikasi akun.', 'success');
-          }
-        } else {
-          const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
-          if (error) throw error;
-          showLoginAlert('Link reset password telah dikirim ke email Anda.', 'success');
-        }
-      } catch (err) {
-        showLoginAlert(err.message || 'Proses autentikasi gagal.', 'error');
-      } finally {
-        loginSubmitBtn.disabled = false;
-        setAuthMode(authMode);
-      }
-    });
-
-    logoutBtn.addEventListener('click', async () => {
-      await db.auth.signOut();
-      showLogin();
-    });
-
-    // ================= NAVIGATION & SIDEBAR =================
-    const menuNav = document.getElementById('menuNav');
-    const sidebar = document.getElementById('sidebar');
-    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-    const dashboardSection = document.getElementById('dashboardSection');
-    const crudSection = document.getElementById('crudSection');
-
-    mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
-
-    menuNav.addEventListener('click', (e) => {
-      const btn = e.target.closest('.nav-btn');
-      if (!btn) return;
-      switchMenu(btn.dataset.table);
-      sidebar.classList.remove('open');
-    });
-
-    function switchMenu(target) {
-      currentTable = target;
-      menuNav.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.table === target));
-      if (target === 'dashboard') {
-        dashboardSection.classList.remove('hidden');
-        crudSection.classList.add('hidden');
-        loadAllCachesAndDashboard();
+      const email = loginEmail.value.trim(), password = loginPassword.value;
+      if (authMode === 'forgot') {
+        const { error } = await db.auth.resetPasswordForEmail(email);
+        setAuthMode('forgot', error ? formatPesanError(error) : 'Link reset terkirim.', error ? 'error' : 'success');
+      } else if (authMode === 'register') {
+        const { data, error } = await db.auth.signUp({ email, password });
+        if (error) return setAuthMode('register', formatPesanError(error));
+        if (data?.session) showApp(data.session);
+        else setAuthMode('login', 'Akun terdaftar. Silakan cek email lalu login.', 'success');
       } else {
-        dashboardSection.classList.add('hidden');
-        crudSection.classList.remove('hidden');
-        tablePage = 1;
-        document.getElementById('tableFilterInput').value = '';
-        initCrudView(target);
-      }
-    }
-
-    // ================= CACHE & DASHBOARD =================
-    async function fetchAllTables() {
-      const [pRes, wRes, tRes, bRes] = await Promise.all([
-        db.from('pelanggan').select('*').order('id_pelanggan', { ascending: false }),
-        db.from('webinar').select('*').order('id_webinar', { ascending: false }),
-        db.from('transaksi').select('*').order('id_transaksi', { ascending: false }),
-        db.from('pembayaran').select('*').order('id_pembayaran', { ascending: false })
-      ]);
-      if (pRes.error) throw pRes.error;
-      if (wRes.error) throw wRes.error;
-      if (tRes.error) throw tRes.error;
-      if (bRes.error) throw bRes.error;
-      cachePelanggan = pRes.data || [];
-      cacheWebinar = wRes.data || [];
-      cacheTransaksi = tRes.data || [];
-      cachePembayaran = bRes.data || [];
-    }
-
-    async function loadAllCachesAndDashboard() {
-      try {
-        await fetchAllTables();
-        renderDashboard();
-      } catch (err) {
-        document.getElementById('dashBody').innerHTML = `<tr><td class="empty">Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`;
-      }
-    }
-
-    function getFilteredDashboardData() {
-      const q = (document.getElementById('dSearch')?.value || '').trim().toLowerCase();
-      const brand = document.getElementById('dBrand')?.value || '';
-      const status = document.getElementById('dStatus')?.value || '';
-      const jk = document.getElementById('dJk')?.value || '';
-      const tglDari = document.getElementById('dTglDari')?.value || '';
-      const tglSampai = document.getElementById('dTglSampai')?.value || '';
-      const dataset = document.getElementById('dDataset')?.value || 'transaksi';
-
-      const pelangganByWa = new Map();
-      cachePelanggan.forEach(p => pelangganByWa.set(normalizeWa(p.nomor_wa), p));
-
-      const filteredTrx = cacheTransaksi.filter(t => {
-        const p = pelangganByWa.get(normalizeWa(t.nomor_wa)) || {};
-        if (brand && String(t.brand || '') !== brand) return false;
-        if (status && String(t.status_transaksi || '') !== status) return false;
-        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
-        const tgl = String(t.tanggal_pelaksanaan || '');
-        if (tglDari && tgl && tgl < tglDari) return false;
-        if (tglSampai && tgl && tgl > tglSampai) return false;
-        if (q) {
-          const hay = `${t.id_transaksi || ''} ${t.nomor_wa || ''} ${p.nama_lengkap_gelar || ''} ${t.topik_webinar || ''} ${t.brand || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      const filteredPelanggan = cachePelanggan.filter(p => {
-        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
-        if (q) {
-          const hay = `${p.id_pelanggan || ''} ${p.nomor_wa || ''} ${p.nik || ''} ${p.nama_lengkap_gelar || ''} ${p.email_plataran || ''} ${p.kota_domisili || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      const filteredPembayaran = cachePembayaran.filter(b => {
-        const p = pelangganByWa.get(normalizeWa(b.nomor_wa)) || {};
-        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
-        const tgl = String(b.tanggal_bayar || '');
-        if (tglDari && tgl && tgl < tglDari) return false;
-        if (tglSampai && tgl && tgl > tglSampai) return false;
-        if (q) {
-          const hay = `${b.id_pembayaran || ''} ${b.id_transaksi || ''} ${b.nomor_wa || ''} ${p.nama_lengkap_gelar || ''} ${b.metode_pembayaran || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      return { dataset, filteredTrx, filteredPelanggan, filteredPembayaran, pelangganByWa };
-    }
-
-    function renderDashboard() {
-      const { dataset, filteredTrx, filteredPelanggan, filteredPembayaran, pelangganByWa } = getFilteredDashboardData();
-
-      let totalTagihan = 0;
-      let totalTerbayar = 0;
-      let totalSisa = 0;
-      let countAktif = 0;
-      let countLunas = 0;
-      let countBelum = 0;
-
-      filteredTrx.forEach(t => {
-        const isBatal = String(t.status_transaksi || '').toLowerCase() === 'batal';
-        const tag = parseNumber(t.nominal_tagihan);
-        const bay = parseNumber(t.nominal_terbayar);
-        const sis = t.sisa_tagihan !== undefined && t.sisa_tagihan !== null && t.sisa_tagihan !== ''
-          ? parseNumber(t.sisa_tagihan)
-          : Math.max(0, tag - bay);
-
-        if (!isBatal) {
-          countAktif++;
-          totalTagihan += tag;
-          totalTerbayar += bay;
-          totalSisa += sis;
-          if (String(t.status_transaksi || '').toLowerCase() === 'lunas' || (tag > 0 && bay >= tag)) {
-            countLunas++;
-          } else {
-            countBelum++;
-          }
-        }
-      });
-
-      document.getElementById('statTagihan').textContent = formatRupiah(totalTagihan);
-      document.getElementById('statTagihanSub').textContent = `${countAktif} transaksi aktif`;
-      document.getElementById('statTerbayar').textContent = formatRupiah(totalTerbayar);
-      document.getElementById('statTerbayarSub').textContent = `${countLunas} transaksi lunas`;
-      document.getElementById('statSisa').textContent = formatRupiah(totalSisa);
-      document.getElementById('statSisaSub').textContent = `${countBelum} belum lunas`;
-      document.getElementById('statCount').textContent = `${cachePelanggan.length} / ${cacheWebinar.length}`;
-      document.getElementById('statCountSub').textContent = `${filteredPembayaran.length} catatan pembayaran`;
-
-      // Progres & Grafik
-      const metric = document.getElementById('dashMetric')?.value || 'nominal';
-      const chartMode = document.getElementById('dashChartMode')?.value || 'bar';
-      const targetPct = Math.max(1, parseFloat(document.getElementById('dashTargetPct')?.value) || 100);
-
-      let pct = 0;
-      let labelText = '';
-      if (metric === 'nominal') {
-        pct = totalTagihan > 0 ? Math.min(100, Math.round((totalTerbayar / totalTagihan) * 100)) : 0;
-        labelText = `Terbayar ${formatRupiah(totalTerbayar)} dari Tagihan ${formatRupiah(totalTagihan)}`;
-      } else if (metric === 'trx') {
-        pct = countAktif > 0 ? Math.min(100, Math.round((countLunas / countAktif) * 100)) : 0;
-        labelText = `Lunas ${countLunas} dari ${countAktif} transaksi aktif`;
-      } else {
-        const rawPct = totalTagihan > 0 ? (totalTerbayar / totalTagihan) * 100 : 0;
-        pct = Math.min(100, Math.round((rawPct / targetPct) * 100));
-        labelText = `Capaian terhadap target ${targetPct}% (${rawPct.toFixed(1)}% realisasi)`;
-      }
-
-      const donutRadius = 26;
-      const circ = 2 * Math.PI * donutRadius;
-      const dashOffset = circ * (1 - pct / 100);
-
-      const donutHtml = `
-        <div class="donut-row">
-          <svg width="68" height="68" viewBox="0 0 68 68">
-            <circle cx="34" cy="34" r="${donutRadius}" fill="none" stroke="#e5e7eb" stroke-width="8"></circle>
-            <circle cx="34" cy="34" r="${donutRadius}" fill="none" stroke="#059669" stroke-width="8"
-              stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"
-              transform="rotate(-90 34 34)" stroke-linecap="round"></circle>
-            <text x="34" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">${pct}%</text>
-          </svg>
-          <div>
-            <div style="font-weight:700;font-size:14px;">${escapeHtml(labelText)}</div>
-            <div style="font-size:12px;color:#6b7280;">Sisa tagihan: ${formatRupiah(totalSisa)}</div>
-          </div>
-        </div>
-      `;
-
-      const barHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <span style="font-size:13px;font-weight:600;">${escapeHtml(labelText)}</span>
-          <span class="dash-pct">${pct}%</span>
-        </div>
-        <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
-      `;
-
-      document.getElementById('dashProgMount').innerHTML =
-        chartMode === 'donut' ? donutHtml : chartMode === 'both' ? (donutHtml + barHtml) : barHtml;
-
-      // Tabel Dashboard
-      const headEl = document.getElementById('dashHead');
-      const bodyEl = document.getElementById('dashBody');
-      const pagerEl = document.getElementById('dashPager');
-
-      let rows = [];
-      let cols = [];
-
-      if (dataset === 'pelanggan') {
-        rows = filteredPelanggan;
-        cols = [
-          { key: 'id_pelanggan', label: 'ID' },
-          { key: 'nomor_wa', label: 'Nomor WA' },
-          { key: 'nama_lengkap_gelar', label: 'Nama Lengkap' },
-          { key: 'jenis_kelamin', label: 'JK' },
-          { key: 'kota_domisili', label: 'Kota/Kab' },
-          { key: 'label_profesi', label: 'Profesi' },
-          { key: 'lead_source', label: 'Lead Source' }
-        ];
-      } else if (dataset === 'pembayaran') {
-        rows = filteredPembayaran;
-        cols = [
-          { key: 'id_pembayaran', label: 'ID Bayar' },
-          { key: 'id_transaksi', label: 'ID Trx' },
-          { key: 'nomor_wa', label: 'Nomor WA' },
-          { key: 'tanggal_bayar', label: 'Tanggal' },
-          { key: 'jam_bayar', label: 'Jam' },
-          { key: 'nominal', label: 'Nominal', fmt: v => formatRupiah(parseNumber(v)) },
-          { key: 'metode_pembayaran', label: 'Metode' },
-          { key: 'status', label: 'Status' }
-        ];
-      } else {
-        rows = filteredTrx;
-        cols = [
-          { key: 'id_transaksi', label: 'ID Trx' },
-          { key: 'nomor_wa', label: 'Nomor WA' },
-          { key: '_nama', label: 'Nama Pelanggan', getter: r => (pelangganByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || '-') },
-          { key: 'brand', label: 'Brand' },
-          { key: 'topik_webinar', label: 'Topik Webinar' },
-          { key: 'nominal_tagihan', label: 'Tagihan', fmt: v => formatRupiah(parseNumber(v)) },
-          { key: 'nominal_terbayar', label: 'Terbayar', fmt: v => formatRupiah(parseNumber(v)) },
-          { key: 'sisa_tagihan', label: 'Sisa', fmt: v => formatRupiah(parseNumber(v)) },
-          { key: 'status_transaksi', label: 'Status', badge: true }
-        ];
-      }
-
-      headEl.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr>`;
-
-      if (!rows.length) {
-        bodyEl.innerHTML = `<tr><td colspan="${cols.length}" class="empty">Tidak ada data sesuai filter.</td></tr>`;
-        renderPager(pagerEl, 0, 1, dashPageSize, () => {}, () => {});
-        return;
-      }
-
-      const totalPages = Math.max(1, Math.ceil(rows.length / dashPageSize));
-      dashPage = Math.min(Math.max(1, dashPage), totalPages);
-      const slice = rows.slice((dashPage - 1) * dashPageSize, dashPage * dashPageSize);
-
-      bodyEl.innerHTML = slice.map(r => {
-        const tds = cols.map(c => {
-          const rawVal = c.getter ? c.getter(r) : r[c.key];
-          if (c.badge) {
-            const st = String(rawVal || '').toLowerCase();
-            const cls = st.includes('lunas') && !st.includes('belum') ? 'lunas' : st.includes('batal') ? 'batal' : 'belum';
-            return `<td><span class="badge ${cls}">${escapeHtml(rawVal || '-')}</span></td>`;
-          }
-          const text = c.fmt ? c.fmt(rawVal) : (rawVal ?? '');
-          return `<td>${escapeHtml(text)}</td>`;
-        }).join('');
-        return `<tr>${tds}</tr>`;
-      }).join('');
-
-      renderPager(
-        pagerEl,
-        rows.length,
-        dashPage,
-        dashPageSize,
-        (p) => { dashPage = p; renderDashboard(); },
-        (s) => { dashPageSize = s; dashPage = 1; renderDashboard(); }
-      );
-    }
-
-    ['dSearch', 'dBrand', 'dStatus', 'dJk', 'dTglDari', 'dTglSampai', 'dDataset', 'dashMetric', 'dashChartMode', 'dashTargetPct']
-      .forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', () => { dashPage = 1; renderDashboard(); });
-      });
-
-    document.getElementById('refreshDashBtn').addEventListener('click', loadAllCachesAndDashboard);
-    document.getElementById('resetDashFilterBtn').addEventListener('click', () => {
-      ['dSearch', 'dBrand', 'dStatus', 'dJk', 'dTglDari', 'dTglSampai'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-      dashPage = 1;
-      renderDashboard();
-    });
-
-    document.getElementById('exportDashCsvBtn').addEventListener('click', () => {
-      const { dataset, filteredTrx, filteredPelanggan, filteredPembayaran } = getFilteredDashboardData();
-      const data = dataset === 'pelanggan' ? filteredPelanggan : dataset === 'pembayaran' ? filteredPembayaran : filteredTrx;
-      exportRowsToCsv(data, `dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`);
-    });
-
-    // ================= CRUD & QUICK PAY =================
-    const alertBox = document.getElementById('alertBox');
-    const dataHead = document.getElementById('dataHead');
-    const dataBody = document.getElementById('dataBody');
-    const tableTitle = document.getElementById('tableTitle');
-    const schemaHint = document.getElementById('schemaHint');
-    const addForm = document.getElementById('addForm');
-    const dynamicFields = document.getElementById('dynamicFields');
-    const toggleFormBtn = document.getElementById('toggleFormBtn');
-    const cancelFormBtn = document.getElementById('cancelFormBtn');
-    const reloadBtn = document.getElementById('reloadBtn');
-
-    function setAlert(msg, type = 'info') {
-      alertBox.textContent = msg;
-      alertBox.className = `alert ${type}`;
-    }
-
-    function buildFieldHtml(field, prefix = 'add_', value = '') {
-      const id = `${prefix}${field.name}`;
-      const reqStar = field.required ? ' <span class="req">*</span>' : '';
-      const reqAttr = field.required ? 'required' : '';
-      const listAttr = field.list ? `list="${escapeHtml(field.list)}"` : '';
-      const inputModeAttr = field.inputmode ? `inputmode="${escapeHtml(field.inputmode)}"` : '';
-      const placeholderAttr = field.placeholder ? `placeholder="${escapeHtml(field.placeholder)}"` : '';
-
-      let displayVal = value !== undefined && value !== null ? value : (field.defaultValue ?? '');
-      if (CURRENCY_FIELDS.has(field.name) && displayVal !== '') {
-        displayVal = parseNumber(displayVal).toLocaleString('id-ID');
-      }
-
-      if (field.type === 'select') {
-        const opts = (field.options || []).map(o =>
-          `<option value="${escapeHtml(o.value)}" ${String(displayVal) === String(o.value) ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
-        ).join('');
-        return `<div><label for="${id}">${escapeHtml(field.label)}${reqStar}</label><select id="${id}" name="${field.name}" ${reqAttr}>${opts}</select></div>`;
-      }
-
-      return `
-        <div>
-          <label for="${id}">${escapeHtml(field.label)}${reqStar}</label>
-          <input id="${id}" name="${field.name}" type="${field.type || 'text'}" value="${escapeHtml(displayVal)}" ${reqAttr} ${listAttr} ${inputModeAttr} ${placeholderAttr} />
-        </div>
-      `;
-    }
-
-    function initCrudView(tableName) {
-      const schema = TABLE_SCHEMAS[tableName];
-      if (!schema) return;
-      tableTitle.textContent = `Data ${schema.label}`;
-      schemaHint.textContent = `Tabel aktif: ${tableName} • Primary Key: ${TABLE_PK_MAP[tableName]}`;
-      addForm.classList.remove('show');
-      dynamicFields.innerHTML = schema.fields.map(f => buildFieldHtml(f, 'add_')).join('');
-      wireNikAutofill(addForm);
-      wireCurrencyInputs(addForm);
-      wireTransaksiAutoCalc(addForm);
-      wireWebinarAutocomplete(addForm);
-      loadTableData(tableName);
-    }
-
-    async function getNextGapId(tableName) {
-      const pk = TABLE_PK_MAP[tableName];
-      const { data, error } = await db.from(tableName).select(pk);
-      if (error) throw error;
-      const used = new Set((data || []).map(r => parseInt(r[pk], 10)).filter(n => Number.isInteger(n) && n > 0));
-      let candidate = 1;
-      while (used.has(candidate)) candidate++;
-      return candidate;
-    }
-
-    function collectFormPayload(formEl, tableName) {
-      const schema = TABLE_SCHEMAS[tableName];
-      const payload = {};
-      schema.fields.forEach(f => {
-        const el = formEl.querySelector(`[name="${f.name}"]`);
-        if (!el) return;
-        let val = el.value;
-        if (CURRENCY_FIELDS.has(f.name)) {
-          payload[f.name] = parseNumber(val);
-        } else if (f.type === 'number') {
-          payload[f.name] = val === '' ? null : Number(val);
-        } else {
-          val = typeof val === 'string' ? val.trim() : val;
-          if (f.name === 'nomor_wa') val = normalizeWa(val);
-          payload[f.name] = val === '' ? null : val;
-        }
-      });
-      if (!payload.dicatat_oleh && currentUser?.email) {
-        payload.dicatat_oleh = currentUser.email;
-      }
-      return payload;
-    }
-
-    async function loadTableData(tableName) {
-      setAlert(`Memuat data ${tableName}...`, 'info');
-      const pk = TABLE_PK_MAP[tableName];
-      try {
-        await fetchAllTables();
-        const { data, error } = await db.from(tableName).select('*').order(pk, { ascending: true });
-        if (error) throw error;
-        currentRows = data || [];
-        setAlert(`Berhasil memuat ${currentRows.length} baris dari tabel "${tableName}".`, 'success');
-        renderTableRows();
-      } catch (err) {
-        setAlert(`Gagal memuat data: ${err.message}`, 'error');
-        dataHead.innerHTML = '';
-        dataBody.innerHTML = `<tr><td class="empty">Terjadi kesalahan saat mengambil data.</td></tr>`;
-      }
-    }
-
-    function renderTableRows() {
-      const schema = TABLE_SCHEMAS[currentTable];
-      const pk = TABLE_PK_MAP[currentTable];
-      const q = (document.getElementById('tableFilterInput')?.value || '').trim().toLowerCase();
-
-      const filtered = !q ? currentRows : currentRows.filter(row =>
-        Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q))
-      );
-
-      const cols = [pk, ...schema.fields.map(f => f.name)];
-      dataHead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}<th>Aksi</th></tr>`;
-
-      if (!filtered.length) {
-        dataBody.innerHTML = `<tr><td colspan="${cols.length + 1}" class="empty">Belum ada data.</td></tr>`;
-        renderPager(document.getElementById('tablePager'), 0, 1, tablePageSize, () => {}, () => {});
-        return;
-      }
-
-      const totalPages = Math.max(1, Math.ceil(filtered.length / tablePageSize));
-      tablePage = Math.min(Math.max(1, tablePage), totalPages);
-      const slice = filtered.slice((tablePage - 1) * tablePageSize, tablePage * tablePageSize);
-
-      dataBody.innerHTML = slice.map((row, idx) => {
-        const realIndex = currentRows.indexOf(row);
-        const tds = cols.map(c => {
-          const val = row[c];
-          if (CURRENCY_FIELDS.has(c)) return `<td>${escapeHtml(formatRupiah(parseNumber(val)))}</td>`;
-          return `<td>${escapeHtml(val ?? '')}</td>`;
-        }).join('');
-        return `
-          <tr>
-            ${tds}
-            <td>
-              <div class="row-actions">
-                <button type="button" class="btn-sm btn-edit" data-idx="${realIndex}">Edit</button>
-                <button type="button" class="btn-sm btn-del" data-idx="${realIndex}">Hapus</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      dataBody.querySelectorAll('.btn-edit').forEach(btn => {
-        btn.addEventListener('click', () => openEditModal(currentRows[Number(btn.dataset.idx)]));
-      });
-      dataBody.querySelectorAll('.btn-del').forEach(btn => {
-        btn.addEventListener('click', () => deleteRowRecord(currentRows[Number(btn.dataset.idx)]));
-      });
-
-      renderPager(
-        document.getElementById('tablePager'),
-        filtered.length,
-        tablePage,
-        tablePageSize,
-        (p) => { tablePage = p; renderTableRows(); },
-        (s) => { tablePageSize = s; tablePage = 1; renderTableRows(); }
-      );
-    }
-
-    document.getElementById('tableFilterInput').addEventListener('input', () => {
-      tablePage = 1;
-      renderTableRows();
-    });
-
-    toggleFormBtn.addEventListener('click', () => addForm.classList.toggle('show'));
-    cancelFormBtn.addEventListener('click', () => { addForm.reset(); addForm.classList.remove('show'); });
-    reloadBtn.addEventListener('click', () => loadTableData(currentTable));
-
-    addForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (currentTable === 'dashboard') return;
-      const pk = TABLE_PK_MAP[currentTable];
-      const payload = collectFormPayload(addForm, currentTable);
-      try {
-        payload[pk] = await getNextGapId(currentTable);
-        const { error } = await db.from(currentTable).insert([payload]);
-        if (error) throw error;
-        setAlert(`Data baru berhasil ditambahkan (ID: ${payload[pk]}).`, 'success');
-        addForm.reset();
-        addForm.classList.remove('show');
-        await loadTableData(currentTable);
-      } catch (err) {
-        setAlert(`Gagal menyimpan data: ${err.message}`, 'error');
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+        if (error) return setAuthMode('login', formatPesanError(error));
+        showApp(data.session);
       }
     });
-
-    // ================= MODAL EDIT & DELETE =================
-    const editModal = document.getElementById('editModal');
-    const editForm = document.getElementById('editForm');
-    const editFields = document.getElementById('editFields');
-    const editModalAlert = document.getElementById('editModalAlert');
-
-    function openEditModal(row) {
-      if (!row) return;
-      editingRow = row;
-      const schema = TABLE_SCHEMAS[currentTable];
-      const pk = TABLE_PK_MAP[currentTable];
-      document.getElementById('editModalTitle').textContent = `Edit ${schema.label} (#${row[pk]})`;
-      editModalAlert.classList.add('hidden');
-      editFields.innerHTML = schema.fields.map(f => buildFieldHtml(f, 'edit_', row[f.name])).join('');
-      wireNikAutofill(editForm);
-      wireCurrencyInputs(editForm);
-      wireTransaksiAutoCalc(editForm);
-      wireWebinarAutocomplete(editForm);
-      editModal.classList.remove('hidden');
-    }
-
-    function closeEditModal() {
-      editingRow = null;
-      editModal.classList.add('hidden');
-    }
-
-    document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
-    document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
-
-    editForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!editingRow || currentTable === 'dashboard') return;
-      const pk = TABLE_PK_MAP[currentTable];
-      const payload = collectFormPayload(editForm, currentTable);
-      try {
-        const { error } = await db.from(currentTable).update(payload).eq(pk, editingRow[pk]);
-        if (error) throw error;
-        closeEditModal();
-        setAlert(`Data #${editingRow[pk]} berhasil diperbarui.`, 'success');
-        await loadTableData(currentTable);
-      } catch (err) {
-        editModalAlert.textContent = `Gagal mengupdate data: ${err.message}`;
-        editModalAlert.className = 'alert error';
-        editModalAlert.classList.remove('hidden');
-      }
-    });
-
-    async function deleteRowRecord(row) {
-      if (!row || currentTable === 'dashboard') return;
-      const pk = TABLE_PK_MAP[currentTable];
-      if (!confirm(`Yakin ingin menghapus data ${currentTable} dengan ${pk} = ${row[pk]}?`)) return;
-      try {
-        const { error } = await db.from(currentTable).delete().eq(pk, row[pk]);
-        if (error) throw error;
-        setAlert(`Data #${row[pk]} berhasil dihapus.`, 'success');
-        await loadTableData(currentTable);
-      } catch (err) {
-        setAlert(`Gagal menghapus data: ${err.message}`, 'error');
-      }
-    }
-
-    // ================= QUICK SEARCH & PEMBAYARAN CEPAT =================
-    const searchInput = document.getElementById('searchPelangganInput');
-    const suggestList = document.getElementById('searchSuggestList');
-    const searchResultBox = document.getElementById('searchResultBox');
-    const quickPayForm = document.getElementById('quickPayForm');
-    const quickPayAlert = document.getElementById('quickPayAlert');
-    const qpMetodeSelect = document.getElementById('qp_metode_pembayaran');
-    const qpMetodeCustom = document.getElementById('qp_metode_custom');
-
-    document.getElementById('toggleQuickPayBtn').addEventListener('click', () => {
-      const body = document.getElementById('quickPayBody');
-      body.classList.toggle('hidden');
-    });
-
-    qpMetodeSelect.addEventListener('change', () => {
-      if (qpMetodeSelect.value === '__LAINNYA__') {
-        qpMetodeCustom.classList.remove('hidden');
-        qpMetodeCustom.focus();
-      } else {
-        qpMetodeCustom.classList.add('hidden');
-        qpMetodeCustom.value = '';
-      }
-    });
-
-    function renderPelangganSuggest() {
-      const q = searchInput.value.trim().toLowerCase();
-      if (!q) {
-        suggestList.classList.remove('show');
-        return;
-      }
-      const matches = cachePelanggan.filter(p =>
-        String(p.nomor_wa || '').toLowerCase().includes(q) ||
-        String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) ||
-        String(p.nik || '').toLowerCase().includes(q) ||
-        String(p.email_plataran || '').toLowerCase().includes(q)
-      ).slice(0, 10);
-
-      if (!matches.length) {
-        suggestList.innerHTML = `<div class="suggest-empty">Pelanggan tidak ditemukan.</div>`;
-      } else {
-        suggestList.innerHTML = matches.map(p => `
-          <div class="suggest-item" data-wa="${escapeHtml(p.nomor_wa)}">
-            <span class="suggest-name">${escapeHtml(p.nama_lengkap_gelar || '-')} (${escapeHtml(p.nomor_wa || '-')})</span>
-            <span class="suggest-meta">${escapeHtml(p.label_profesi || '-')} • ${escapeHtml(p.kota_domisili || '-')}</span>
-          </div>
-        `).join('');
-        suggestList.querySelectorAll('.suggest-item').forEach(item => {
-          item.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            searchInput.value = item.dataset.wa;
-            suggestList.classList.remove('show');
-            selectPelangganByQuery(item.dataset.wa);
-          });
-        });
-      }
-      suggestList.classList.add('show');
-    }
-
-    searchInput.addEventListener('input', renderPelangganSuggest);
-    searchInput.addEventListener('focus', renderPelangganSuggest);
-    searchInput.addEventListener('blur', () => setTimeout(() => suggestList.classList.remove('show'), 150));
-
-    function selectPelangganByQuery(rawQuery) {
-      const q = (rawQuery || '').trim().toLowerCase();
-      const normQ = normalizeWa(rawQuery);
-      quickPayAlert.classList.add('hidden');
-
-      if (!q) {
-        searchResultBox.innerHTML = '';
-        quickPayForm.classList.remove('show');
-        return;
-      }
-
-      const found = cachePelanggan.find(p =>
-        (normQ && normalizeWa(p.nomor_wa) === normQ) ||
-        String(p.nomor_wa || '').toLowerCase().includes(q) ||
-        String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) ||
-        String(p.nik || '').toLowerCase() === q ||
-        String(p.email_plataran || '').toLowerCase() === q
-      );
-
-      if (!found) {
-        quickPayForm.classList.remove('show');
-        searchResultBox.innerHTML = `
-          <div class="pelanggan-info warn">
-            <span>Data pelanggan untuk "<strong>${escapeHtml(rawQuery)}</strong>" belum ditemukan.</span>
-            <button type="button" class="primary btn-sm" id="btnTambahPelangganCepat">+ Input Pelanggan Baru</button>
-          </div>
-        `;
-        document.getElementById('btnTambahPelangganCepat').addEventListener('click', () => {
-          switchMenu('pelanggan');
-          addForm.classList.add('show');
-          const waEl = addForm.querySelector('[name="nomor_wa"]');
-          if (waEl && normQ) waEl.value = normQ;
-        });
-        return;
-      }
-
-      const trxPelanggan = cacheTransaksi.filter(t => normalizeWa(t.nomor_wa) === normalizeWa(found.nomor_wa));
-      const totalTag = trxPelanggan.reduce((acc, t) => acc + parseNumber(t.nominal_tagihan), 0);
-      const totalBay = trxPelanggan.reduce((acc, t) => acc + parseNumber(t.nominal_terbayar), 0);
-      const sisa = Math.max(0, totalTag - totalBay);
-
-      searchResultBox.innerHTML = `
-        <div class="pelanggan-info">
-          <strong>${escapeHtml(found.nama_lengkap_gelar || '-')}</strong> • WA: <strong>${escapeHtml(found.nomor_wa || '-')}</strong>
-          <div class="pelanggan-meta">
-            <div>Profesi: <strong>${escapeHtml(found.label_profesi || '-')}</strong></div>
-            <div>Domisili: <strong>${escapeHtml(found.kota_domisili || '-')}</strong></div>
-            <div>Total Tagihan: <strong>${formatRupiah(totalTag)}</strong></div>
-            <div>Terbayar / Sisa: <strong>${formatRupiah(totalBay)} / ${formatRupiah(sisa)}</strong></div>
-          </div>
-        </div>
-      `;
-
-      document.getElementById('qp_nomor_wa').value = normalizeWa(found.nomor_wa);
-      const now = new Date();
-      document.getElementById('qp_jam_bayar').value = now.toTimeString().slice(0, 5);
-      document.getElementById('qp_nominal').value = sisa > 0 ? sisa.toLocaleString('id-ID') : '0';
-      document.getElementById('qp_dicatat_oleh').value = currentUser?.email || 'system';
-      quickPayForm.classList.add('show');
-    }
-
-    document.getElementById('searchPelangganBtn').addEventListener('click', () => selectPelangganByQuery(searchInput.value));
-    document.getElementById('resetSearchBtn').addEventListener('click', () => {
-      searchInput.value = '';
-      searchResultBox.innerHTML = '';
-      quickPayForm.classList.remove('show');
-      quickPayAlert.classList.add('hidden');
-    });
-
-    wireCurrencyInputs(quickPayForm);
-
-    quickPayForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      quickPayAlert.classList.add('hidden');
-      const wa = normalizeWa(document.getElementById('qp_nomor_wa').value);
-      const jamBayar = document.getElementById('qp_jam_bayar').value || new Date().toTimeString().slice(0, 5);
-      const nominal = parseNumber(document.getElementById('qp_nominal').value);
-      const metode = qpMetodeSelect.value === '__LAINNYA__'
-        ? qpMetodeCustom.value.trim()
-        : qpMetodeSelect.value;
-      const status = document.getElementById('qp_status').value || 'Aktif';
-      const dicatatOleh = currentUser?.email || 'system';
-
-      if (!wa || !metode) {
-        quickPayAlert.textContent = 'Nomor WA dan Metode Pembayaran wajib diisi.';
-        quickPayAlert.className = 'alert error';
-        quickPayAlert.classList.remove('hidden');
-        return;
-      }
-
-      try {
-        const nextId = await getNextGapId('pembayaran');
-        const today = new Date().toISOString().slice(0, 10);
-        const { error } = await db.from('pembayaran').insert([{
-          id_pembayaran: nextId,
-          nomor_wa: wa,
-          tanggal_bayar: today,
-          jam_bayar: jamBayar,
-          nominal,
-          metode_pembayaran: metode,
-          status,
-          dicatat_oleh: dicatatOleh
-        }]);
-        if (error) throw error;
-
-        quickPayAlert.textContent = `Pembayaran sebesar ${formatRupiah(nominal)} untuk WA ${wa} berhasil disimpan (ID: ${nextId}).`;
-        quickPayAlert.className = 'alert success';
-        quickPayAlert.classList.remove('hidden');
-        await fetchAllTables();
-        if (currentTable === 'pembayaran') await loadTableData('pembayaran');
-      } catch (err) {
-        quickPayAlert.textContent = `Gagal menyimpan pembayaran: ${err.message}`;
-        quickPayAlert.className = 'alert error';
-        quickPayAlert.classList.remove('hidden');
-      }
-    });
-
-    document.getElementById('bukaTabPembayaranBtn').addEventListener('click', () => switchMenu('pembayaran'));
-
-    // ================= CSV EXPORT / IMPORT / TEMPLATE =================
-    function toCsvValue(val) {
-      const s = val === null || val === undefined ? '' : String(val);
-      if (s.includes('"') || s.includes(',') || s.includes('\n')) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }
-
-    function exportRowsToCsv(rows, filename) {
-      if (!rows || !rows.length) {
-        alert('Tidak ada data untuk diekspor.');
-        return;
-      }
-      const headers = Array.from(rows.reduce((set, r) => {
-        Object.keys(r).forEach(k => set.add(k));
-        return set;
-      }, new Set()));
-      const lines = [
-        headers.map(toCsvValue).join(','),
-        ...rows.map(r => headers.map(h => toCsvValue(r[h])).join(','))
-      ];
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      if (currentTable === 'dashboard') return;
-      exportRowsToCsv(currentRows, `${currentTable}_${new Date().toISOString().slice(0, 10)}.csv`);
-    });
-
-    document.getElementById('downloadTemplateBtn').addEventListener('click', () => {
-      if (currentTable === 'dashboard') return;
-      const schema = TABLE_SCHEMAS[currentTable];
-      const cols = schema.fields.map(f => f.name);
-      const blob = new Blob(['\uFEFF' + cols.join(',') + '\n'], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `template_${currentTable}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    const importCsvInput = document.getElementById('importCsvInput');
-    document.getElementById('importCsvBtn').addEventListener('click', () => importCsvInput.click());
-
-    function parseCsvText(text) {
-      const rows = [];
-      let row = [];
-      let cur = '';
-      let inQuotes = false;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        const next = text[i + 1];
-        if (inQuotes) {
-          if (ch === '"' && next === '"') { cur += '"'; i++; }
-          else if (ch === '"') { inQuotes = false; }
-          else { cur += ch; }
-        } else {
-          if (ch === '"') { inQuotes = true; }
-          else if (ch === ',') { row.push(cur); cur = ''; }
-          else if (ch === '\n' || ch === '\r') {
-            if (ch === '\r' && next === '\n') i++;
-            row.push(cur);
-            if (row.some(cell => cell.trim() !== '')) rows.push(row);
-            row = [];
-            cur = '';
-          } else { cur += ch; }
-        }
-      }
-      if (cur.length || row.length) {
-        row.push(cur);
-        if (row.some(cell => cell.trim() !== '')) rows.push(row);
-      }
-      return rows;
-    }
-
-    importCsvInput.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      e.target.value = '';
-      if (!file || currentTable === 'dashboard') return;
-
-      try {
-        const rawText = (await file.text()).replace(/^\uFEFF/, '');
-        const parsed = parseCsvText(rawText);
-        if (parsed.length < 2) throw new Error('File CSV kosong atau tidak memiliki baris data.');
-        const headers = parsed[0].map(h => h.trim());
-        const schema = TABLE_SCHEMAS[currentTable];
-        const allowed = new Set(schema.fields.map(f => f.name));
-        const pk = TABLE_PK_MAP[currentTable];
-
-        const payloads = [];
-        for (let i = 1; i < parsed.length; i++) {
-          const obj = {};
-          headers.forEach((h, idx) => {
-            if (!allowed.has(h)) return;
-            const rawVal = (parsed[i][idx] ?? '').trim();
-            if (CURRENCY_FIELDS.has(h)) obj[h] = parseNumber(rawVal);
-            else if (h === 'nomor_wa') obj[h] = rawVal ? normalizeWa(rawVal) : null;
-            else obj[h] = rawVal === '' ? null : rawVal;
-          });
-          if (!obj.dicatat_oleh && currentUser?.email) obj.dicatat_oleh = currentUser.email;
-          if (Object.keys(obj).length > 0) payloads.push(obj);
-        }
-
-        if (!payloads.length) throw new Error('Tidak ada kolom yang cocok dengan skema tabel.');
-
-        // Assign gap-filling IDs sequentially
-        const { data: existingRows, error: exErr } = await db.from(currentTable).select(pk);
-        if (exErr) throw exErr;
-        const usedIds = new Set((existingRows || []).map(r => parseInt(r[pk], 10)).filter(n => Number.isInteger(n) && n > 0));
-        let nextId = 1;
-        payloads.forEach(item => {
-          while (usedIds.has(nextId)) nextId++;
-          item[pk] = nextId;
-          usedIds.add(nextId);
-          nextId++;
-        });
-
-        const { error: insErr } = await db.from(currentTable).insert(payloads);
-        if (insErr) throw insErr;
-
-        setAlert(`Berhasil mengimpor ${payloads.length} baris ke "${currentTable}".`, 'success');
-        await loadTableData(currentTable);
-      } catch (err) {
-        setAlert(`Gagal impor CSV: ${err.message}`, 'error');
-      }
-    });
-
-    // ================= INIT SESSION =================
-    db.auth.onAuthStateChange((_event, session) => {
-      if (session && session.user) showApp(session);
-      else showLogin();
-    });
-
-    (async function initAuth() {
-      const { data } = await db.auth.getSession();
-      if (data.session && data.session.user) showApp(data.session);
-      else showLogin();
+    logoutBtn.addEventListener('click', async () => { await db.auth.signOut(); appView.classList.add('hidden'); loginView.classList.remove('hidden'); });
+    (async () => {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) showApp(session);
     })();
   </script>
 </body>
