@@ -243,9 +243,84 @@
       color: #6b7280;
       margin-top: 10px;
     }
+
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+      border: 1px solid #e5e7eb;
+    }
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: #111827;
+    }
+    .login-card p.sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #6b7280;
+    }
+    .login-field {
+      margin-bottom: 14px;
+    }
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #374151;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    .btn-logout {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-logout:hover { background: #fecaca; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
+  <!-- Layar Login -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>Login Sistem Data Event</h1>
+      <p class="sub">Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.</p>
+      <div id="loginAlert" class="alert error hidden"></div>
+      <form id="loginForm">
+        <div class="login-field">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" required placeholder="nama@email.com" autocomplete="email" />
+        </div>
+        <div class="login-field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="Masukkan password" autocomplete="current-password" />
+        </div>
+        <button id="loginSubmitBtn" type="submit" class="primary" style="width:100%;padding:11px;">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard Utama (tampil setelah login) -->
+  <div id="appView" class="hidden">
   <header>
     <div class="header-inner">
       <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
@@ -254,6 +329,8 @@
         <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
         <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
         <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
+        <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
+        <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
       </nav>
     </div>
   </header>
@@ -376,6 +453,8 @@
       <p class="hint-note" id="schemaHint"></p>
     </section>
   </main>
+
+  </div>
 
   <script>
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
@@ -548,6 +627,18 @@
 
     let currentTable = 'pelanggan';
     let currentColumns = [];
+    let currentUserEmail = 'system';
+
+    const loginView = document.getElementById('loginView');
+    const appView = document.getElementById('appView');
+    const loginForm = document.getElementById('loginForm');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPassword = document.getElementById('loginPassword');
+    const loginAlert = document.getElementById('loginAlert');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+    const userEmailPill = document.getElementById('userEmailPill');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
 
     const navButtons = document.querySelectorAll('.nav-btn');
     const tableTitle = document.getElementById('tableTitle');
@@ -737,7 +828,7 @@
           const wrapper = document.createElement('div');
           const reqMark = field.required ? ' <span class="req">*</span>' : '';
           const reqAttr = field.required ? 'required' : '';
-          const initVal = field.defaultValue !== undefined ? field.defaultValue : '';
+          const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue !== undefined ? field.defaultValue : '');
 
           if (field.type === 'select') {
             const optsHtml = (field.options || [])
@@ -880,6 +971,9 @@
           payload[field.name] = trimmed;
         }
       }
+      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) {
+        payload.dicatat_oleh = currentUserEmail;
+      }
       return { payload };
     }
 
@@ -955,7 +1049,64 @@
     });
 
     reloadBtn.addEventListener('click', () => {
+      function showLogin(msg) {
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      if (msg) {
+        loginAlert.textContent = msg;
+        loginAlert.classList.remove('hidden');
+      } else {
+        loginAlert.classList.add('hidden');
+      }
+    }
+
+    function showApp(session) {
+      currentUserEmail = (session && session.user && session.user.email) ? session.user.email : 'system';
+      userEmailPill.textContent = currentUserEmail;
+      if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
       loadTableData(currentTable);
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginAlert.classList.add('hidden');
+      loginSubmitBtn.disabled = true;
+      loginSubmitBtn.textContent = 'Memeriksa...';
+
+      const { data, error } = await db.auth.signInWithPassword({
+        email: loginEmail.value.trim(),
+        password: loginPassword.value
+      });
+
+      loginSubmitBtn.disabled = false;
+      loginSubmitBtn.textContent = 'Masuk';
+
+      if (error) {
+        showLogin('Login gagal: ' + error.message);
+        return;
+      }
+
+      loginPassword.value = '';
+      showApp(data.session);
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+      await db.auth.signOut();
+      showLogin('');
+    });
+
+    async function initAuth() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        showApp(session);
+      } else {
+        showLogin('');
+      }
+    }
+
+    initAuth();
     });
 
     addForm.addEventListener('submit', async (e) => {
