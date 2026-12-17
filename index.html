@@ -470,20 +470,12 @@
               <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
             </div>
             <div>
-              <label for="qp_jenis">Jenis</label>
-              <select id="qp_jenis" name="jenis">
-                <option value="DP">DP</option>
-                <option value="Cicilan">Cicilan</option>
-                <option value="Pelunasan">Pelunasan</option>
-              </select>
-            </div>
-            <div>
               <label for="qp_jam_bayar">Jam Bayar</label>
               <input id="qp_jam_bayar" name="jam_bayar" type="time" />
             </div>
             <div>
               <label for="qp_nominal">Nominal (Rp)</label>
-              <input id="qp_nominal" name="nominal" type="number" value="0" min="0" placeholder="contoh: 150000" />
+              <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
             </div>
             <div>
               <label for="qp_metode_pembayaran">Metode Pembayaran</label>
@@ -497,7 +489,15 @@
                 <option value="Transfer Bank Lain">Transfer Bank Lain</option>
                 <option value="E-Wallet">E-Wallet</option>
                 <option value="Tunai">Tunai</option>
+                <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
               </select>
+              <input
+                id="qp_metode_custom"
+                type="text"
+                class="hidden"
+                style="margin-top:6px;"
+                placeholder="Ketik metode pembayaran baru (misal: VA Permata / EDC)"
+              />
             </div>
             <div>
               <label for="qp_status">Status</label>
@@ -508,7 +508,7 @@
             </div>
             <div>
               <label for="qp_dicatat_oleh">Dicatat Oleh</label>
-              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" />
+              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
             </div>
           </div>
           <div class="actions">
@@ -668,20 +668,8 @@
         label: 'Pembayaran',
         fields: [
           { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 6281234567890' },
-          {
-            name: 'jenis',
-            label: 'Jenis',
-            type: 'select',
-            required: false,
-            defaultValue: 'DP',
-            options: [
-              { value: 'DP', label: 'DP' },
-              { value: 'Cicilan', label: 'Cicilan' },
-              { value: 'Pelunasan', label: 'Pelunasan' }
-            ]
-          },
           { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
-          { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150.000' },
           {
             name: 'metode_pembayaran',
             label: 'Metode Pembayaran',
@@ -696,7 +684,8 @@
               { value: 'Transfer BNI', label: 'Transfer BNI' },
               { value: 'Transfer Bank Lain', label: 'Transfer Bank Lain' },
               { value: 'E-Wallet', label: 'E-Wallet' },
-              { value: 'Tunai', label: 'Tunai' }
+              { value: 'Tunai', label: 'Tunai' },
+              { value: '__LAINNYA__', label: '+ Tambah / Ketik Metode Lain...' }
             ]
           },
           {
@@ -762,7 +751,12 @@
     let activeSuggestIdx = -1;
     const quickPayForm = document.getElementById('quickPayForm');
     const qpNomorWa = document.getElementById('qp_nomor_wa');
+    const qpNominal = document.getElementById('qp_nominal');
+    const qpMetodeSelect = document.getElementById('qp_metode_pembayaran');
+    const qpMetodeCustom = document.getElementById('qp_metode_custom');
     const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
+    attachRibuanFormatter(qpNominal);
+    syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
 
     function escapeHtml(val) {
       return String(val ?? '').replace(/[&<>"']/g, ch => ({
@@ -793,6 +787,54 @@
       const mm = parseInt(m[2], 10);
       if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
       return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+
+    function formatRibuan(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      if (!digits) return '';
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function parseRibuanToNumber(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      if (!digits) return NaN;
+      return Number(digits);
+    }
+
+    function attachRibuanFormatter(inputEl) {
+      if (!inputEl) return;
+      inputEl.addEventListener('input', () => {
+        inputEl.value = formatRibuan(inputEl.value);
+      });
+      if (inputEl.value) {
+        inputEl.value = formatRibuan(inputEl.value);
+      }
+    }
+
+    function syncMetodeSelectWithCustom(selectEl, customEl) {
+      if (!selectEl || !customEl) return;
+      const toggleCustom = () => {
+        if (selectEl.value === '__LAINNYA__') {
+          customEl.classList.remove('hidden');
+          customEl.focus();
+        } else {
+          customEl.classList.add('hidden');
+          customEl.value = '';
+        }
+      };
+      selectEl.addEventListener('change', toggleCustom);
+      customEl.addEventListener('input', () => {
+        const typed = customEl.value.trim();
+        if (!typed) return;
+        let customOpt = selectEl.querySelector('option[data-custom-option="1"]');
+        if (!customOpt) {
+          customOpt = document.createElement('option');
+          customOpt.dataset.customOption = '1';
+          selectEl.insertBefore(customOpt, selectEl.querySelector('option[value="__LAINNYA__"]'));
+        }
+        customOpt.value = typed;
+        customOpt.textContent = typed;
+      });
     }
 
     function parseNikInfo(rawNik) {
@@ -979,6 +1021,29 @@
           dynamicFields.appendChild(wrapper);
         });
         schemaHint.textContent = `Form input tabel "${tableName}" sudah disesuaikan dengan kolom asli (${schema.fields.length} kolom input).`;
+        schema.fields.forEach(f => {
+          const el = document.getElementById(`field_${f.name}`);
+          if (!el) return;
+          if (f.type === 'number' && (f.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(f.name))) {
+            el.type = 'text';
+            el.setAttribute('inputmode', 'numeric');
+            attachRibuanFormatter(el);
+          }
+          if (f.name === 'metode_pembayaran' && el.tagName === 'SELECT') {
+            const customInput = document.createElement('input');
+            customInput.type = 'text';
+            customInput.id = `field_${f.name}_custom`;
+            customInput.className = 'hidden';
+            customInput.style.marginTop = '6px';
+            customInput.placeholder = 'Ketik metode pembayaran baru...';
+            el.parentElement.appendChild(customInput);
+            syncMetodeSelectWithCustom(el, customInput);
+          }
+          if (f.name === 'dicatat_oleh') {
+            el.value = currentUserEmail;
+            el.readOnly = true;
+          }
+        });
 
         if (tableName === 'pelanggan') {
           const nikInput = document.getElementById('field_nik');
@@ -1048,7 +1113,11 @@
         <tr>
           ${headers.map(h => {
             const val = row[h];
-            const text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
+            let text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
+            if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && text !== '') {
+              const formattedNum = formatRibuan(text);
+              if (formattedNum !== '') text = formattedNum;
+            }
             return `<td>${escapeHtml(text)}</td>`;
           }).join('')}
         </tr>
@@ -1063,6 +1132,29 @@
         b.classList.toggle('active', b.dataset.table === tableName);
       });
       loadTableData(tableName);
+    }
+
+    async function getNextGapId(tableName) {
+      const { data, error } = await db
+        .from(tableName)
+        .select('id')
+        .order('id', { ascending: true });
+
+      if (error || !Array.isArray(data)) {
+        return null;
+      }
+
+      const usedIds = new Set(
+        data
+          .map(r => Number(r.id))
+          .filter(n => Number.isInteger(n) && n >= 1)
+      );
+
+      let candidate = 1;
+      while (usedIds.has(candidate)) {
+        candidate++;
+      }
+      return candidate;
     }
 
     function formatPesanError(err, contextPayload = {}, prefix = 'Gagal menyimpan data') {
@@ -1156,8 +1248,21 @@
           trimmed = normalizeTimeHHMM(trimmed);
         }
 
-        if (field.type === 'number') {
-          const num = Number(trimmed);
+        if (field.name === 'metode_pembayaran' && trimmed === '__LAINNYA__') {
+          const customEl = formEl.id === 'quickPayForm'
+            ? document.getElementById('qp_metode_custom')
+            : document.getElementById(`field_${field.name}_custom`);
+          const customVal = customEl ? customEl.value.trim() : '';
+          if (!customVal) {
+            return { error: 'Silakan ketik nama metode pembayaran baru terlebih dahulu.' };
+          }
+          payload[field.name] = customVal;
+          continue;
+        }
+
+        const isCurrencyOrNumber = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
+        if (isCurrencyOrNumber) {
+          const num = parseRibuanToNumber(trimmed);
           if (Number.isNaN(num)) {
             return { error: `Kolom "${field.label}" harus berupa angka.` };
           }
@@ -1309,7 +1414,18 @@
       }
 
       setAlert('info', 'Menyimpan pembayaran ke Supabase...');
-      const { error } = await db.from('pembayaran').insert([payload]);
+      const nextPayId = await getNextGapId('pembayaran');
+      if (nextPayId !== null && payload.id === undefined) {
+        payload.id = nextPayId;
+      }
+      let { error } = await db.from('pembayaran').insert([payload]);
+      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
+        const retryId = await getNextGapId('pembayaran');
+        if (retryId !== null) {
+          payload.id = retryId;
+          ({ error } = await db.from('pembayaran').insert([payload]));
+        }
+      }
 
       if (error) {
         setAlert('error', formatPesanError(error, payload, 'Gagal menyimpan pembayaran'));
@@ -1317,6 +1433,12 @@
       }
 
       quickPayForm.reset();
+      if (qpNominal) qpNominal.value = '0';
+      if (qpMetodeCustom) {
+        qpMetodeCustom.value = '';
+        qpMetodeCustom.classList.add('hidden');
+      }
+      if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
       quickPayForm.classList.remove('show');
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
@@ -1402,8 +1524,13 @@
           setAuthMode(authMode, msg, alertType);
         }
 
-        function showApp(session) {
-          currentUserEmail = (session && session.user && session.user.email) ? session.user.email : 'system';
+        async function showApp(session) {
+          let email = (session && session.user && session.user.email) ? session.user.email : '';
+          if (!email) {
+            const { data } = await db.auth.getUser();
+            email = (data && data.user && data.user.email) ? data.user.email : 'system';
+          }
+          currentUserEmail = email;
           userEmailPill.textContent = currentUserEmail;
           if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
           loginView.classList.add('hidden');
@@ -1522,7 +1649,18 @@
       }
 
       setAlert('info', 'Menyimpan data ke Supabase...');
-      const { error } = await db.from(currentTable).insert([payload]);
+      const nextGapId = await getNextGapId(currentTable);
+      if (nextGapId !== null && payload.id === undefined) {
+        payload.id = nextGapId;
+      }
+      let { error } = await db.from(currentTable).insert([payload]);
+      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
+        const retryId = await getNextGapId(currentTable);
+        if (retryId !== null) {
+          payload.id = retryId;
+          ({ error } = await db.from(currentTable).insert([payload]));
+        }
+      }
 
       if (error) {
         setAlert('error', formatPesanError(error, payload));
