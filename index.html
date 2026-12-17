@@ -15,73 +15,137 @@
       --brand: #059669;
       --brand-dark: #047857;
       --brand-soft: #ecfdf5;
+      --sidebar-w: 248px;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-    }
-    header {
-      background: #ffffff;
-      border-bottom: 1px solid var(--line);
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .header-inner {
-      max-width: 1140px;
-      margin: 0 auto;
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+
+    /* Layout dengan Sidebar */
+    .app-shell {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      min-height: 100vh;
     }
-    .brand {
-      font-size: 18px;
+    .sidebar {
+      width: var(--sidebar-w);
+      background: #ffffff;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 40;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-brand {
+      padding: 4px 10px 18px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .sidebar-brand h1 {
+      font-size: 17px;
       font-weight: 700;
       color: #111827;
-      margin: 0;
+      margin: 0 0 6px;
     }
-    .brand span {
-      font-size: 12px;
-      font-weight: 500;
+    .sidebar-brand span {
+      font-size: 11px;
+      font-weight: 600;
       color: var(--brand-dark);
       background: var(--brand-soft);
       border: 1px solid #a7f3d0;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 999px;
-      margin-left: 8px;
+      display: inline-block;
     }
-    nav {
+    .sidebar nav {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
     }
     .nav-btn {
-      background: #f3f4f6;
+      width: 100%;
+      text-align: left;
+      background: transparent;
       color: #374151;
-      border: 1px solid #d1d5db;
-      padding: 8px 14px;
-      border-radius: 8px;
+      border: 1px solid transparent;
+      padding: 10px 12px;
+      border-radius: 9px;
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .nav-btn:hover { background: #e5e7eb; }
+    .nav-btn:hover { background: #f3f4f6; }
     .nav-btn.active {
       background: var(--brand);
       color: #ffffff;
       border-color: var(--brand);
     }
-    .container {
-      max-width: 1140px;
-      margin: 24px auto;
-      padding: 0 20px 40px;
+    .sidebar-footer {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
+    .user-pill {
+      font-size: 12px;
+      color: #374151;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      padding: 7px 10px;
+      border-radius: 8px;
+      word-break: break-all;
+    }
+    .btn-logout {
+      width: 100%;
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-logout:hover { background: #fecaca; }
+
+    .main-area {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      min-width: 0;
+    }
+    .mobile-topbar {
+      display: none;
+      background: #ffffff;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+    }
+
+    @media (max-width: 860px) {
+      .sidebar { transform: translateX(-100%); box-shadow: 0 12px 30px rgba(0,0,0,0.16); }
+      .sidebar.open { transform: translateX(0); }
+      .main-area { margin-left: 0; }
+      .mobile-topbar { display: flex; }
+      .container { padding: 16px 14px 36px; }
+    }
+
     .card {
       background: #ffffff;
       border-radius: 12px;
@@ -90,12 +154,8 @@
       border: 1px solid var(--line);
       margin-bottom: 20px;
     }
-    .dash-hero {
-      background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%);
-    }
-    .quick-pay-card {
-      border-left: 4px solid var(--brand);
-    }
+    .dash-hero { background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%); }
+    .quick-pay-card { border-left: 4px solid var(--brand); }
     .quick-header {
       display: flex;
       flex-wrap: wrap;
@@ -104,274 +164,102 @@
       gap: 10px;
       margin-bottom: 14px;
     }
-    .quick-header h2 {
-      margin: 0;
-      font-size: 17px;
-      color: #111827;
-    }
-    .search-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .search-autocomplete {
-      position: relative;
-      flex: 1;
-      min-width: 240px;
-    }
+    .quick-header h2 { margin: 0; font-size: 17px; color: #111827; }
+    .search-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .search-autocomplete { position: relative; flex: 1; min-width: 240px; }
     .search-autocomplete input { width: 100%; }
     .suggest-list {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
-      right: 0;
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-      z-index: 30;
-      max-height: 260px;
-      overflow-y: auto;
-      display: none;
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); z-index: 30;
+      max-height: 260px; overflow-y: auto; display: none;
     }
     .suggest-list.show { display: block; }
     .suggest-item {
-      padding: 10px 12px;
-      border-bottom: 1px solid #f3f4f6;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: 13px;
+      padding: 10px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer;
+      display: flex; flex-direction: column; gap: 2px; font-size: 13px;
     }
     .suggest-item:last-child { border-bottom: none; }
-    .suggest-item:hover, .suggest-item.active { background: var(--brand-soft); }
+    .suggest-item:hover { background: var(--brand-soft); }
     .suggest-name { font-weight: 600; color: #111827; }
     .suggest-meta { font-size: 12px; color: #6b7280; }
     .suggest-empty { padding: 10px 12px; font-size: 12px; color: #6b7280; }
+
     .pelanggan-info {
-      background: var(--brand-soft);
-      border: 1px solid #a7f3d0;
-      color: #065f46;
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
-      font-size: 13px;
+      background: var(--brand-soft); border: 1px solid #a7f3d0; color: #065f46;
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; font-size: 13px;
     }
     .pelanggan-info.warn {
-      background: #fffbeb;
-      border-color: #fde68a;
-      color: #92400e;
+      background: #fffbeb; border-color: #fde68a; color: #92400e;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
     .pelanggan-meta {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 8px;
-      margin-top: 8px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px; margin-top: 8px;
     }
     .pay-form-box {
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 16px;
-      display: none;
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+      padding: 16px; display: none;
     }
     .pay-form-box.show { display: block; }
     .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 16px;
     }
-    .toolbar h2 {
-      margin: 0;
-      font-size: 18px;
-      text-transform: capitalize;
-    }
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
+    .toolbar h2 { margin: 0; font-size: 18px; text-transform: capitalize; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button.primary {
-      background: var(--brand);
-      color: #ffffff;
-      border: none;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      background: var(--brand); color: #ffffff; border: none;
+      padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
     button.primary:hover { background: var(--brand-dark); }
     button.secondary {
-      background: #ffffff;
-      color: #374151;
-      border: 1px solid #d1d5db;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
+      background: #ffffff; color: #374151; border: 1px solid #d1d5db;
+      padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer;
     }
     button.secondary:hover { background: #f9fafb; }
-    .alert {
-      padding: 12px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 14px;
-    }
+    .alert { padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
     .alert.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .alert.success { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #a7f3d0; }
     .alert.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #e5e7eb;
-      text-align: left;
-      white-space: nowrap;
-    }
-    th {
-      background: #f9fafb;
-      color: #374151;
-      font-weight: 600;
-    }
+    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
+    th { background: #f9fafb; color: #374151; font-weight: 600; }
     .form-box {
-      border: 1px solid #e5e7eb;
-      background: #f9fafb;
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 16px;
-      display: none;
+      border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 10px;
+      padding: 16px; margin-bottom: 16px; display: none;
     }
     .form-box.show { display: block; }
     .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 14px;
     }
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: #374151;
-      margin-bottom: 4px;
-    }
+    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
     .req { color: #b91c1c; }
     input, select {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 13px;
-      background: #ffffff;
+      width: 100%; padding: 8px 10px; border: 1px solid #d1d5db;
+      border-radius: 6px; font-size: 13px; background: #ffffff;
     }
-    .empty {
-      text-align: center;
-      padding: 24px;
-      color: #6b7280;
-    }
-    .hint-note {
-      font-size: 12px;
-      color: #6b7280;
-      margin-top: 10px;
-    }
-    .login-wrap {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
+    .empty { text-align: center; padding: 24px; color: #6b7280; }
+    .hint-note { font-size: 12px; color: #6b7280; margin-top: 10px; }
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
     .login-card {
-      width: 100%;
-      max-width: 400px;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 28px 24px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
-      border: 1px solid #e5e7eb;
+      width: 100%; max-width: 400px; background: #ffffff; border-radius: 14px;
+      padding: 28px 24px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08); border: 1px solid #e5e7eb;
     }
     .login-card h1 { margin: 0 0 6px; font-size: 20px; color: #111827; }
     .login-card p.sub { margin: 0 0 18px; font-size: 13px; color: #6b7280; }
     .login-field { margin-bottom: 14px; }
-    .user-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: #374151;
-      background: #f3f4f6;
-      border: 1px solid #d1d5db;
-      padding: 5px 10px;
-      border-radius: 999px;
-    }
-    .btn-logout {
-      background: #fee2e2;
-      color: #b91c1c;
-      border: 1px solid #fecaca;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-logout:hover { background: #fecaca; }
     .auth-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: #f3f4f6;
-      padding: 4px;
-      border-radius: 10px;
-      margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #f3f4f6; padding: 4px; border-radius: 10px; margin-bottom: 16px;
     }
     .auth-tab {
-      background: transparent;
-      color: #4b5563;
-      border: none;
-      padding: 7px 6px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      background: transparent; color: #4b5563; border: none; padding: 7px 6px;
+      border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .auth-tab.active {
-      background: #ffffff;
-      color: var(--brand-dark);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-    }
-    .auth-helper {
-      margin-top: 12px;
-      font-size: 12px;
-      color: #6b7280;
-      text-align: center;
-      line-height: 1.5;
-    }
-    .link-btn {
-      background: none;
-      border: none;
-      color: var(--brand);
-      font-weight: 600;
-      font-size: 12px;
-      padding: 0;
-      cursor: pointer;
-      text-decoration: underline;
-    }
+    .auth-tab.active { background: #ffffff; color: var(--brand-dark); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .hidden { display: none !important; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
     .btn-edit { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; }
@@ -380,127 +268,57 @@
     .btn-del:hover { background: #fee2e2; }
     .row-actions { display: flex; gap: 6px; }
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.48);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 60;
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.48);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60;
     }
     .modal-card {
-      width: 100%;
-      max-width: 720px;
-      max-height: 88vh;
-      overflow-y: auto;
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
-      border: 1px solid #e5e7eb;
+      width: 100%; max-width: 720px; max-height: 88vh; overflow-y: auto;
+      background: #ffffff; border-radius: 12px; padding: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); border: 1px solid #e5e7eb;
     }
     .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
     }
     .modal-header h3 { margin: 0; font-size: 17px; color: #111827; }
     .dash-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-top: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-top: 12px;
     }
-    .stat-card {
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 14px 16px;
-    }
+    .stat-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
     .stat-label { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
     .stat-value { font-size: 20px; font-weight: 700; color: #111827; }
     .stat-value.green { color: var(--brand-dark); }
     .stat-value.amber { color: #b45309; }
     .stat-sub { font-size: 12px; color: #6b7280; margin-top: 4px; }
     .dash-pct {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--brand-dark);
-      background: var(--brand-soft);
-      border: 1px solid #a7f3d0;
-      padding: 3px 10px;
-      border-radius: 999px;
+      font-size: 13px; font-weight: 700; color: var(--brand-dark);
+      background: var(--brand-soft); border: 1px solid #a7f3d0;
+      padding: 3px 10px; border-radius: 999px;
     }
-    .prog-track {
-      height: 11px;
-      background: #e5e7eb;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 12px;
-    }
+    .prog-track { height: 11px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
     .prog-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #059669 0%, #10b981 100%);
-      border-radius: 999px;
-      transition: width 0.35s ease;
+      height: 100%; background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+      border-radius: 999px; transition: width 0.35s ease;
     }
-    .donut-row {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .filter-bar {
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-    .filter-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
-    }
-    .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
+    .donut-row { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filter-bar { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
     .badge.lunas { background: #ecfdf5; color: #047857; }
     .badge.belum { background: #fef3c7; color: #92400e; }
     .badge.batal { background: #fee2e2; color: #b91c1c; }
     .io-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: #f9fafb; border: 1px solid #e5e7eb;
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
     }
     .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .io-title { font-size: 12px; font-weight: 700; color: #374151; }
     .pager {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid #e5e7eb;
-      font-size: 13px;
-      color: #6b7280;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;
+      font-size: 13px; color: #6b7280;
     }
     .pager-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pager-left select { width: auto; padding: 5px 8px; }
@@ -530,276 +348,270 @@
         </div>
         <button id="loginSubmitBtn" type="submit" class="primary" style="width:100%;padding:11px;">Masuk</button>
       </form>
-      <div id="authHelperText" class="auth-helper">
-        Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>
-      </div>
     </div>
   </div>
 
-  <!-- Aplikasi Utama -->
-  <div id="appView" class="hidden">
-    <header>
-      <div class="header-inner">
-        <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
-        <nav id="menuNav">
-          <button class="nav-btn active" data-table="dashboard" type="button">Dashboard</button>
-          <button class="nav-btn" data-table="pelanggan" type="button">Pelanggan</button>
-          <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
-          <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
-          <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
-          <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
-          <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
-        </nav>
+  <!-- Aplikasi Utama dengan Sidebar -->
+  <div id="appView" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <h1>Sistem Data Event</h1>
+        <span>Supabase Terhubung</span>
       </div>
-    </header>
+      <nav id="menuNav">
+        <button class="nav-btn active" data-table="dashboard" type="button">Dashboard</button>
+        <button class="nav-btn" data-table="pelanggan" type="button">Pelanggan</button>
+        <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
+        <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
+        <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="userEmailPill" class="user-pill" title="Akun aktif">-</div>
+        <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
+      </div>
+    </aside>
 
-    <main class="container">
-      <!-- PANEL MENU DASHBOARD (Berdiri Sendiri) -->
-      <section id="dashboardSection">
-        <div class="card dash-hero">
-          <div class="quick-header">
-            <h2>Dashboard Analitik &amp; Progres Keuangan</h2>
-            <div class="actions">
-              <select id="dashMetric" style="width:auto;">
-                <option value="nominal">Progres Nominal (Terbayar / Tagihan)</option>
-                <option value="trx">Progres Transaksi (Lunas / Aktif)</option>
-                <option value="custom_pct">Target Kustom (% Target)</option>
-              </select>
-              <select id="dashChartMode" style="width:auto;">
-                <option value="bar">Grafik Bar</option>
-                <option value="donut">Grafik Donut</option>
-                <option value="both">Bar + Donut</option>
-              </select>
-              <input id="dashTargetPct" type="number" min="1" max="500" value="100" style="width:76px;" title="Target % progres" />
-              <button id="refreshDashBtn" class="secondary btn-sm" type="button">↻ Refresh</button>
-            </div>
-          </div>
+    <div class="main-area">
+      <div class="mobile-topbar">
+        <strong style="font-size:15px;">Sistem Data Event</strong>
+        <button id="mobileMenuBtn" class="secondary btn-sm" type="button">☰ Menu</button>
+      </div>
 
-          <div id="dashProgMount"></div>
-
-          <div class="dash-grid">
-            <div class="stat-card">
-              <div class="stat-label">Total Tagihan (Terfilter)</div>
-              <div class="stat-value" id="statTagihan">Rp 0</div>
-              <div class="stat-sub" id="statTagihanSub">0 transaksi aktif</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Pembayaran Masuk / Terbayar</div>
-              <div class="stat-value green" id="statTerbayar">Rp 0</div>
-              <div class="stat-sub" id="statTerbayarSub">0 transaksi lunas</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Sisa Tagihan</div>
-              <div class="stat-value amber" id="statSisa">Rp 0</div>
-              <div class="stat-sub" id="statSisaSub">0 belum lunas</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Total Pelanggan / Webinar</div>
-              <div class="stat-value" id="statCount">0 / 0</div>
-              <div class="stat-sub" id="statCountSub">Memuat data...</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="quick-header">
-            <h2>Filter &amp; Eksplorasi Data Dashboard</h2>
-            <div class="actions">
-              <button id="resetDashFilterBtn" class="secondary btn-sm" type="button">Reset Filter</button>
-              <button id="exportDashCsvBtn" class="primary btn-sm" type="button">⬇ Ekspor CSV Dashboard</button>
-            </div>
-          </div>
-
-          <div class="filter-bar">
-            <div class="filter-grid">
-              <div>
-                <label for="dSearch">Cari Nama / WA / ID / Webinar</label>
-                <input id="dSearch" type="text" placeholder="Ketik kata kunci..." />
-              </div>
-              <div>
-                <label for="dBrand">Brand</label>
-                <select id="dBrand">
-                  <option value="">Semua Brand</option>
-                  <option value="Dokter Spesial">Dokter Spesial</option>
-                  <option value="Dokter Dentist">Dokter Dentist</option>
-                  <option value="Global Pain Academy">Global Pain Academy</option>
-                  <option value="Klinik Ilmiah">Klinik Ilmiah</option>
+      <main class="container">
+        <!-- PANEL MENU DASHBOARD -->
+        <section id="dashboardSection">
+          <div class="card dash-hero">
+            <div class="quick-header">
+              <h2>Dashboard Analitik &amp; Progres Keuangan</h2>
+              <div class="actions">
+                <select id="dashMetric" style="width:auto;">
+                  <option value="nominal">Progres Nominal (Terbayar / Tagihan)</option>
+                  <option value="trx">Progres Transaksi (Lunas / Aktif)</option>
+                  <option value="custom_pct">Target Kustom (% Target)</option>
                 </select>
-              </div>
-              <div>
-                <label for="dStatus">Status Transaksi</label>
-                <select id="dStatus">
-                  <option value="">Semua Status</option>
-                  <option value="Lunas">Lunas</option>
-                  <option value="Belum Lunas">Belum Lunas</option>
-                  <option value="Batal">Batal</option>
+                <select id="dashChartMode" style="width:auto;">
+                  <option value="bar">Grafik Bar</option>
+                  <option value="donut">Grafik Donut</option>
+                  <option value="both">Bar + Donut</option>
                 </select>
+                <input id="dashTargetPct" type="number" min="1" max="500" value="100" style="width:76px;" title="Target % progres" />
+                <button id="refreshDashBtn" class="secondary btn-sm" type="button">↻ Refresh</button>
               </div>
-              <div>
-                <label for="dJk">Jenis Kelamin</label>
-                <select id="dJk">
-                  <option value="">Semua (L &amp; P)</option>
-                  <option value="L">Laki-laki (L)</option>
-                  <option value="P">Perempuan (P)</option>
-                </select>
+            </div>
+
+            <div id="dashProgMount"></div>
+
+            <div class="dash-grid">
+              <div class="stat-card">
+                <div class="stat-label">Total Tagihan (Terfilter)</div>
+                <div class="stat-value" id="statTagihan">Rp 0</div>
+                <div class="stat-sub" id="statTagihanSub">0 transaksi aktif</div>
               </div>
-              <div>
-                <label for="dTglDari">Dari Tanggal</label>
-                <input id="dTglDari" type="date" />
+              <div class="stat-card">
+                <div class="stat-label">Pembayaran Masuk / Terbayar</div>
+                <div class="stat-value green" id="statTerbayar">Rp 0</div>
+                <div class="stat-sub" id="statTerbayarSub">0 transaksi lunas</div>
               </div>
-              <div>
-                <label for="dTglSampai">Sampai Tanggal</label>
-                <input id="dTglSampai" type="date" />
+              <div class="stat-card">
+                <div class="stat-label">Sisa Tagihan</div>
+                <div class="stat-value amber" id="statSisa">Rp 0</div>
+                <div class="stat-sub" id="statSisaSub">0 belum lunas</div>
               </div>
-              <div>
-                <label for="dDataset">Tampilkan Dataset</label>
-                <select id="dDataset">
-                  <option value="transaksi">Data Transaksi</option>
-                  <option value="pelanggan">Data Pelanggan</option>
-                  <option value="pembayaran">Data Pembayaran</option>
-                </select>
+              <div class="stat-card">
+                <div class="stat-label">Total Pelanggan / Webinar</div>
+                <div class="stat-value" id="statCount">0 / 0</div>
+                <div class="stat-sub" id="statCountSub">Memuat data...</div>
               </div>
             </div>
           </div>
 
-          <div id="dashTableWrap" class="table-wrap">
-            <table>
-              <thead id="dashHead"></thead>
-              <tbody id="dashBody"><tr><td class="empty">Memuat data dashboard...</td></tr></tbody>
-            </table>
-          </div>
-          <div id="dashPager"></div>
-        </div>
-      </section>
-
-      <!-- PANEL DATA TABEL (Pelanggan / Webinar / Transaksi / Pembayaran) -->
-      <div id="crudSection" class="hidden">
-        <!-- Panel Cepat: Cari -> Langsung Input Pembayaran -->
-        <section class="card quick-pay-card">
-          <div class="quick-header">
-            <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
-            <button id="toggleQuickPayBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
-          </div>
-          <div id="quickPayBody">
-            <div class="search-row">
-              <div class="search-autocomplete">
-                <input
-                  id="searchPelangganInput"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
-                />
-                <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
+          <div class="card">
+            <div class="quick-header">
+              <h2>Filter &amp; Eksplorasi Data Dashboard</h2>
+              <div class="actions">
+                <button id="resetDashFilterBtn" class="secondary btn-sm" type="button">Reset Filter</button>
+                <button id="exportDashCsvBtn" class="primary btn-sm" type="button">⬇ Ekspor CSV Dashboard</button>
               </div>
-              <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
-              <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
             </div>
-            <div id="searchResultBox"></div>
-            <div id="quickPayAlert" class="alert hidden"></div>
-            <form id="quickPayForm" class="pay-form-box">
-              <div class="form-grid">
+
+            <div class="filter-bar">
+              <div class="filter-grid">
                 <div>
-                  <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
-                  <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+                  <label for="dSearch">Cari Nama / WA / ID / Webinar</label>
+                  <input id="dSearch" type="text" placeholder="Ketik kata kunci..." />
                 </div>
                 <div>
-                  <label for="qp_jam_bayar">Jam Bayar</label>
-                  <input id="qp_jam_bayar" name="jam_bayar" type="time" />
-                </div>
-                <div>
-                  <label for="qp_nominal">Nominal (Rp)</label>
-                  <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
-                </div>
-                <div>
-                  <label for="qp_metode_pembayaran">Metode Pembayaran</label>
-                  <select id="qp_metode_pembayaran" name="metode_pembayaran">
-                    <option value="">-- Pilih Metode --</option>
-                    <option value="QRIS">QRIS</option>
-                    <option value="Transfer BCA">Transfer BCA</option>
-                    <option value="Transfer Mandiri">Transfer Mandiri</option>
-                    <option value="Transfer BRI">Transfer BRI</option>
-                    <option value="Transfer BNI">Transfer BNI</option>
-                    <option value="Transfer Bank Lain">Transfer Bank Lain</option>
-                    <option value="E-Wallet">E-Wallet</option>
-                    <option value="Tunai">Tunai</option>
-                    <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
+                  <label for="dBrand">Brand</label>
+                  <select id="dBrand">
+                    <option value="">Semua Brand</option>
+                    <option value="Dokter Spesial">Dokter Spesial</option>
+                    <option value="Dokter Dentist">Dokter Dentist</option>
+                    <option value="Global Pain Academy">Global Pain Academy</option>
+                    <option value="Klinik Ilmiah">Klinik Ilmiah</option>
                   </select>
-                  <input
-                    id="qp_metode_custom"
-                    type="text"
-                    class="hidden"
-                    style="margin-top:6px;"
-                    placeholder="Ketik metode pembayaran baru (misal: VA Permata / EDC)"
-                  />
                 </div>
                 <div>
-                  <label for="qp_status">Status</label>
-                  <select id="qp_status" name="status">
-                    <option value="Aktif">Aktif</option>
+                  <label for="dStatus">Status Transaksi</label>
+                  <select id="dStatus">
+                    <option value="">Semua Status</option>
+                    <option value="Lunas">Lunas</option>
+                    <option value="Belum Lunas">Belum Lunas</option>
                     <option value="Batal">Batal</option>
                   </select>
                 </div>
                 <div>
-                  <label for="qp_dicatat_oleh">Dicatat Oleh</label>
-                  <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
+                  <label for="dJk">Jenis Kelamin</label>
+                  <select id="dJk">
+                    <option value="">Semua (L &amp; P)</option>
+                    <option value="L">Laki-laki (L)</option>
+                    <option value="P">Perempuan (P)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="dTglDari">Dari Tanggal</label>
+                  <input id="dTglDari" type="date" />
+                </div>
+                <div>
+                  <label for="dTglSampai">Sampai Tanggal</label>
+                  <input id="dTglSampai" type="date" />
+                </div>
+                <div>
+                  <label for="dDataset">Tampilkan Dataset</label>
+                  <select id="dDataset">
+                    <option value="transaksi">Data Transaksi</option>
+                    <option value="pelanggan">Data Pelanggan</option>
+                    <option value="pembayaran">Data Pembayaran</option>
+                  </select>
                 </div>
               </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead id="dashHead"></thead>
+                <tbody id="dashBody"><tr><td class="empty">Memuat data dashboard...</td></tr></tbody>
+              </table>
+            </div>
+            <div id="dashPager"></div>
+          </div>
+        </section>
+
+        <!-- PANEL DATA TABEL (Pelanggan / Webinar / Transaksi / Pembayaran) -->
+        <div id="crudSection" class="hidden">
+          <section class="card quick-pay-card">
+            <div class="quick-header">
+              <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+              <button id="toggleQuickPayBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
+            </div>
+            <div id="quickPayBody">
+              <div class="search-row">
+                <div class="search-autocomplete">
+                  <input
+                    id="searchPelangganInput"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
+                  />
+                  <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
+                </div>
+                <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
+                <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
+              </div>
+              <div id="searchResultBox"></div>
+              <div id="quickPayAlert" class="alert hidden"></div>
+              <form id="quickPayForm" class="pay-form-box">
+                <div class="form-grid">
+                  <div>
+                    <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
+                    <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+                  </div>
+                  <div>
+                    <label for="qp_jam_bayar">Jam Bayar</label>
+                    <input id="qp_jam_bayar" name="jam_bayar" type="time" />
+                  </div>
+                  <div>
+                    <label for="qp_nominal">Nominal (Rp)</label>
+                    <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
+                  </div>
+                  <div>
+                    <label for="qp_metode_pembayaran">Metode Pembayaran</label>
+                    <select id="qp_metode_pembayaran" name="metode_pembayaran">
+                      <option value="">-- Pilih Metode --</option>
+                      <option value="QRIS">QRIS</option>
+                      <option value="Transfer BCA">Transfer BCA</option>
+                      <option value="Transfer Mandiri">Transfer Mandiri</option>
+                      <option value="Transfer BRI">Transfer BRI</option>
+                      <option value="Transfer BNI">Transfer BNI</option>
+                      <option value="Transfer Bank Lain">Transfer Bank Lain</option>
+                      <option value="E-Wallet">E-Wallet</option>
+                      <option value="Tunai">Tunai</option>
+                      <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
+                    </select>
+                    <input id="qp_metode_custom" type="text" class="hidden" style="margin-top:6px;" placeholder="Ketik metode pembayaran baru" />
+                  </div>
+                  <div>
+                    <label for="qp_status">Status</label>
+                    <select id="qp_status" name="status">
+                      <option value="Aktif">Aktif</option>
+                      <option value="Batal">Batal</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+                    <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
+                  </div>
+                </div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan Pembayaran</button>
+                  <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="toolbar">
+              <h2 id="tableTitle">Data Pelanggan</h2>
               <div class="actions">
-                <button type="submit" class="primary">Simpan Pembayaran</button>
-                <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+                <input id="tableFilterInput" type="text" placeholder="Filter data di tabel ini..." style="width:220px;" />
+                <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
+                <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
+              </div>
+            </div>
+
+            <div class="io-bar">
+              <div class="io-group">
+                <span class="io-title">Ekspor / Impor Data:</span>
+                <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">⬇ Template CSV</button>
+                <button id="exportCsvBtn" class="secondary btn-sm" type="button">⬇ Ekspor CSV</button>
+                <button id="importCsvBtn" class="primary btn-sm" type="button">⬆ Impor CSV</button>
+                <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+              </div>
+              <span class="hint-note" style="margin:0;">ID otomatis mengisi nomor kosong terkecil (gap-filling).</span>
+            </div>
+
+            <div id="alertBox" class="alert info">Memuat data...</div>
+
+            <form id="addForm" class="form-box">
+              <div id="dynamicFields" class="form-grid"></div>
+              <div class="actions">
+                <button type="submit" class="primary">Simpan ke Supabase</button>
+                <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
               </div>
             </form>
-          </div>
-        </section>
 
-        <!-- Panel Tabel Utama -->
-        <section class="card">
-          <div class="toolbar">
-            <h2 id="tableTitle">Data Pelanggan</h2>
-            <div class="actions">
-              <input
-                id="tableFilterInput"
-                type="text"
-                placeholder="Filter data di tabel ini..."
-                style="width:220px;"
-              />
-              <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
-              <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
+            <div class="table-wrap">
+              <table>
+                <thead id="dataHead"></thead>
+                <tbody id="dataBody"></tbody>
+              </table>
             </div>
-          </div>
-
-          <div class="io-bar">
-            <div class="io-group">
-              <span class="io-title">Ekspor / Impor Data:</span>
-              <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">⬇ Template CSV</button>
-              <button id="exportCsvBtn" class="secondary btn-sm" type="button">⬇ Ekspor CSV</button>
-              <button id="importCsvBtn" class="primary btn-sm" type="button">⬆ Impor CSV</button>
-              <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
-            </div>
-            <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
-          </div>
-
-          <div id="alertBox" class="alert info">Memuat data...</div>
-
-          <form id="addForm" class="form-box">
-            <div id="dynamicFields" class="form-grid"></div>
-            <div class="actions">
-              <button type="submit" class="primary">Simpan ke Supabase</button>
-              <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
-            </div>
-          </form>
-
-          <div class="table-wrap">
-            <table>
-              <thead id="dataHead"></thead>
-              <tbody id="dataBody"></tbody>
-            </table>
-          </div>
-          <div id="tablePager"></div>
-          <p class="hint-note" id="schemaHint"></p>
-        </section>
-      </div>
-    </main>
+            <div id="tablePager"></div>
+            <p class="hint-note" id="schemaHint"></p>
+          </section>
+        </div>
+      </main>
+    </div>
 
     <!-- Modal Edit Data -->
     <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
@@ -889,8 +701,9 @@
             ]
           },
           { name: 'nama_webinar', label: 'Nama Webinar', type: 'text', required: true, placeholder: 'contoh: Update Nyeri Kronis 2026' },
-          { name: 'tanggal_event', label: 'Tanggal Event', type: 'date', required: false, placeholder: '2026-12-20' },
-          { name: 'judul_panggilan', label: 'Judul Panggilan', type: 'text', required: false, placeholder: 'contoh: Nyeri Kronis Batch 1' }
+          { name: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date', required: true, placeholder: '2026-12-20' },
+          { name: 'tanggal_selesai', label: 'Tanggal Selesai / Akhir', type: 'date', required: false, placeholder: '2026-12-21' },
+          { name: 'judul_panggilan', label: 'Judul Panggilan Event', type: 'text', required: true, placeholder: 'contoh: Nyeri Kronis Batch 1' }
         ]
       },
       transaksi: {
@@ -952,9 +765,9 @@
       },
       webinar: {
         title: 'Cari Data Webinar',
-        placeholder: 'Cari webinar berdasarkan Kode, Brand, Nama Webinar, atau Judul Panggilan...',
+        placeholder: 'Cari webinar berdasarkan Brand, Nama Webinar, atau Judul Panggilan...',
         btnLabel: 'Cari Webinar',
-        columns: ['brand', 'nama_webinar', 'judul_panggilan', 'tanggal_event']
+        columns: ['brand', 'nama_webinar', 'judul_panggilan', 'tanggal_mulai']
       },
       transaksi: {
         title: 'Cari Data Transaksi',
@@ -975,22 +788,21 @@
     let currentUserEmail = 'system';
     let currentRowsCache = [];
     let editingRowData = null;
-
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const tablePagerState = { items: [], page: 1, size: 10 };
     const dashPagerState = { items: [], page: 1, size: 10 };
     let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
 
     // Element Refs
+    const sidebar = document.getElementById('sidebar');
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
     const authTitle = document.getElementById('authTitle');
-    const authSubtitle = document.getElementById('authSubtitle');
     const tabLoginBtn = document.getElementById('tabLoginBtn');
     const tabRegisterBtn = document.getElementById('tabRegisterBtn');
     const tabForgotBtn = document.getElementById('tabForgotBtn');
     const passwordFieldGroup = document.getElementById('passwordFieldGroup');
-    const authHelperText = document.getElementById('authHelperText');
     const loginForm = document.getElementById('loginForm');
     const loginEmail = document.getElementById('loginEmail');
     const loginPassword = document.getElementById('loginPassword');
@@ -999,7 +811,6 @@
     const userEmailPill = document.getElementById('userEmailPill');
     const logoutBtn = document.getElementById('logoutBtn');
     const navButtons = document.querySelectorAll('.nav-btn');
-
     const dashboardSection = document.getElementById('dashboardSection');
     const crudSection = document.getElementById('crudSection');
 
@@ -1047,7 +858,6 @@
     const qpMetodeCustom = document.getElementById('qp_metode_custom');
     const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
     const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
-
     const tableTitle = document.getElementById('tableTitle');
     const alertBox = document.getElementById('alertBox');
     const dataHead = document.getElementById('dataHead');
@@ -1064,7 +874,6 @@
     const exportCsvBtn = document.getElementById('exportCsvBtn');
     const importCsvBtn = document.getElementById('importCsvBtn');
     const importCsvInput = document.getElementById('importCsvInput');
-
     const editModal = document.getElementById('editModal');
     const editModalTitle = document.getElementById('editModalTitle');
     const editModalAlert = document.getElementById('editModalAlert');
@@ -1076,7 +885,19 @@
     let authMode = 'login';
     let suggestTimer = null;
     let suggestItems = [];
-    let activeSuggestIdx = -1;
+
+    // Mobile Sidebar Toggle
+    mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+
+    // Auto Gap-Filling ID (mengisi nomor kosong terkecil dulu, baru lanjut ke max+1)
+    async function getNextAvailableId(tableName) {
+      const { data, error } = await db.from(tableName).select('id').order('id', { ascending: true });
+      if (error || !data || !data.length) return 1;
+      const usedIds = new Set(data.map(r => Number(r.id)).filter(n => Number.isInteger(n) && n > 0));
+      let nextId = 1;
+      while (usedIds.has(nextId)) nextId++;
+      return nextId;
+    }
 
     // Helpers
     function escapeHtml(val) {
@@ -1084,14 +905,10 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[ch]));
     }
-    function setAlert(type, msg) {
-      alertBox.className = `alert ${type}`;
-      alertBox.textContent = msg;
-    }
+    function setAlert(type, msg) { alertBox.className = `alert ${type}`; alertBox.textContent = msg; }
     function setQuickPayAlert(type, msg) {
       if (!msg) { quickPayAlert.className = 'alert hidden'; quickPayAlert.textContent = ''; return; }
-      quickPayAlert.className = `alert ${type}`;
-      quickPayAlert.textContent = msg;
+      quickPayAlert.className = `alert ${type}`; quickPayAlert.textContent = msg;
     }
     function normalizeWa(val) {
       let digits = String(val || '').replace(/\D/g, '');
@@ -1108,8 +925,7 @@
     }
     function formatRibuan(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
-      if (!digits) return '';
-      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
     }
     function parseRibuanToNumber(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
@@ -1125,18 +941,6 @@
       selectEl.addEventListener('change', () => {
         if (selectEl.value === '__LAINNYA__') { customEl.classList.remove('hidden'); customEl.focus(); }
         else { customEl.classList.add('hidden'); customEl.value = ''; }
-      });
-      customEl.addEventListener('input', () => {
-        const typed = customEl.value.trim();
-        if (!typed) return;
-        let customOpt = selectEl.querySelector('option[data-custom-option="1"]');
-        if (!customOpt) {
-          customOpt = document.createElement('option');
-          customOpt.dataset.customOption = '1';
-          selectEl.insertBefore(customOpt, selectEl.querySelector('option[value="__LAINNYA__"]'));
-        }
-        customOpt.value = typed;
-        customOpt.textContent = typed;
       });
     }
     function parseNikInfo(rawNik) {
@@ -1159,8 +963,7 @@
     function toIsoDate(val) {
       if (!val) return '';
       const s = String(val).trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-      return '';
+      return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
     }
     function withinDateRange(iso, dari, sampai) {
       if (!dari && !sampai) return true;
@@ -1186,28 +989,17 @@
         <div class="pager">
           <div class="pager-left">
             <span>Tampil</span>
-            <select data-pager-size>
-              ${PAGE_SIZES.map(n => `<option value="${n}" ${n === state.size ? 'selected' : ''}>${n}</option>`).join('')}
-            </select>
+            <select data-pager-size>${PAGE_SIZES.map(n => `<option value="${n}" ${n === state.size ? 'selected' : ''}>${n}</option>`).join('')}</select>
             <span>baris · Menampilkan <b>${start + 1}–${end}</b> dari <b>${total}</b> (Hal ${state.page}/${totalPages})</span>
           </div>
           <div class="pager-btns">
             <button type="button" class="secondary btn-sm" data-pager-prev ${state.page <= 1 ? 'disabled' : ''}>‹ Prev</button>
             <button type="button" class="secondary btn-sm" data-pager-next ${state.page >= totalPages ? 'disabled' : ''}>Next ›</button>
           </div>
-        </div>
-      `;
-      containerEl.querySelector('[data-pager-size]').addEventListener('change', e => {
-        state.size = Number(e.target.value) || 10;
-        state.page = 1;
-        onChange();
-      });
-      containerEl.querySelector('[data-pager-prev]').addEventListener('click', () => {
-        if (state.page > 1) { state.page--; onChange(); }
-      });
-      containerEl.querySelector('[data-pager-next]').addEventListener('click', () => {
-        if (state.page < totalPages) { state.page++; onChange(); }
-      });
+        </div>`;
+      containerEl.querySelector('[data-pager-size]').addEventListener('change', e => { state.size = Number(e.target.value) || 10; state.page = 1; onChange(); });
+      containerEl.querySelector('[data-pager-prev]').addEventListener('click', () => { if (state.page > 1) { state.page--; onChange(); } });
+      containerEl.querySelector('[data-pager-next]').addEventListener('click', () => { if (state.page < totalPages) { state.page++; onChange(); } });
     }
     function formatPesanError(err, ctx = {}, prefix = 'Gagal') {
       const raw = String((err && err.message) || err || '').trim();
@@ -1225,6 +1017,7 @@
     // Navigasi Tab
     function aktifkanTab(tabName) {
       currentTab = tabName;
+      sidebar.classList.remove('open');
       navButtons.forEach(b => b.classList.toggle('active', b.dataset.table === tabName));
       if (tabName === 'dashboard') {
         dashboardSection.classList.remove('hidden');
@@ -1244,10 +1037,10 @@
     async function loadDashboardAll() {
       dashBody.innerHTML = `<tr><td colspan="6" class="empty">Mengambil data dari Supabase...</td></tr>`;
       const [pelRes, webRes, trxRes, payRes] = await Promise.all([
-        db.from('pelanggan').select('*').order('id', { ascending: false }).limit(2000),
-        db.from('webinar').select('*').order('id', { ascending: false }).limit(1000),
-        db.from('transaksi').select('*').order('id', { ascending: false }).limit(2000),
-        db.from('pembayaran').select('*').order('id', { ascending: false }).limit(2000)
+        db.from('pelanggan').select('*').order('id', { ascending: true }).limit(2000),
+        db.from('webinar').select('*').order('id', { ascending: true }).limit(1000),
+        db.from('transaksi').select('*').order('id', { ascending: true }).limit(2000),
+        db.from('pembayaran').select('*').order('id', { ascending: true }).limit(2000)
       ]);
       dashData.pelanggan = pelRes.data || [];
       dashData.webinar = webRes.data || [];
@@ -1259,8 +1052,7 @@
 
     function populateDashBrands() {
       const cur = dBrand.value;
-      const defaults = ['Dokter Spesial', 'Dokter Dentist', 'Global Pain Academy', 'Klinik Ilmiah'];
-      const set = new Set(defaults);
+      const set = new Set(['Dokter Spesial', 'Dokter Dentist', 'Global Pain Academy', 'Klinik Ilmiah']);
       dashData.webinar.forEach(w => { if (w.brand) set.add(String(w.brand).trim()); });
       dBrand.innerHTML = `<option value="">Semua Brand</option>` +
         Array.from(set).map(b => `<option value="${escapeHtml(b)}" ${cur === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
@@ -1279,15 +1071,11 @@
       const webMap = new Map(dashData.webinar.map(w => [String(w.id), w]));
 
       const enrichedTrx = dashData.transaksi.map(t => {
-        const wa = normalizeWa(t.nomor_wa);
-        const p = pelMap.get(wa) || {};
+        const p = pelMap.get(normalizeWa(t.nomor_wa)) || {};
         const w = webMap.get(String(t.webinar_id)) || {};
         return {
-          ...t,
-          _nama: p.nama_lengkap_gelar || '-',
-          _jk: p.jenis_kelamin || '',
-          _kota: p.kota_domisili || '',
-          _brand: w.brand || '',
+          ...t, _nama: p.nama_lengkap_gelar || '-', _jk: p.jenis_kelamin || '',
+          _kota: p.kota_domisili || '', _brand: w.brand || '',
           _judul: w.judul_panggilan || w.nama_webinar || (t.webinar_id ? `Webinar #${t.webinar_id}` : '-'),
           _tglIso: toIsoDate(t.created_at)
         };
@@ -1298,42 +1086,25 @@
         if (status && String(t.status || '') !== status) return false;
         if (jk && String(t._jk || '') !== jk) return false;
         if (!withinDateRange(t._tglIso, dari, sampai)) return false;
-        if (q) {
-          const hay = [t.id, t.nomor_wa, t._nama, t._brand, t._judul, t._kota, t.keterangan].join(' ').toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (q && ![t.id, t.nomor_wa, t._nama, t._brand, t._judul, t._kota, t.keterangan].join(' ').toLowerCase().includes(q)) return false;
         return true;
       });
-
       const filteredPel = dashData.pelanggan.filter(p => {
         if (jk && String(p.jenis_kelamin || '') !== jk) return false;
         if (!withinDateRange(toIsoDate(p.created_at), dari, sampai)) return false;
-        if (q) {
-          const hay = [p.id, p.nomor_wa, p.nik, p.nama_lengkap_gelar, p.kota_domisili, p.asal_instansi, p.label_profesi].join(' ').toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (q && ![p.id, p.nomor_wa, p.nik, p.nama_lengkap_gelar, p.kota_domisili, p.asal_instansi, p.label_profesi].join(' ').toLowerCase().includes(q)) return false;
         return true;
       });
-
       const filteredPay = dashData.pembayaran.filter(pm => {
-        const wa = normalizeWa(pm.nomor_wa);
-        const p = pelMap.get(wa) || {};
+        const p = pelMap.get(normalizeWa(pm.nomor_wa)) || {};
         if (jk && String(p.jenis_kelamin || '') !== jk) return false;
         if (!withinDateRange(toIsoDate(pm.created_at), dari, sampai)) return false;
-        if (q) {
-          const hay = [pm.id, pm.nomor_wa, p.nama_lengkap_gelar, pm.metode_pembayaran, pm.status].join(' ').toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (q && ![pm.id, pm.nomor_wa, p.nama_lengkap_gelar, pm.metode_pembayaran, pm.status].join(' ').toLowerCase().includes(q)) return false;
         return true;
-      }).map(pm => {
-        const p = pelMap.get(normalizeWa(pm.nomor_wa)) || {};
-        return { ...pm, _nama: p.nama_lengkap_gelar || '-', _tglIso: toIsoDate(pm.created_at) };
-      });
+      }).map(pm => ({ ...pm, _nama: (pelMap.get(normalizeWa(pm.nomor_wa)) || {}).nama_lengkap_gelar || '-', _tglIso: toIsoDate(pm.created_at) }));
 
       renderDashboardKPIs(filteredTrx);
-      if (dataset === 'pelanggan') dashPagerState.items = filteredPel;
-      else if (dataset === 'pembayaran') dashPagerState.items = filteredPay;
-      else dashPagerState.items = filteredTrx;
+      dashPagerState.items = dataset === 'pelanggan' ? filteredPel : (dataset === 'pembayaran' ? filteredPay : filteredTrx);
       dashPagerState.page = 1;
       renderDashboardTable();
     }
@@ -1349,7 +1120,6 @@
         if (String(t.status || '').toLowerCase() === 'lunas') cLunas++;
         else cBelum++;
       });
-
       statTagihan.textContent = `Rp ${formatRibuan(totTagihan) || '0'}`;
       statTagihanSub.textContent = `${cAktif} transaksi aktif`;
       statTerbayar.textContent = `Rp ${formatRibuan(totTerbayar) || '0'}`;
@@ -1359,12 +1129,9 @@
       statCount.textContent = `${dashData.pelanggan.length} / ${dashData.webinar.length}`;
       statCountSub.textContent = `Total ${dashData.pembayaran.length} baris pembayaran`;
 
-      const metric = dashMetric.value;
-      const mode = dashChartMode.value;
+      const metric = dashMetric.value, mode = dashChartMode.value;
       const targetPct = Math.max(1, Number(dashTargetPct.value || 100));
-
-      let rawPct = 100, label = 'Terbayar vs Tagihan';
-      let sub = `Rp ${formatRibuan(totTerbayar) || '0'} dari Rp ${formatRibuan(totTagihan) || '0'}`;
+      let rawPct = 100, label = 'Terbayar vs Tagihan', sub = `Rp ${formatRibuan(totTerbayar) || '0'} dari Rp ${formatRibuan(totTagihan) || '0'}`;
       if (metric === 'trx') {
         rawPct = cAktif > 0 ? Math.round((cLunas / cAktif) * 100) : 100;
         label = 'Transaksi Lunas vs Aktif';
@@ -1377,83 +1144,40 @@
       } else {
         rawPct = totTagihan > 0 ? Math.round((totTerbayar / totTagihan) * 100) : 100;
       }
-
       const clamped = Math.max(0, Math.min(100, rawPct));
       const r = 34, circ = 2 * Math.PI * r, offset = circ - (clamped / 100) * circ;
-      const barHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:13px;font-weight:600;">${escapeHtml(label)} <small style="color:#6b7280;font-weight:400;">(${escapeHtml(sub)})</small></span>
-          <span class="dash-pct">${rawPct}%</span>
-        </div>
-        <div class="prog-track"><div class="prog-fill" style="width:${clamped}%"></div></div>
-      `;
-      const donutHtml = `
-        <div class="donut-row">
-          <svg width="86" height="86" viewBox="0 0 86 86">
-            <circle cx="43" cy="43" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="9"></circle>
-            <circle cx="43" cy="43" r="${r}" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round"
-              stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 43 43)"></circle>
-            <text x="43" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${rawPct}%</text>
-          </svg>
-          <div>
-            <div style="font-size:14px;font-weight:700;">${escapeHtml(label)}</div>
-            <div style="font-size:13px;color:#6b7280;">${escapeHtml(sub)}</div>
-            <div style="font-size:12px;color:#047857;margin-top:4px;">Lunas: <b>${cLunas}</b> · Belum Lunas: <b>${cBelum}</b></div>
-          </div>
-        </div>
-      `;
+      const barHtml = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:600;">${escapeHtml(label)} <small style="color:#6b7280;font-weight:400;">(${escapeHtml(sub)})</small></span>
+        <span class="dash-pct">${rawPct}%</span></div><div class="prog-track"><div class="prog-fill" style="width:${clamped}%"></div></div>`;
+      const donutHtml = `<div class="donut-row"><svg width="86" height="86" viewBox="0 0 86 86">
+        <circle cx="43" cy="43" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="9"></circle>
+        <circle cx="43" cy="43" r="${r}" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 43 43)"></circle>
+        <text x="43" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${rawPct}%</text></svg>
+        <div><div style="font-size:14px;font-weight:700;">${escapeHtml(label)}</div>
+        <div style="font-size:13px;color:#6b7280;">${escapeHtml(sub)}</div>
+        <div style="font-size:12px;color:#047857;margin-top:4px;">Lunas: <b>${cLunas}</b> · Belum Lunas: <b>${cBelum}</b></div></div></div>`;
       dashProgMount.innerHTML = mode === 'donut' ? donutHtml : (mode === 'both' ? donutHtml + barHtml : barHtml);
     }
 
     function renderDashboardTable() {
-      const dataset = dDataset.value;
-      const items = dashPagerState.items;
+      const dataset = dDataset.value, items = dashPagerState.items;
       if (!items.length) {
         dashHead.innerHTML = `<tr><th>Info</th></tr>`;
         dashBody.innerHTML = `<tr><td class="empty">Tidak ada data yang cocok dengan filter dashboard.</td></tr>`;
-        dashPager.innerHTML = '';
-        return;
+        dashPager.innerHTML = ''; return;
       }
       const start = (dashPagerState.page - 1) * dashPagerState.size;
       const rows = items.slice(start, start + dashPagerState.size);
-
       if (dataset === 'pelanggan') {
-        dashHead.innerHTML = `<tr><th>Nama</th><th>No. WA</th><th>JK / Usia</th><th>Kota</th><th>Instansi</th><th>Profesi</th></tr>`;
-        dashBody.innerHTML = rows.map(p => `
-          <tr>
-            <td><strong>${escapeHtml(p.nama_lengkap_gelar || '-')}</strong></td>
-            <td>${escapeHtml(p.nomor_wa || '-')}</td>
-            <td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td>
-            <td>${escapeHtml(p.kota_domisili || '-')}</td>
-            <td>${escapeHtml(p.asal_instansi || '-')}</td>
-            <td>${escapeHtml(p.label_profesi || '-')}</td>
-          </tr>
-        `).join('');
+        dashHead.innerHTML = `<tr><th>ID</th><th>Nama</th><th>No. WA</th><th>JK / Usia</th><th>Kota</th><th>Profesi</th></tr>`;
+        dashBody.innerHTML = rows.map(p => `<tr><td>${escapeHtml(p.id)}</td><td><strong>${escapeHtml(p.nama_lengkap_gelar || '-')}</strong></td><td>${escapeHtml(p.nomor_wa || '-')}</td><td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td><td>${escapeHtml(p.kota_domisili || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
       } else if (dataset === 'pembayaran') {
         dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>No. WA</th><th>Nominal</th><th>Metode</th><th>Status</th></tr>`;
-        dashBody.innerHTML = rows.map(pm => `
-          <tr>
-            <td><strong>#${escapeHtml(pm.id)}</strong><br><small style="color:#6b7280">${escapeHtml(pm._tglIso || '-')}</small></td>
-            <td>${escapeHtml(pm._nama)}</td>
-            <td>${escapeHtml(pm.nomor_wa || '-')}</td>
-            <td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td>
-            <td>${escapeHtml(pm.metode_pembayaran || '-')}</td>
-            <td>${badgeStatus(pm.status || 'Aktif')}</td>
-          </tr>
-        `).join('');
+        dashBody.innerHTML = rows.map(pm => `<tr><td><strong>#${escapeHtml(pm.id)}</strong><br><small style="color:#6b7280">${escapeHtml(pm._tglIso || '-')}</small></td><td>${escapeHtml(pm._nama)}</td><td>${escapeHtml(pm.nomor_wa || '-')}</td><td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td><td>${escapeHtml(pm.metode_pembayaran || '-')}</td><td>${badgeStatus(pm.status || 'Aktif')}</td></tr>`).join('');
       } else {
         dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>Kegiatan</th><th>Tagihan</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr>`;
-        dashBody.innerHTML = rows.map(t => `
-          <tr>
-            <td><strong>#${escapeHtml(t.id)}</strong><br><small style="color:#6b7280">${escapeHtml(t._tglIso || '-')}</small></td>
-            <td><strong>${escapeHtml(t._nama)}</strong><br><small style="color:#6b7280">${escapeHtml(t.nomor_wa || '-')}</small></td>
-            <td>${escapeHtml(t._judul)}<br><small style="color:#6b7280">${escapeHtml(t._brand || '')}</small></td>
-            <td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td>
-            <td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td>
-            <td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td>
-            <td>${badgeStatus(t.status)}</td>
-          </tr>
-        `).join('');
+        dashBody.innerHTML = rows.map(t => `<tr><td><strong>#${escapeHtml(t.id)}</strong><br><small style="color:#6b7280">${escapeHtml(t._tglIso || '-')}</small></td><td><strong>${escapeHtml(t._nama)}</strong><br><small style="color:#6b7280">${escapeHtml(t.nomor_wa || '-')}</small></td><td>${escapeHtml(t._judul)}<br><small style="color:#6b7280">${escapeHtml(t._brand || '')}</small></td><td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td><td>${badgeStatus(t.status)}</td></tr>`).join('');
       }
       renderPager(dashPager, dashPagerState, renderDashboardTable);
     }
@@ -1462,25 +1186,14 @@
       const items = dashPagerState.items;
       if (!items.length) return alert('Tidak ada data terfilter untuk diekspor.');
       const dataset = dDataset.value;
-      const clean = v => {
-        const s = String(v ?? '');
-        return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
-      let headers, lines;
-      if (dataset === 'pelanggan') {
-        headers = ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi'];
-      } else if (dataset === 'pembayaran') {
-        headers = ['id', '_tglIso', 'nomor_wa', '_nama', 'nominal', 'metode_pembayaran', 'status'];
-      } else {
-        headers = ['id', '_tglIso', 'nomor_wa', '_nama', '_brand', '_judul', 'total_tagihan', 'terbayar', 'sisa', 'status', 'keterangan'];
-      }
-      lines = [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))];
-      triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n') + '\n');
+      const clean = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const headers = dataset === 'pelanggan'
+        ? ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi']
+        : (dataset === 'pembayaran' ? ['id', '_tglIso', 'nomor_wa', '_nama', 'nominal', 'metode_pembayaran', 'status'] : ['id', '_tglIso', 'nomor_wa', '_nama', '_brand', '_judul', 'total_tagihan', 'terbayar', 'sisa', 'status', 'keterangan']);
+      triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
     }
 
-    [dashMetric, dashChartMode, dashTargetPct, dBrand, dStatus, dJk, dTglDari, dTglSampai, dDataset].forEach(el => {
-      el.addEventListener('change', applyDashboardFilters);
-    });
+    [dashMetric, dashChartMode, dashTargetPct, dBrand, dStatus, dJk, dTglDari, dTglSampai, dDataset].forEach(el => el.addEventListener('change', applyDashboardFilters));
     dSearch.addEventListener('input', applyDashboardFilters);
     dashTargetPct.addEventListener('input', applyDashboardFilters);
     refreshDashBtn.addEventListener('click', loadDashboardAll);
@@ -1492,13 +1205,22 @@
       applyDashboardFilters();
     });
 
-    // ================= QUICK PAY & SEARCH =================
-    function hideSuggestions() {
-      searchSuggestList.classList.remove('show');
-      searchSuggestList.innerHTML = '';
-      suggestItems = [];
-      activeSuggestIdx = -1;
+    // ================= QUICK SEARCH & TAMBAH OTOMATIS =================
+    function hideSuggestions() { searchSuggestList.classList.remove('show'); searchSuggestList.innerHTML = ''; suggestItems = []; }
+    function bukaFormTambahPelangganOtomatis(prefillText = '') {
+      aktifkanTab('pelanggan');
+      setTimeout(() => {
+        addForm.classList.add('show');
+        const cleanedDigits = String(prefillText).replace(/\D/g, '');
+        if (cleanedDigits.length >= 8 && document.getElementById('field_nomor_wa')) {
+          document.getElementById('field_nomor_wa').value = normalizeWa(prefillText);
+        } else if (prefillText && document.getElementById('field_nama_lengkap_gelar')) {
+          document.getElementById('field_nama_lengkap_gelar').value = prefillText.trim();
+        }
+        addForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 200);
     }
+
     function pilihPelangganUntukBayar(p) {
       hideSuggestions();
       searchPelangganInput.value = p.nama_lengkap_gelar || p.nomor_wa || '';
@@ -1511,15 +1233,15 @@
             <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
           </div>
           <div class="pelanggan-meta">
+            <div><strong>ID:</strong> ${escapeHtml(p.id)}</div>
             <div><strong>Nama:</strong> ${escapeHtml(p.nama_lengkap_gelar || '-')}</div>
             <div><strong>No. WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
-            <div><strong>NIK:</strong> ${escapeHtml(p.nik || '-')}</div>
             <div><strong>Profesi:</strong> ${escapeHtml(p.label_profesi || '-')}</div>
           </div>
-        </div>
-      `;
+        </div>`;
       document.getElementById('editPelangganQuickBtn').addEventListener('click', () => openEditModal('pelanggan', p));
     }
+
     function updateSearchPanelForTable(tableName) {
       const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
       quickSearchTitle.textContent = cfg.title;
@@ -1531,6 +1253,7 @@
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
     }
+
     async function cariPelanggan() {
       const raw = searchPelangganInput.value.trim();
       setQuickPayAlert('', '');
@@ -1540,28 +1263,24 @@
         if (currentTable !== 'pelanggan') { tableFilterInput.value = ''; applyTableFilter(); }
         return;
       }
-      if (currentTable !== 'pelanggan') {
-        tableFilterInput.value = raw;
-        applyTableFilter();
-        return;
-      }
+      if (currentTable !== 'pelanggan') { tableFilterInput.value = raw; applyTableFilter(); return; }
       const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
       const safeRaw = raw.replace(/[%_,]/g, '');
-      const filters = [
-        `nama_lengkap_gelar.ilike.*${safeRaw}*`,
-        `nomor_wa.ilike.*${safeRaw}*`,
-        `nik.ilike.*${safeRaw}*`,
-        `email_plataran.ilike.*${safeRaw}*`
-      ];
+      const filters = [`nama_lengkap_gelar.ilike.*${safeRaw}*`, `nomor_wa.ilike.*${safeRaw}*`, `nik.ilike.*${safeRaw}*`, `email_plataran.ilike.*${safeRaw}*`];
       if (waNorm && waNorm !== safeRaw) filters.push(`nomor_wa.ilike.*${waNorm}*`);
       const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(10);
       if (error) {
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, 'Gagal mencari'))}</div>`;
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn"><span>${escapeHtml(formatPesanError(error, {}, 'Gagal mencari'))}</span></div>`;
         return;
       }
       const matches = data || [];
       if (!matches.length) {
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Pelanggan "${escapeHtml(raw)}" tidak ditemukan.</div>`;
+        searchResultBox.innerHTML = `
+          <div class="pelanggan-info warn">
+            <span>Pelanggan "<b>${escapeHtml(raw)}</b>" tidak ditemukan di database.</span>
+            <button type="button" id="btnAutoTambahPelanggan" class="primary btn-sm">+ Tambah Pelanggan Baru</button>
+          </div>`;
+        document.getElementById('btnAutoTambahPelanggan').addEventListener('click', () => bukaFormTambahPelangganOtomatis(raw));
         return;
       }
       if (matches.length === 1) { pilihPelangganUntukBayar(matches[0]); return; }
@@ -1569,15 +1288,11 @@
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
           ${matches.map((m, idx) => `<button type="button" class="secondary btn-sm" data-pick-idx="${idx}">${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})</button>`).join('')}
         </div></div>`;
-      searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => {
-        btn.addEventListener('click', () => pilihPelangganUntukBayar(matches[Number(btn.dataset.pickIdx)]));
-      });
+      searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => btn.addEventListener('click', () => pilihPelangganUntukBayar(matches[Number(btn.dataset.pickIdx)])));
     }
 
     searchPelangganBtn.addEventListener('click', cariPelanggan);
-    toggleQuickPayBtn.addEventListener('click', () => {
-      quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none';
-    });
+    toggleQuickPayBtn.addEventListener('click', () => { quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none'; });
     resetSearchBtn.addEventListener('click', () => {
       searchPelangganInput.value = ''; hideSuggestions(); searchResultBox.innerHTML = '';
       setQuickPayAlert('', ''); quickPayForm.classList.remove('show'); quickPayForm.reset();
@@ -1591,32 +1306,29 @@
         if (q.length < 2) { hideSuggestions(); return; }
         const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
         const safeRaw = q.replace(/[%_,]/g, '');
-        const filters = cfg.columns.map(c => `${c}.ilike.*${safeRaw}*`);
-        const { data } = await db.from(currentTable).select('*').or(filters.join(',')).limit(6);
+        const { data } = await db.from(currentTable).select('*').or(cfg.columns.map(c => `${c}.ilike.*${safeRaw}*`).join(',')).limit(6);
         suggestItems = data || [];
         if (!suggestItems.length) {
-          searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada data cocok</div>`;
+          searchSuggestList.innerHTML = currentTable === 'pelanggan'
+            ? `<div class="suggest-item" id="suggestAutoAddBtn"><span class="suggest-name" style="color:#059669;">+ Pelanggan "${escapeHtml(q)}" tidak ditemukan. Klik untuk tambah baru</span></div>`
+            : `<div class="suggest-empty">Tidak ada data cocok</div>`;
           searchSuggestList.classList.add('show');
+          const addBtn = document.getElementById('suggestAutoAddBtn');
+          if (addBtn) addBtn.addEventListener('mousedown', ev => { ev.preventDefault(); hideSuggestions(); bukaFormTambahPelangganOtomatis(q); });
           return;
         }
         searchSuggestList.innerHTML = suggestItems.map((r, i) => `
           <div class="suggest-item" data-s-idx="${i}">
             <span class="suggest-name">${escapeHtml(r.nama_lengkap_gelar || r.nama_webinar || r.nomor_wa || '#' + r.id)}</span>
             <span class="suggest-meta">${escapeHtml(r.nomor_wa || r.brand || r.status || '')}</span>
-          </div>
-        `).join('');
+          </div>`).join('');
         searchSuggestList.classList.add('show');
         searchSuggestList.querySelectorAll('[data-s-idx]').forEach(el => {
           el.addEventListener('mousedown', ev => {
             ev.preventDefault();
             const item = suggestItems[Number(el.dataset.sIdx)];
             if (currentTable === 'pelanggan') pilihPelangganUntukBayar(item);
-            else {
-              hideSuggestions();
-              searchPelangganInput.value = item.nama_webinar || item.nomor_wa || '';
-              tableFilterInput.value = searchPelangganInput.value;
-              applyTableFilter();
-            }
+            else { hideSuggestions(); searchPelangganInput.value = item.nama_webinar || item.nomor_wa || ''; tableFilterInput.value = searchPelangganInput.value; applyTableFilter(); }
           });
         });
       }, 250);
@@ -1627,13 +1339,12 @@
       e.preventDefault();
       const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
       if (buildErr) { setQuickPayAlert('error', buildErr); return; }
+      payload.id = await getNextAvailableId('pembayaran');
       const { error } = await db.from('pembayaran').insert([payload]);
       if (error) { setQuickPayAlert('error', formatPesanError(error, payload, 'Gagal menyimpan')); return; }
-      quickPayForm.reset();
-      qpNominal.value = '0';
-      qpDicatatOleh.value = currentUserEmail;
+      quickPayForm.reset(); qpNominal.value = '0'; qpDicatatOleh.value = currentUserEmail;
       quickPayForm.classList.remove('show');
-      setQuickPayAlert('success', `Pembayaran untuk ${payload.nomor_wa} berhasil disimpan.`);
+      setQuickPayAlert('success', `Pembayaran (ID ${payload.id}) untuk ${payload.nomor_wa} berhasil disimpan.`);
       aktifkanTab('pembayaran');
     });
 
@@ -1652,17 +1363,14 @@
           const customEl = formEl.id === 'quickPayForm' ? qpMetodeCustom : document.getElementById(`field_${field.name}_custom`);
           const cVal = customEl ? customEl.value.trim() : '';
           if (!cVal) return { error: 'Ketik metode pembayaran baru terlebih dahulu.' };
-          payload[field.name] = cVal;
-          continue;
+          payload[field.name] = cVal; continue;
         }
         const isNum = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
         if (isNum) {
           const num = parseRibuanToNumber(trimmed);
           if (Number.isNaN(num)) return { error: `Kolom "${field.label}" harus berupa angka.` };
           payload[field.name] = num;
-        } else {
-          payload[field.name] = trimmed;
-        }
+        } else { payload[field.name] = trimmed; }
       }
       if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) payload.dicatat_oleh = currentUserEmail;
       return { payload };
@@ -1696,13 +1404,10 @@
         const nikEl = document.getElementById('field_nik');
         if (nikEl) nikEl.addEventListener('input', () => {
           const info = parseNikInfo(nikEl.value);
-          if (info) {
-            document.getElementById('field_jenis_kelamin').value = info.jenisKelamin;
-            document.getElementById('field_usia').value = info.usia;
-          }
+          if (info) { document.getElementById('field_jenis_kelamin').value = info.jenisKelamin; document.getElementById('field_usia').value = info.usia; }
         });
       }
-      schemaHint.textContent = `Form tabel "${tableName}" siap digunakan (${schema.fields.length} kolom).`;
+      schemaHint.textContent = `Form tabel "${tableName}" siap digunakan (${schema.fields.length} kolom). ID di-generate otomatis mengisi nomor kosong terkecil.`;
     }
 
     async function loadTableData(tableName) {
@@ -1711,25 +1416,22 @@
       tableTitle.textContent = `Data ${TABLE_SCHEMAS[tableName]?.label || tableName}`;
       addForm.classList.remove('show');
       setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
-      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: false }).limit(1000);
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(1000);
       if (error) {
         setAlert('error', formatPesanError(error, {}, `Gagal memuat "${tableName}"`));
-        dataBody.innerHTML = `<tr><td class="empty">Terjadi kesalahan.</td></tr>`;
-        return;
+        dataBody.innerHTML = `<tr><td class="empty">Terjadi kesalahan.</td></tr>`; return;
       }
       currentRowsCache = data || [];
       tablePagerState.items = currentRowsCache;
       tablePagerState.page = 1;
       renderFormForTable(tableName);
       renderRowsTablePaged();
-      setAlert('success', `Menampilkan ${currentRowsCache.length} total baris dari tabel "${tableName}".`);
+      setAlert('success', `Menampilkan ${currentRowsCache.length} total baris (diurutkan ID terkecil ke terbesar) dari tabel "${tableName}".`);
     }
 
     function applyTableFilter() {
       const q = tableFilterInput.value.trim().toLowerCase();
-      tablePagerState.items = !q ? currentRowsCache : currentRowsCache.filter(row =>
-        Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q))
-      );
+      tablePagerState.items = !q ? currentRowsCache : currentRowsCache.filter(row => Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q)));
       tablePagerState.page = 1;
       renderRowsTablePaged();
     }
@@ -1739,8 +1441,7 @@
       if (!items.length) {
         dataHead.innerHTML = `<tr><th>Info</th></tr>`;
         dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(currentTable)}.</td></tr>`;
-        tablePager.innerHTML = '';
-        return;
+        tablePager.innerHTML = ''; return;
       }
       const start = (tablePagerState.page - 1) * tablePagerState.size;
       const rows = items.slice(start, start + tablePagerState.size);
@@ -1748,20 +1449,17 @@
       dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
       dataBody.innerHTML = rows.map((row, idx) => `
         <tr>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button>
-              <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
-            </div>
-          </td>
+          <td><div class="row-actions">
+            <button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button>
+            <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
+          </div></td>
           ${headers.map(h => {
             let val = row[h];
             if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && val !== null && val !== '') val = formatRibuan(val);
             if (h === 'status') return `<td>${badgeStatus(val)}</td>`;
             return `<td>${escapeHtml(val ?? '')}</td>`;
           }).join('')}
-        </tr>
-      `).join('');
+        </tr>`).join('');
       dataBody.querySelectorAll('[data-edit-i]').forEach(btn => btn.addEventListener('click', () => openEditModal(currentTable, rows[Number(btn.dataset.editI)])));
       dataBody.querySelectorAll('[data-del-i]').forEach(btn => btn.addEventListener('click', () => deleteRowRecord(currentTable, rows[Number(btn.dataset.delI)])));
       renderPager(tablePager, tablePagerState, renderRowsTablePaged);
@@ -1775,15 +1473,16 @@
       (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
         const wrap = document.createElement('div');
         const val = row[f.name] ?? '';
+        const reqAttr = f.required ? 'required' : '';
         if (f.type === 'select') {
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
-            <select id="edit_${f.name}" name="${f.name}">
+            <select id="edit_${f.name}" name="${f.name}" ${reqAttr}>
               ${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
             </select>`;
         } else {
           const isCurr = ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
-            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" />`;
+            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" ${reqAttr} />`;
         }
         editFields.appendChild(wrap);
         if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
@@ -1801,16 +1500,14 @@
       const { payload, error: bErr } = buildPayload(editForm, TABLE_SCHEMAS[currentTable].fields);
       if (bErr) { editModalAlert.className = 'alert error'; editModalAlert.textContent = bErr; editModalAlert.classList.remove('hidden'); return; }
       if (currentTable === 'transaksi') {
-        const tot = Number(payload.total_tagihan || 0);
-        const byr = Number(payload.terbayar || 0);
+        const tot = Number(payload.total_tagihan || 0), byr = Number(payload.terbayar || 0);
         const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
         payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
         if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
       }
       const { error } = await db.from(currentTable).update(payload).eq('id', editingRowData.id);
       if (error) { editModalAlert.className = 'alert error'; editModalAlert.textContent = formatPesanError(error, payload); editModalAlert.classList.remove('hidden'); return; }
-      closeEditModal();
-      loadTableData(currentTable);
+      closeEditModal(); loadTableData(currentTable);
     });
 
     async function deleteRowRecord(tableName, row) {
@@ -1825,16 +1522,17 @@
       const { payload, error: bErr } = buildPayload(addForm, TABLE_SCHEMAS[currentTable].fields);
       if (bErr) return setAlert('error', bErr);
       if (currentTable === 'transaksi') {
-        const tot = Number(payload.total_tagihan || 0);
-        const byr = Number(payload.terbayar || 0);
+        const tot = Number(payload.total_tagihan || 0), byr = Number(payload.terbayar || 0);
         const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
         payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
         if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
       }
+      payload.id = await getNextAvailableId(currentTable);
       const { error } = await db.from(currentTable).insert([payload]);
       if (error) return setAlert('error', formatPesanError(error, payload, 'Gagal menambah'));
       addForm.reset(); addForm.classList.remove('show');
-      loadTableData(currentTable);
+      await loadTableData(currentTable);
+      setAlert('success', `Data berhasil disimpan pada ID ${payload.id} (otomatis mengisi nomor kosong terkecil).`);
     });
 
     toggleFormBtn.addEventListener('click', () => addForm.classList.toggle('show'));
@@ -1846,15 +1544,10 @@
     function triggerCsvDownload(filename, csvText) {
       const blob = new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
     }
-    downloadTemplateBtn.addEventListener('click', () => {
-      const cols = TABLE_SCHEMAS[currentTable].fields.map(f => f.name);
-      triggerCsvDownload(`template_${currentTable}.csv`, cols.join(',') + '\n');
-    });
+    downloadTemplateBtn.addEventListener('click', () => triggerCsvDownload(`template_${currentTable}.csv`, TABLE_SCHEMAS[currentTable].fields.map(f => f.name).join(',') + '\n'));
     exportCsvBtn.addEventListener('click', () => {
       if (!currentRowsCache.length) return setAlert('error', 'Tidak ada data untuk diekspor.');
       const headers = Object.keys(currentRowsCache[0]);
@@ -1870,10 +1563,15 @@
       const delim = lines[0].includes(';') ? ';' : ',';
       const headers = lines[0].split(delim).map(h => h.replace(/^"|"$/g, '').trim());
       const allowed = new Set(TABLE_SCHEMAS[currentTable].fields.map(f => f.name));
+      const { data: existing } = await db.from(currentTable).select('id');
+      const usedIds = new Set((existing || []).map(r => Number(r.id)).filter(n => n > 0));
+      let nextId = 1;
+      const allocId = () => { while (usedIds.has(nextId)) nextId++; usedIds.add(nextId); return nextId++; };
       const payloads = lines.slice(1).map(line => {
         const vals = line.split(delim).map(v => v.replace(/^"|"$/g, '').trim());
         const obj = {};
         headers.forEach((h, i) => { if (allowed.has(h) && vals[i]) obj[h] = vals[i]; });
+        if (Object.keys(obj).length > 0) obj.id = allocId();
         return obj;
       }).filter(o => Object.keys(o).length > 0);
       if (!payloads.length) return setAlert('error', 'Tidak ada baris valid.');
