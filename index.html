@@ -7,640 +7,278 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      background: #f4f6f8;
-      color: #1f2937;
+    body { margin: 0; background: #f4f6f8; color: #1f2937; }
+
+    /* ===== LOGIN ===== */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .login-card {
+      width: 100%; max-width: 400px; background: #fff; border-radius: 14px;
+      padding: 28px 24px; box-shadow: 0 8px 28px rgba(0,0,0,.08); border: 1px solid #e5e7eb;
     }
-    header {
-      background: #ffffff;
-      border-bottom: 1px solid #e5e7eb;
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
+    .login-card h1 { margin: 0 0 6px; font-size: 20px; color: #111827; }
+    .login-card p.sub { margin: 0 0 18px; font-size: 13px; color: #6b7280; }
+    .login-field { margin-bottom: 14px; }
+    .auth-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: #f3f4f6; padding: 4px; border-radius: 10px; margin-bottom: 16px;
     }
-    .header-inner {
-      max-width: 1140px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    .auth-tab {
+      background: transparent; color: #4b5563; border: none; padding: 7px 6px;
+      border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .brand {
-      font-size: 18px;
-      font-weight: 700;
-      color: #111827;
-      margin: 0;
-    }
-    .brand span {
-      font-size: 12px;
-      font-weight: 500;
-      color: #047857;
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
-      padding: 3px 8px;
-      border-radius: 999px;
-      margin-left: 8px;
-    }
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .nav-btn {
-      background: #f3f4f6;
-      color: #374151;
-      border: 1px solid #d1d5db;
-      padding: 8px 14px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .nav-btn:hover { background: #e5e7eb; }
-    .nav-btn.active {
-      background: #059669;
-      color: #ffffff;
-      border-color: #059669;
-    }
-    .container {
-      max-width: 1140px;
-      margin: 24px auto;
-      padding: 0 20px;
-    }
-    .card {
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-      margin-bottom: 20px;
-    }
-    .quick-pay-card {
-      border-left: 4px solid #059669;
-    }
-    .quick-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .quick-header h2 {
-      margin: 0;
-      font-size: 17px;
-      color: #111827;
-    }
-    .search-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .search-autocomplete {
-      position: relative;
-      flex: 1;
-      min-width: 240px;
-    }
-    .search-autocomplete input {
-      width: 100%;
-    }
-    .suggest-list {
-      position: absolute;
-      top: calc(100% + 4px);
-      left: 0;
-      right: 0;
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-      z-index: 30;
-      max-height: 260px;
-      overflow-y: auto;
-      display: none;
-    }
-    .suggest-list.show { display: block; }
-    .suggest-item {
-      padding: 10px 12px;
-      border-bottom: 1px solid #f3f4f6;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: 13px;
-    }
-    .suggest-item:last-child { border-bottom: none; }
-    .suggest-item:hover, .suggest-item.active {
-      background: #ecfdf5;
-    }
-    .suggest-name {
-      font-weight: 600;
-      color: #111827;
-    }
-    .suggest-meta {
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .suggest-empty {
-      padding: 10px 12px;
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .search-row input {
-      flex: 1;
-      min-width: 240px;
-    }
-    .pelanggan-info {
-      background: #ecfdf5;
-      border: 1px solid #a7f3d0;
-      color: #065f46;
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
-      font-size: 13px;
-    }
-    .pelanggan-info.warn {
-      background: #fffbeb;
-      border-color: #fde68a;
-      color: #92400e;
-    }
-    .pelanggan-meta {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .pay-form-box {
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 16px;
-      display: none;
-    }
-    .pay-form-box.show { display: block; }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .toolbar h2 {
-      margin: 0;
-      font-size: 18px;
-      text-transform: capitalize;
-    }
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    button.primary {
-      background: #059669;
-      color: #ffffff;
-      border: none;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.primary:hover { background: #047857; }
-    button.secondary {
-      background: #ffffff;
-      color: #374151;
-      border: 1px solid #d1d5db;
-      padding: 9px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    button.secondary:hover { background: #f9fafb; }
-    .alert {
-      padding: 12px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 14px;
-    }
-    .alert.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-    .alert.success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .alert.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #e5e7eb;
-      text-align: left;
-      white-space: nowrap;
-    }
-    th {
-      background: #f9fafb;
-      color: #374151;
-      font-weight: 600;
-    }
-    .form-box {
-      border: 1px solid #e5e7eb;
-      background: #f9fafb;
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 16px;
-      display: none;
-    }
-    .form-box.show { display: block; }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: #374151;
-      margin-bottom: 4px;
-    }
-    .req { color: #b91c1c; }
-    input, select {
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 13px;
-      background: #ffffff;
-    }
-    .empty {
-      text-align: center;
-      padding: 24px;
-      color: #6b7280;
-    }
-    .hint-note {
-      font-size: 12px;
-      color: #6b7280;
-      margin-top: 10px;
+    .auth-tab.active { background: #fff; color: #047857; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .auth-helper { margin-top: 12px; font-size: 12px; color: #6b7280; text-align: center; line-height: 1.5; }
+    .link-btn {
+      background: none; border: none; color: #059669; font-weight: 600;
+      font-size: 12px; padding: 0; cursor: pointer; text-decoration: underline;
     }
 
-    .login-wrap {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
+    /* ===== APP SHELL ===== */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 250px; flex-shrink: 0; background: #111827; color: #f9fafb;
+      padding: 18px 14px; position: sticky; top: 0; height: 100vh;
+      overflow-y: auto; display: flex; flex-direction: column;
     }
-    .login-card {
-      width: 100%;
-      max-width: 400px;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 28px 24px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
-      border: 1px solid #e5e7eb;
+    .sidebar-brand { font-size: 16px; font-weight: 700; color: #fff; padding: 0 6px; }
+    .sidebar-sub { font-size: 11px; font-weight: 500; color: #6ee7b7; padding: 0 6px; margin: 4px 0 18px; }
+    .sidebar-nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .side-btn {
+      width: 100%; text-align: left; background: transparent; color: #d1d5db;
+      border: 1px solid transparent; padding: 10px 12px; border-radius: 8px;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
     }
-    .login-card h1 {
-      margin: 0 0 6px;
-      font-size: 20px;
-      color: #111827;
-    }
-    .login-card p.sub {
-      margin: 0 0 18px;
-      font-size: 13px;
-      color: #6b7280;
-    }
-    .login-field {
-      margin-bottom: 14px;
-    }
+    .side-btn:hover { background: #1f2937; color: #fff; }
+    .side-btn.active { background: #059669; color: #fff; border-color: #059669; font-weight: 600; }
+    .sidebar-footer { border-top: 1px solid #1f2937; padding-top: 14px; margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
     .user-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      color: #374151;
-      background: #f3f4f6;
-      border: 1px solid #d1d5db;
-      padding: 5px 10px;
-      border-radius: 999px;
+      background: #1f2937; border: 1px solid #374151; color: #e5e7eb;
+      font-size: 12px; padding: 6px 10px; border-radius: 8px; word-break: break-all;
     }
     .btn-logout {
-      background: #fee2e2;
-      color: #b91c1c;
-      border: 1px solid #fecaca;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; width: 100%; text-align: center;
     }
     .btn-logout:hover { background: #fecaca; }
 
-    .auth-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: #f3f4f6;
-      padding: 4px;
-      border-radius: 10px;
-      margin-bottom: 16px;
+    .main-area { flex: 1; min-width: 0; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid #e5e7eb; padding: 14px 24px;
+      position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
-    .auth-tab {
-      background: transparent;
-      color: #4b5563;
-      border: none;
-      padding: 7px 6px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+    .topbar h1 { margin: 0; font-size: 18px; font-weight: 700; color: #111827; }
+    .topbar .sub { font-size: 12px; color: #6b7280; }
+    .container { max-width: 1200px; margin: 22px auto; padding: 0 24px; }
+
+    .card {
+      background: #fff; border-radius: 12px; padding: 20px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 20px;
     }
-    .auth-tab.active {
-      background: #ffffff;
-      color: #047857;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    .card-title { margin: 0 0 4px; font-size: 17px; color: #111827; font-weight: 700; }
+    .card-sub { font-size: 12px; color: #6b7280; margin: 0 0 14px; }
+
+    /* ===== FILTER PANEL ===== */
+    .filter-panel {
+      background: linear-gradient(180deg, #f9fafb 0%, #fff 100%);
+      border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;
     }
-    .auth-helper {
-      margin-top: 12px;
-      font-size: 12px;
-      color: #6b7280;
-      text-align: center;
-      line-height: 1.5;
+    .filter-head {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px; margin-bottom: 14px;
     }
-    .link-btn {
-      background: none;
-      border: none;
-      color: #059669;
-      font-weight: 600;
-      font-size: 12px;
-      padding: 0;
-      cursor: pointer;
-      text-decoration: underline;
+    .filter-head h3 {
+      margin: 0; font-size: 14px; font-weight: 700; color: #111827;
+      display: flex; align-items: center; gap: 8px;
     }
+    .filter-badge {
+      font-size: 11px; font-weight: 700; color: #047857; background: #ecfdf5;
+      border: 1px solid #a7f3d0; padding: 3px 9px; border-radius: 999px;
+    }
+    .filter-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+    }
+    .filter-field label {
+      display: block; font-size: 11px; font-weight: 700; color: #4b5563;
+      margin-bottom: 5px; text-transform: uppercase; letter-spacing: .03em;
+    }
+    .filter-field input, .filter-field select {
+      width: 100%; padding: 8px 10px; border: 1px solid #d1d5db;
+      border-radius: 8px; font-size: 13px; background: #fff; color: #111827;
+    }
+    .filter-field input:focus, .filter-field select:focus {
+      outline: none; border-color: #059669; box-shadow: 0 0 0 3px rgba(5,150,105,.12);
+    }
+    .filter-range { display: flex; align-items: center; gap: 6px; }
+    .filter-range input { flex: 1; min-width: 0; }
+    .filter-range .sep { color: #9ca3af; font-size: 12px; }
+    .filter-actions {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e5e7eb;
+    }
+    .filter-result-count {
+      font-size: 12px; color: #374151; background: #eff6ff;
+      border: 1px solid #bfdbfe; padding: 5px 10px; border-radius: 8px; font-weight: 600;
+    }
+    .filter-result-count strong { color: #1d4ed8; }
+
+    /* ===== KOMPONEN ===== */
+    .quick-pay-card { border-left: 4px solid #059669; }
+    .quick-header {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px; margin-bottom: 12px;
+    }
+    .quick-header h2 { margin: 0; font-size: 17px; color: #111827; }
+    .search-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .search-autocomplete { position: relative; flex: 1; min-width: 240px; }
+    .search-autocomplete input { width: 100%; }
+    .suggest-list {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+      background: #fff; border: 1px solid #d1d5db; border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.12); z-index: 30;
+      max-height: 260px; overflow-y: auto; display: none;
+    }
+    .suggest-list.show { display: block; }
+    .suggest-item {
+      padding: 10px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer;
+      display: flex; flex-direction: column; gap: 2px; font-size: 13px;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item.active { background: #ecfdf5; }
+    .suggest-name { font-weight: 600; color: #111827; }
+    .suggest-meta { font-size: 12px; color: #6b7280; }
+    .suggest-empty { padding: 10px 12px; font-size: 12px; color: #6b7280; }
+    .search-row input { flex: 1; min-width: 240px; }
+
+    .pelanggan-info {
+      background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; font-size: 13px;
+    }
+    .pelanggan-info.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .pelanggan-meta {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px; margin-top: 8px;
+    }
+    .pay-form-box {
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+      padding: 16px; display: none;
+    }
+    .pay-form-box.show { display: block; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 16px;
+    }
+    .toolbar h2 { margin: 0; font-size: 18px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button.primary {
+      background: #059669; color: #fff; border: none; padding: 9px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.primary:hover { background: #047857; }
+    button.secondary {
+      background: #fff; color: #374151; border: 1px solid #d1d5db;
+      padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    button.secondary:hover { background: #f9fafb; }
+
+    .alert { padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+    .alert.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .alert.success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .alert.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
+    th { background: #f9fafb; color: #374151; font-weight: 600; }
+
+    .form-box {
+      border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 10px;
+      padding: 16px; margin-bottom: 16px; display: none;
+    }
+    .form-box.show { display: block; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+    .req { color: #b91c1c; }
+    input, select {
+      width: 100%; padding: 8px 10px; border: 1px solid #d1d5db;
+      border-radius: 6px; font-size: 13px; background: #fff;
+    }
+    .empty { text-align: center; padding: 24px; color: #6b7280; }
+    .hint-note { font-size: 12px; color: #6b7280; margin-top: 10px; }
+
     .hidden { display: none !important; }
-    .btn-sm {
-      padding: 5px 10px;
-      font-size: 12px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .btn-edit {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      font-weight: 600;
-    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+    .btn-edit { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; }
     .btn-edit:hover { background: #dbeafe; }
-    .btn-del {
-      background: #fef2f2;
-      color: #b91c1c;
-      border: 1px solid #fecaca;
-      font-weight: 600;
-    }
+    .btn-del { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 600; }
     .btn-del:hover { background: #fee2e2; }
-    .row-actions {
-      display: flex;
-      gap: 6px;
-    }
+    .row-actions { display: flex; gap: 6px; }
+
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.48);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 60;
+      position: fixed; inset: 0; background: rgba(17,24,39,.48);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60;
     }
     .modal-card {
-      width: 100%;
-      max-width: 720px;
-      max-height: 88vh;
-      overflow-y: auto;
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
-      border: 1px solid #e5e7eb;
+      width: 100%; max-width: 720px; max-height: 88vh; overflow-y: auto;
+      background: #fff; border-radius: 12px; padding: 20px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.2); border: 1px solid #e5e7eb;
     }
     .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
     }
+    .modal-header h3 { margin: 0; font-size: 17px; color: #111827; }
+
+    /* ===== DASHBOARD ===== */
     .dash-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 14px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 14px;
     }
     .stat-card {
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 14px 16px;
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px;
     }
-    .stat-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #6b7280;
-      margin-bottom: 4px;
-    }
-    .stat-value {
-      font-size: 20px;
-      font-weight: 700;
-      color: #111827;
-    }
-    .stat-sub {
-      font-size: 12px;
-      color: #047857;
-      margin-top: 4px;
-    }
+    .stat-label { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
+    .stat-value { font-size: 20px; font-weight: 700; color: #111827; }
+    .stat-sub { font-size: 12px; color: #047857; margin-top: 4px; }
     .io-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; background: #f9fafb; border: 1px solid #e5e7eb;
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
     }
-    .io-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .io-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: #374151;
-    }
+    .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .io-title { font-size: 12px; font-weight: 700; color: #374151; }
 
-    .modal-header h3 {
-      margin: 0;
-      font-size: 17px;
-      color: #111827;
-    }
+    .page { display: none; }
+    .page.active { display: block; }
 
-    /* === Layout Sidebar Kiri === */
-    .app-shell {
-      display: flex;
-      min-height: 100vh;
-      background: #f4f6f8;
-    }
-    .sidebar {
-      width: 248px;
-      flex-shrink: 0;
-      background: #111827;
-      color: #f9fafb;
-      display: flex;
-      flex-direction: column;
-      padding: 18px 14px;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      overflow-y: auto;
-    }
-    .sidebar-brand {
-      font-size: 16px;
-      font-weight: 700;
-      color: #ffffff;
-      margin: 0 0 4px;
-      padding: 0 6px;
-    }
-    .sidebar-sub {
-      font-size: 11px;
-      font-weight: 500;
-      color: #6ee7b7;
-      padding: 0 6px;
-      margin-bottom: 18px;
-    }
-    .sidebar-nav {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-    .sidebar .nav-btn {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      color: #d1d5db;
-      border: 1px solid transparent;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .sidebar .nav-btn:hover {
-      background: #1f2937;
-      color: #ffffff;
-    }
-    .sidebar .nav-btn.active {
-      background: #059669;
-      color: #ffffff;
-      border-color: #059669;
-      font-weight: 600;
-    }
-    .sidebar-footer {
-      border-top: 1px solid #1f2937;
-      padding-top: 14px;
-      margin-top: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .sidebar .user-pill {
-      background: #1f2937;
-      border-color: #374151;
-      color: #e5e7eb;
-      font-size: 12px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      word-break: break-all;
-    }
-    .sidebar .btn-logout {
-      width: 100%;
-      text-align: center;
-      padding: 8px 12px;
-    }
-    .main-area {
-      flex: 1;
-      min-width: 0;
-      padding: 20px 24px;
-    }
-    .main-area .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 0;
-    }
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 10px;
-      background: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-    }
-    .filter-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 150px;
-      flex: 1;
-    }
-    .filter-group label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #4b5563;
-      margin: 0;
-    }
-    .filter-group input,
-    .filter-group select {
-      padding: 7px 9px;
-      font-size: 13px;
-    }
     @media (max-width: 820px) {
       .app-shell { flex-direction: column; }
       .sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
+        width: 100%; height: auto; position: static; flex-direction: row;
+        flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px;
       }
-      .sidebar-nav {
-        flex-direction: row;
-        flex-wrap: wrap;
+      .sidebar-brand { padding: 0; }
+      .sidebar-sub { margin: 0; }
+      .sidebar-nav { flex-direction: row; flex-wrap: wrap; }
+      .side-btn { width: auto; padding: 8px 12px; }
+      .sidebar-footer {
+        margin-top: 0; border-top: none; padding-top: 0;
+        flex-direction: row; align-items: center; flex-wrap: wrap;
       }
-      .sidebar .nav-btn { width: auto; }
-      .main-area { padding: 14px; }
+      .btn-logout { width: auto; }
+      .container { padding: 0 14px; }
     }
-
   </style>
 </head>
 <body>
-  <!-- Layar Login -->
+  <!-- ===== LOGIN ===== -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
       <h1 id="authTitle">Login Sistem Data Event</h1>
@@ -672,236 +310,544 @@
     </div>
   </div>
 
-  <!-- Dashboard Utama (tampil setelah login) -->
+  <!-- ===== APP ===== -->
   <div id="appView" class="hidden">
     <div class="app-shell">
       <aside class="sidebar">
-        <h1 class="sidebar-brand">Sistem Data Event</h1>
+        <div class="sidebar-brand">Sistem Data Event</div>
         <div class="sidebar-sub">● Supabase Terhubung</div>
-        <nav id="menuNav" class="sidebar-nav">
-          <button class="nav-btn active" data-table="dashboard" type="button">📊 Dashboard</button>
-          <button class="nav-btn" data-table="pelanggan" type="button">👥 Pelanggan</button>
-          <button class="nav-btn" data-table="webinar" type="button">🎥 Webinar</button>
-          <button class="nav-btn" data-table="transaksi" type="button">🧾 Transaksi</button>
-          <button class="nav-btn" data-table="pembayaran" type="button">💳 Pembayaran</button>
+
+        <nav class="sidebar-nav" id="sideNav">
+          <button class="side-btn active" data-page="dashboard" type="button">📊 Dashboard</button>
+          <button class="side-btn" data-page="pelanggan" type="button">👥 Pelanggan</button>
+          <button class="side-btn" data-page="webinar" type="button">🎥 Webinar</button>
+          <button class="side-btn" data-page="transaksi" type="button">🧾 Transaksi</button>
+          <button class="side-btn" data-page="pembayaran" type="button">💳 Pembayaran</button>
         </nav>
+
         <div class="sidebar-footer">
           <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
           <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
         </div>
       </aside>
+
       <div class="main-area">
-        <main class="container">
-    <!-- Panel Dashboard Ringkasan (Menu Tersendiri) -->
-    <section class="card" id="dashboardCard">
-      <div class="quick-header">
-        <h2>Dashboard Ringkasan Data &amp; Keuangan</h2>
-        <div class="actions">
-          <button id="refreshDashBtn" class="primary btn-sm" type="button">Refresh Dashboard</button>
-          <button id="resetDashFilterBtn" class="secondary btn-sm" type="button">Reset Filter</button>
-        </div>
-      </div>
-      <div class="filter-bar" id="dashboardFilterBar">
-        <div class="filter-group">
-          <label for="dashFilterBrand">Filter Brand Webinar</label>
-          <select id="dashFilterBrand">
-            <option value="">Semua Brand</option>
-            <option value="Dokter Spesial">Dokter Spesial</option>
-            <option value="Dokter Dentist">Dokter Dentist</option>
-            <option value="Global Pain Academy">Global Pain Academy</option>
-            <option value="Klinik Ilmiah">Klinik Ilmiah</option>
-          </select>
-        </div>
-        <div class="filter-group">
-          <label for="dashFilterStatus">Filter Status Transaksi</label>
-          <select id="dashFilterStatus">
-            <option value="">Semua Status</option>
-            <option value="Lunas">Lunas</option>
-            <option value="Belum Lunas">Belum Lunas</option>
-            <option value="Batal">Batal</option>
-          </select>
-        </div>
-        <div class="filter-group">
-          <label for="dashFilterMetode">Filter Metode Bayar</label>
-          <select id="dashFilterMetode">
-            <option value="">Semua Metode</option>
-            <option value="QRIS">QRIS</option>
-            <option value="Transfer BCA">Transfer BCA</option>
-            <option value="Transfer Mandiri">Transfer Mandiri</option>
-            <option value="Transfer BRI">Transfer BRI</option>
-            <option value="Transfer BNI">Transfer BNI</option>
-            <option value="E-Wallet">E-Wallet</option>
-            <option value="Tunai">Tunai</option>
-          </select>
-        </div>
-        <div class="filter-group">
-          <label for="dashFilterStart">Dari Tanggal</label>
-          <input id="dashFilterStart" type="date" />
-        </div>
-        <div class="filter-group">
-          <label for="dashFilterEnd">Sampai Tanggal</label>
-          <input id="dashFilterEnd" type="date" />
-        </div>
-      </div>
-      <div id="dashboardBody">
-        <div class="dash-grid" id="dashStatsGrid">
-          <div class="stat-card">
-            <div class="stat-label">Total Pelanggan</div>
-            <div class="stat-value" id="statPelanggan">-</div>
-            <div class="stat-sub" id="statPelangganSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Webinar</div>
-            <div class="stat-value" id="statWebinar">-</div>
-            <div class="stat-sub" id="statWebinarSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Tagihan &amp; Sisa Transaksi</div>
-            <div class="stat-value" id="statTransaksi">-</div>
-            <div class="stat-sub" id="statTransaksiSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Pembayaran Masuk (Aktif)</div>
-            <div class="stat-value" id="statPembayaran">-</div>
-            <div class="stat-sub" id="statPembayaranSub">Memuat data...</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
-    <section class="card quick-pay-card hidden" id="quickPaySection">
-      <div class="quick-header">
-        <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
-        <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
-      </div>
-
-      <div id="quickPayBody">
-        <div class="search-row">
-          <div class="search-autocomplete">
-            <input
-              id="searchPelangganInput"
-              type="text"
-              autocomplete="off"
-              placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
-            />
-            <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
-          </div>
-          <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
-          <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
-        </div>
-
-        <div id="searchResultBox"></div>
-        <div id="quickPayAlert" class="alert hidden"></div>
-
-        <form id="quickPayForm" class="pay-form-box">
-          <div class="form-grid">
-            <div>
-              <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
-              <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
-            </div>
-            <div>
-              <label for="qp_jam_bayar">Jam Bayar</label>
-              <input id="qp_jam_bayar" name="jam_bayar" type="time" />
-            </div>
-            <div>
-              <label for="qp_nominal">Nominal (Rp)</label>
-              <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
-            </div>
-            <div>
-              <label for="qp_metode_pembayaran">Metode Pembayaran</label>
-              <select id="qp_metode_pembayaran" name="metode_pembayaran">
-                <option value="">-- Pilih Metode --</option>
-                <option value="QRIS">QRIS</option>
-                <option value="Transfer BCA">Transfer BCA</option>
-                <option value="Transfer Mandiri">Transfer Mandiri</option>
-                <option value="Transfer BRI">Transfer BRI</option>
-                <option value="Transfer BNI">Transfer BNI</option>
-                <option value="Transfer Bank Lain">Transfer Bank Lain</option>
-                <option value="E-Wallet">E-Wallet</option>
-                <option value="Tunai">Tunai</option>
-                <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
-              </select>
-              <input
-                id="qp_metode_custom"
-                type="text"
-                class="hidden"
-                style="margin-top:6px;"
-                placeholder="Ketik metode pembayaran baru (misal: VA Permata / EDC)"
-              />
-            </div>
-            <div>
-              <label for="qp_status">Status</label>
-              <select id="qp_status" name="status">
-                <option value="Aktif">Aktif</option>
-                <option value="Batal">Batal</option>
-              </select>
-            </div>
-            <div>
-              <label for="qp_dicatat_oleh">Dicatat Oleh</label>
-              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
-            </div>
+        <div class="topbar">
+          <div>
+            <h1 id="pageTitle">Dashboard</h1>
+            <div class="sub" id="pageSubtitle">Ringkasan data &amp; keuangan</div>
           </div>
           <div class="actions">
-            <button type="submit" class="primary">Simpan Pembayaran</button>
-            <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+            <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
           </div>
-        </form>
-      </div>
-    </section>
-
-    <!-- Panel Tabel Utama -->
-    <section class="card hidden" id="tableSection">
-      <div class="toolbar">
-        <h2 id="tableTitle">Data Pelanggan</h2>
-        <div class="actions">
-          <input
-            id="tableFilterInput"
-            type="text"
-            placeholder="Filter data di tabel ini..."
-            style="width:220px;"
-          />
-          <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
-          <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
         </div>
-      </div>
 
-      <div id="menuFilterBar" class="filter-bar hidden"></div>
+        <main class="container">
+          <!-- ===== PAGE: DASHBOARD ===== -->
+          <section id="page-dashboard" class="page active">
+            <div class="card">
+              <div class="quick-header">
+                <div>
+                  <h2 class="card-title">Dashboard Ringkasan Data &amp; Keuangan</h2>
+                  <p class="card-sub">Ringkasan total data dan keuangan dari seluruh menu. Menu ini terpisah dari data tabel.</p>
+                </div>
+                <div class="actions">
+                  <button id="refreshDashBtn" class="primary btn-sm" type="button">Refresh Dashboard</button>
+                </div>
+              </div>
 
-      <div class="io-bar">
-        <div class="io-group">
-          <span class="io-title">Ekspor / Impor Data:</span>
-          <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">Download Template CSV</button>
-          <button id="exportCsvBtn" class="secondary btn-sm" type="button">Ekspor CSV</button>
-          <button id="importCsvBtn" class="primary btn-sm" type="button">Impor CSV</button>
-          <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
-        </div>
-        <span class="hint-note" id="ioStatusHint" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
-      </div>
+              <div class="dash-grid" id="dashStatsGrid">
+                <div class="stat-card">
+                  <div class="stat-label">Total Pelanggan</div>
+                  <div class="stat-value" id="statPelanggan">-</div>
+                  <div class="stat-sub" id="statPelangganSub">Memuat data...</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Total Webinar</div>
+                  <div class="stat-value" id="statWebinar">-</div>
+                  <div class="stat-sub" id="statWebinarSub">Memuat data...</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Total Tagihan &amp; Sisa Transaksi</div>
+                  <div class="stat-value" id="statTransaksi">-</div>
+                  <div class="stat-sub" id="statTransaksiSub">Memuat data...</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Pembayaran Masuk (Aktif)</div>
+                  <div class="stat-value" id="statPembayaran">-</div>
+                  <div class="stat-sub" id="statPembayaranSub">Memuat data...</div>
+                </div>
+              </div>
 
-      <div id="alertBox" class="alert info">Memuat data...</div>
+              <div class="hint-note">
+                💡 Gunakan menu di sidebar kiri untuk membuka masing-masing data. Setiap menu memiliki panel filter sendiri yang terpisah dari Dashboard.
+              </div>
+            </div>
+          </section>
 
-      <form id="addForm" class="form-box">
-        <div id="dynamicFields" class="form-grid"></div>
-        <div class="actions">
-          <button type="submit" class="primary">Simpan ke Supabase</button>
-          <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
-        </div>
-      </form>
+          <!-- ===== PAGE: PELANGGAN ===== -->
+          <section id="page-pelanggan" class="page">
+            <!-- Quick Pay -->
+            <div class="card quick-pay-card">
+              <div class="quick-header">
+                <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+                <button id="toggleQuickPayBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
+              </div>
+              <div id="quickPayBody">
+                <div class="search-row">
+                  <div class="search-autocomplete">
+                    <input id="searchPelangganInput" type="text" autocomplete="off"
+                      placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..." />
+                    <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
+                  </div>
+                  <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
+                  <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
+                </div>
+                <div id="searchResultBox"></div>
+                <div id="quickPayAlert" class="alert hidden"></div>
 
-      <div class="table-wrap">
-        <table>
-          <thead id="dataHead"></thead>
-          <tbody id="dataBody"></tbody>
-        </table>
-      </div>
-      <p class="hint-note" id="schemaHint"></p>
-    </section>
+                <form id="quickPayForm" class="pay-form-box">
+                  <div class="form-grid">
+                    <div>
+                      <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
+                      <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+                    </div>
+                    <div>
+                      <label for="qp_transaksi_id">Transaksi ID <span class="req">*</span></label>
+                      <input id="qp_transaksi_id" name="transaksi_id" type="number" required placeholder="ID transaksi terkait" />
+                    </div>
+                    <div>
+                      <label for="qp_bayar_id">Bayar ID <span class="req">*</span></label>
+                      <input id="qp_bayar_id" name="bayar_id" type="text" required placeholder="contoh: PMB-1" />
+                    </div>
+                    <div>
+                      <label for="qp_jenis">Jenis <span class="req">*</span></label>
+                      <select id="qp_jenis" name="jenis" required>
+                        <option value="">-- Pilih Jenis --</option>
+                        <option value="DP">DP</option>
+                        <option value="Cicilan">Cicilan</option>
+                        <option value="Pelunasan">Pelunasan</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="qp_jam_bayar">Jam Bayar <span class="req">*</span></label>
+                      <input id="qp_jam_bayar" name="jam_bayar" type="time" required />
+                    </div>
+                    <div>
+                      <label for="qp_nominal">Nominal (Rp)</label>
+                      <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
+                    </div>
+                    <div>
+                      <label for="qp_metode_pembayaran">Metode Pembayaran</label>
+                      <select id="qp_metode_pembayaran" name="metode_pembayaran">
+                        <option value="">-- Pilih Metode --</option>
+                        <option value="QRIS">QRIS</option>
+                        <option value="BCA">BCA</option>
+                        <option value="Mandiri">Mandiri</option>
+                        <option value="BRI">BRI</option>
+                        <option value="BNI">BNI</option>
+                        <option value="Virtual Account">Virtual Account</option>
+                        <option value="E-Wallet">E-Wallet</option>
+                        <option value="Tunai">Tunai</option>
+                        <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
+                      </select>
+                      <input id="qp_metode_custom" type="text" class="hidden" style="margin-top:6px;"
+                        placeholder="Ketik metode pembayaran baru" />
+                    </div>
+                    <div>
+                      <label for="qp_status">Status</label>
+                      <select id="qp_status" name="status">
+                        <option value="Aktif">Aktif</option>
+                        <option value="Batal">Batal</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+                      <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button type="submit" class="primary">Simpan Pembayaran</button>
+                    <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Tabel Pelanggan -->
+            <div class="card">
+              <div class="toolbar">
+                <div>
+                  <h2 class="card-title">Data Pelanggan</h2>
+                  <p class="card-sub">Filter data di bawah ini untuk mempersempit tampilan.</p>
+                </div>
+                <div class="actions">
+                  <button id="toggleFormBtn-pelanggan" class="primary" type="button">+ Tambah Data</button>
+                </div>
+              </div>
+
+              <div class="filter-panel" id="filter-pelanggan">
+                <div class="filter-head">
+                  <h3>🔎 Filter Pelanggan <span class="filter-badge" id="filterBadge-pelanggan">Siap</span></h3>
+                </div>
+                <div class="filter-grid">
+                  <div class="filter-field">
+                    <label>Cari Kata Kunci</label>
+                    <input type="text" id="flt-pelanggan-q" placeholder="Nama, WA, NIK, Email, Instansi..." />
+                  </div>
+                  <div class="filter-field">
+                    <label>Profesi</label>
+                    <select id="flt-pelanggan-profesi"><option value="">Semua Profesi</option></select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Lead Source</label>
+                    <select id="flt-pelanggan-lead"><option value="">Semua Sumber</option></select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Jenis Kelamin</label>
+                    <select id="flt-pelanggan-jk">
+                      <option value="">Semua</option>
+                      <option value="L">L</option>
+                      <option value="P">P</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Kota Domisili</label>
+                    <input type="text" id="flt-pelanggan-kota" placeholder="contoh: Malang" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Rentang Usia</label>
+                    <div class="filter-range">
+                      <input type="number" id="flt-pelanggan-usia-min" placeholder="Min" min="0" />
+                      <span class="sep">–</span>
+                      <input type="number" id="flt-pelanggan-usia-max" placeholder="Max" min="0" />
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label>Dari Tanggal Daftar</label>
+                    <input type="date" id="flt-pelanggan-start" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Sampai Tanggal Daftar</label>
+                    <input type="date" id="flt-pelanggan-end" />
+                  </div>
+                </div>
+                <div class="filter-actions">
+                  <button class="secondary btn-sm" type="button" id="flt-pelanggan-reset">Reset Filter</button>
+                  <span class="filter-result-count" id="flt-pelanggan-count">Menampilkan <strong>0</strong> dari <strong>0</strong> data</span>
+                </div>
+              </div>
+
+              <div class="io-bar">
+                <div class="io-group">
+                  <span class="io-title">Ekspor / Impor Data:</span>
+                  <button id="downloadTemplateBtn-pelanggan" class="secondary btn-sm" type="button">Download Template CSV</button>
+                  <button id="exportCsvBtn-pelanggan" class="secondary btn-sm" type="button">Ekspor CSV</button>
+                  <button id="importCsvBtn-pelanggan" class="primary btn-sm" type="button">Impor CSV</button>
+                  <input id="importCsvInput-pelanggan" type="file" accept=".csv,text/csv" class="hidden" />
+                </div>
+                <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
+              </div>
+
+              <div id="alertBox-pelanggan" class="alert info">Memuat data...</div>
+
+              <form id="addForm-pelanggan" class="form-box">
+                <div id="dynamicFields-pelanggan" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-pelanggan" class="secondary">Batal</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead id="dataHead-pelanggan"></thead>
+                  <tbody id="dataBody-pelanggan"></tbody>
+                </table>
+              </div>
+              <p class="hint-note" id="schemaHint-pelanggan"></p>
+            </div>
+          </section>
+
+          <!-- ===== PAGE: WEBINAR ===== -->
+          <section id="page-webinar" class="page">
+            <div class="card">
+              <div class="toolbar">
+                <div>
+                  <h2 class="card-title">Data Webinar</h2>
+                  <p class="card-sub">Filter data webinar berdasarkan brand, tanggal, atau kata kunci.</p>
+                </div>
+                <div class="actions">
+                  <button id="toggleFormBtn-webinar" class="primary" type="button">+ Tambah Data</button>
+                </div>
+              </div>
+
+              <div class="filter-panel" id="filter-webinar">
+                <div class="filter-head">
+                  <h3>🔎 Filter Webinar <span class="filter-badge" id="filterBadge-webinar">Siap</span></h3>
+                </div>
+                <div class="filter-grid">
+                  <div class="filter-field">
+                    <label>Cari Kata Kunci</label>
+                    <input type="text" id="flt-webinar-q" placeholder="Kode, nama webinar, judul panggilan..." />
+                  </div>
+                  <div class="filter-field">
+                    <label>Brand</label>
+                    <select id="flt-webinar-brand">
+                      <option value="">Semua Brand</option>
+                      <option value="Dokter Spesial (DS)">Dokter Spesial (DS)</option>
+                      <option value="Dokter Dentist (DD)">Dokter Dentist (DD)</option>
+                      <option value="Global Pain Academy (GPA)">Global Pain Academy (GPA)</option>
+                      <option value="KI (Klinik Ilmiah)">KI (Klinik Ilmiah)</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Dari Tanggal Event</label>
+                    <input type="date" id="flt-webinar-start" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Sampai Tanggal Event</label>
+                    <input type="date" id="flt-webinar-end" />
+                  </div>
+                </div>
+                <div class="filter-actions">
+                  <button class="secondary btn-sm" type="button" id="flt-webinar-reset">Reset Filter</button>
+                  <span class="filter-result-count" id="flt-webinar-count">Menampilkan <strong>0</strong> dari <strong>0</strong> data</span>
+                </div>
+              </div>
+
+              <div class="io-bar">
+                <div class="io-group">
+                  <span class="io-title">Ekspor / Impor Data:</span>
+                  <button id="downloadTemplateBtn-webinar" class="secondary btn-sm" type="button">Download Template CSV</button>
+                  <button id="exportCsvBtn-webinar" class="secondary btn-sm" type="button">Ekspor CSV</button>
+                  <button id="importCsvBtn-webinar" class="primary btn-sm" type="button">Impor CSV</button>
+                  <input id="importCsvInput-webinar" type="file" accept=".csv,text/csv" class="hidden" />
+                </div>
+                <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
+              </div>
+
+              <div id="alertBox-webinar" class="alert info">Memuat data...</div>
+
+              <form id="addForm-webinar" class="form-box">
+                <div id="dynamicFields-webinar" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-webinar" class="secondary">Batal</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead id="dataHead-webinar"></thead>
+                  <tbody id="dataBody-webinar"></tbody>
+                </table>
+              </div>
+              <p class="hint-note" id="schemaHint-webinar"></p>
+            </div>
+          </section>
+
+          <!-- ===== PAGE: TRANSAKSI ===== -->
+          <section id="page-transaksi" class="page">
+            <div class="card">
+              <div class="toolbar">
+                <div>
+                  <h2 class="card-title">Data Transaksi</h2>
+                  <p class="card-sub">Filter transaksi berdasarkan status, webinar, nominal, atau tanggal.</p>
+                </div>
+                <div class="actions">
+                  <button id="toggleFormBtn-transaksi" class="primary" type="button">+ Tambah Data</button>
+                </div>
+              </div>
+
+              <div class="filter-panel" id="filter-transaksi">
+                <div class="filter-head">
+                  <h3>🔎 Filter Transaksi <span class="filter-badge" id="filterBadge-transaksi">Siap</span></h3>
+                </div>
+                <div class="filter-grid">
+                  <div class="filter-field">
+                    <label>Cari Kata Kunci</label>
+                    <input type="text" id="flt-transaksi-q" placeholder="Kode transaksi, nomor WA, keterangan..." />
+                  </div>
+                  <div class="filter-field">
+                    <label>Status</label>
+                    <select id="flt-transaksi-status">
+                      <option value="">Semua Status</option>
+                      <option value="Belum Lunas">Belum Lunas</option>
+                      <option value="Lunas">Lunas</option>
+                      <option value="Batal">Batal</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Webinar ID</label>
+                    <input type="number" id="flt-transaksi-webinar" placeholder="contoh: 1" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Rentang Total Tagihan (Rp)</label>
+                    <div class="filter-range">
+                      <input type="number" id="flt-transaksi-min" placeholder="Min" min="0" />
+                      <span class="sep">–</span>
+                      <input type="number" id="flt-transaksi-max" placeholder="Max" min="0" />
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label>Dari Tanggal Input</label>
+                    <input type="date" id="flt-transaksi-start" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Sampai Tanggal Input</label>
+                    <input type="date" id="flt-transaksi-end" />
+                  </div>
+                </div>
+                <div class="filter-actions">
+                  <button class="secondary btn-sm" type="button" id="flt-transaksi-reset">Reset Filter</button>
+                  <span class="filter-result-count" id="flt-transaksi-count">Menampilkan <strong>0</strong> dari <strong>0</strong> data</span>
+                </div>
+              </div>
+
+              <div class="io-bar">
+                <div class="io-group">
+                  <span class="io-title">Ekspor / Impor Data:</span>
+                  <button id="downloadTemplateBtn-transaksi" class="secondary btn-sm" type="button">Download Template CSV</button>
+                  <button id="exportCsvBtn-transaksi" class="secondary btn-sm" type="button">Ekspor CSV</button>
+                  <button id="importCsvBtn-transaksi" class="primary btn-sm" type="button">Impor CSV</button>
+                  <input id="importCsvInput-transaksi" type="file" accept=".csv,text/csv" class="hidden" />
+                </div>
+                <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
+              </div>
+
+              <div id="alertBox-transaksi" class="alert info">Memuat data...</div>
+
+              <form id="addForm-transaksi" class="form-box">
+                <div id="dynamicFields-transaksi" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-transaksi" class="secondary">Batal</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead id="dataHead-transaksi"></thead>
+                  <tbody id="dataBody-transaksi"></tbody>
+                </table>
+              </div>
+              <p class="hint-note" id="schemaHint-transaksi"></p>
+            </div>
+          </section>
+
+          <!-- ===== PAGE: PEMBAYARAN ===== -->
+          <section id="page-pembayaran" class="page">
+            <div class="card">
+              <div class="toolbar">
+                <div>
+                  <h2 class="card-title">Data Pembayaran</h2>
+                  <p class="card-sub">Filter pembayaran berdasarkan metode, status, nominal, atau tanggal.</p>
+                </div>
+                <div class="actions">
+                  <button id="toggleFormBtn-pembayaran" class="primary" type="button">+ Tambah Data</button>
+                </div>
+              </div>
+
+              <div class="filter-panel" id="filter-pembayaran">
+                <div class="filter-head">
+                  <h3>🔎 Filter Pembayaran <span class="filter-badge" id="filterBadge-pembayaran">Siap</span></h3>
+                </div>
+                <div class="filter-grid">
+                  <div class="filter-field">
+                    <label>Cari Kata Kunci</label>
+                    <input type="text" id="flt-pembayaran-q" placeholder="Kode bayar, nomor WA, bayar ID..." />
+                  </div>
+                  <div class="filter-field">
+                    <label>Metode Pembayaran</label>
+                    <select id="flt-pembayaran-metode">
+                      <option value="">Semua Metode</option>
+                      <option value="QRIS">QRIS</option>
+                      <option value="BCA">BCA</option>
+                      <option value="Mandiri">Mandiri</option>
+                      <option value="BRI">BRI</option>
+                      <option value="BNI">BNI</option>
+                      <option value="Virtual Account">Virtual Account</option>
+                      <option value="E-Wallet">E-Wallet</option>
+                      <option value="Tunai">Tunai</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Status</label>
+                    <select id="flt-pembayaran-status">
+                      <option value="">Semua Status</option>
+                      <option value="Aktif">Aktif</option>
+                      <option value="Batal">Batal</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Jenis</label>
+                    <select id="flt-pembayaran-jenis">
+                      <option value="">Semua Jenis</option>
+                      <option value="DP">DP</option>
+                      <option value="Cicilan">Cicilan</option>
+                      <option value="Pelunasan">Pelunasan</option>
+                    </select>
+                  </div>
+                  <div class="filter-field">
+                    <label>Rentang Nominal (Rp)</label>
+                    <div class="filter-range">
+                      <input type="number" id="flt-pembayaran-min" placeholder="Min" min="0" />
+                      <span class="sep">–</span>
+                      <input type="number" id="flt-pembayaran-max" placeholder="Max" min="0" />
+                    </div>
+                  </div>
+                  <div class="filter-field">
+                    <label>Dari Tanggal Input</label>
+                    <input type="date" id="flt-pembayaran-start" />
+                  </div>
+                  <div class="filter-field">
+                    <label>Sampai Tanggal Input</label>
+                    <input type="date" id="flt-pembayaran-end" />
+                  </div>
+                </div>
+                <div class="filter-actions">
+                  <button class="secondary btn-sm" type="button" id="flt-pembayaran-reset">Reset Filter</button>
+                  <span class="filter-result-count" id="flt-pembayaran-count">Menampilkan <strong>0</strong> dari <strong>0</strong> data</span>
+                </div>
+              </div>
+
+              <div class="io-bar">
+                <div class="io-group">
+                  <span class="io-title">Ekspor / Impor Data:</span>
+                  <button id="downloadTemplateBtn-pembayaran" class="secondary btn-sm" type="button">Download Template CSV</button>
+                  <button id="exportCsvBtn-pembayaran" class="secondary btn-sm" type="button">Ekspor CSV</button>
+                  <button id="importCsvBtn-pembayaran" class="primary btn-sm" type="button">Impor CSV</button>
+                  <input id="importCsvInput-pembayaran" type="file" accept=".csv,text/csv" class="hidden" />
+                </div>
+                <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
+              </div>
+
+              <div id="alertBox-pembayaran" class="alert info">Memuat data...</div>
+
+              <form id="addForm-pembayaran" class="form-box">
+                <div id="dynamicFields-pembayaran" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-pembayaran" class="secondary">Batal</button>
+                </div>
+              </form>
+
+              <div class="table-wrap">
+                <table>
+                  <thead id="dataHead-pembayaran"></thead>
+                  <tbody id="dataBody-pembayaran"></tbody>
+                </table>
+              </div>
+              <p class="hint-note" id="schemaHint-pembayaran"></p>
+            </div>
+          </section>
         </main>
       </div>
     </div>
+  </div>
 
-  <!-- Modal Edit Data -->
+  <!-- ===== MODAL EDIT ===== -->
   <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal-card">
       <div class="modal-header">
@@ -919,8 +865,6 @@
     </div>
   </div>
 
-  </div>
-
   <script>
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
@@ -931,29 +875,16 @@
         label: 'Pelanggan',
         fields: [
           { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'nik', label: 'NIK', type: 'text', required: false, placeholder: '16 digit NIK' },
+          { name: 'nik', label: 'NIK', type: 'text', required: true, placeholder: '16 digit NIK' },
           { name: 'nama_lengkap_gelar', label: 'Nama Lengkap & Gelar', type: 'text', required: true, placeholder: 'contoh: dr. Andi Wijaya, Sp.PD' },
           { name: 'nama_di_plataran', label: 'Nama di Plataran', type: 'text', required: false, placeholder: 'Nama sesuai akun Plataran Sehat' },
           { name: 'email_plataran', label: 'Email Plataran', type: 'email', required: false, placeholder: 'nama@email.com' },
-          {
-            name: 'jenis_kelamin',
-            label: 'Jenis Kelamin',
-            type: 'select',
-            required: false,
-            options: [
-              { value: '', label: '-- Pilih --' },
-              { value: 'L', label: 'L' },
-              { value: 'P', label: 'P' }
-            ]
-          },
+          { name: 'jenis_kelamin', label: 'Jenis Kelamin', type: 'select', required: false,
+            options: [ { value: '', label: '-- Pilih --' }, { value: 'L', label: 'L' }, { value: 'P', label: 'P' } ] },
           { name: 'usia', label: 'Usia', type: 'number', required: false, placeholder: 'contoh: 32' },
           { name: 'kota_domisili', label: 'Kota Domisili', type: 'text', required: true, placeholder: 'contoh: Malang' },
           { name: 'asal_instansi', label: 'Asal Instansi', type: 'text', required: true, placeholder: 'contoh: RSUD Kota Batu' },
-          {
-            name: 'label_profesi',
-            label: 'Label Profesi',
-            type: 'select',
-            required: true,
+          { name: 'label_profesi', label: 'Label Profesi', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Profesi --' },
               { value: 'Dokter Umum', label: 'Dokter Umum' },
@@ -966,14 +897,9 @@
               { value: 'Tenaga Kesehatan Lain', label: 'Tenaga Kesehatan Lain' },
               { value: 'Mahasiswa', label: 'Mahasiswa' },
               { value: 'Umum', label: 'Umum' }
-            ]
-          },
+            ] },
           { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'contoh: Kedokteran' },
-          {
-            name: 'lead_source',
-            label: 'Lead Source',
-            type: 'select',
-            required: true,
+          { name: 'lead_source', label: 'Lead Source', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Sumber --' },
               { value: 'WhatsApp', label: 'WhatsApp' },
@@ -984,52 +910,40 @@
               { value: 'Website', label: 'Website' },
               { value: 'Rekomendasi / Alumni', label: 'Rekomendasi / Alumni' },
               { value: 'Lainnya', label: 'Lainnya' }
-            ]
-          },
+            ] },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
       webinar: {
         label: 'Webinar',
         fields: [
-          {
-            name: 'brand',
-            label: 'Brand',
-            type: 'select',
-            required: false,
+          { name: 'brand', label: 'Brand', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Brand --' },
-              { value: 'Dokter Spesial', label: 'Dokter Spesial' },
-              { value: 'Dokter Dentist', label: 'Dokter Dentist' },
-              { value: 'Global Pain Academy', label: 'Global Pain Academy' },
-              { value: 'Klinik Ilmiah', label: 'Klinik Ilmiah' }
-            ]
-          },
+              { value: 'Dokter Spesial (DS)', label: 'Dokter Spesial (DS)' },
+              { value: 'Dokter Dentist (DD)', label: 'Dokter Dentist (DD)' },
+              { value: 'Global Pain Academy (GPA)', label: 'Global Pain Academy (GPA)' },
+              { value: 'KI (Klinik Ilmiah)', label: 'KI (Klinik Ilmiah)' }
+            ] },
           { name: 'nama_webinar', label: 'Nama Webinar', type: 'text', required: true, placeholder: 'contoh: Update Nyeri Kronis 2026' },
-          { name: 'tanggal_event', label: 'Tanggal Event', type: 'text', required: false, placeholder: 'contoh: 2026-12-20' },
-          { name: 'judul_panggilan', label: 'Judul Panggilan', type: 'text', required: false, placeholder: 'contoh: Nyeri Kronis Batch 1' }
+          { name: 'tanggal_event', label: 'Tanggal Event', type: 'text', required: true, placeholder: 'contoh: 20 - 21 Des 2026' },
+          { name: 'judul_panggilan', label: 'Judul Panggilan', type: 'text', required: true, placeholder: 'contoh: Nyeri Klinis' }
         ]
       },
       transaksi: {
         label: 'Transaksi',
         fields: [
           { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: false, placeholder: 'ID angka webinar' },
+          { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: true, placeholder: 'ID angka webinar' },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
           { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 0' },
           { name: 'sisa', label: 'Sisa (Rp) - Otomatis', type: 'number', required: false, defaultValue: '0', placeholder: 'Dihitung otomatis' },
-          {
-            name: 'status',
-            label: 'Status',
-            type: 'select',
-            required: false,
-            defaultValue: 'Belum Lunas',
+          { name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Belum Lunas',
             options: [
               { value: 'Belum Lunas', label: 'Belum Lunas' },
               { value: 'Lunas', label: 'Lunas' },
               { value: 'Batal', label: 'Batal' }
-            ]
-          },
+            ] },
           { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan / Free SKP (opsional)' },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
@@ -1037,47 +951,44 @@
       pembayaran: {
         label: 'Pembayaran',
         fields: [
-          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 6281234567890' },
-          { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
+          { name: 'transaksi_id', label: 'Transaksi ID', type: 'number', required: true, placeholder: 'ID transaksi terkait' },
+          { name: 'bayar_id', label: 'Bayar ID', type: 'text', required: true, placeholder: 'contoh: PMB-1' },
+          { name: 'jenis', label: 'Jenis', type: 'select', required: true,
+            options: [
+              { value: '', label: '-- Pilih Jenis --' },
+              { value: 'DP', label: 'DP' },
+              { value: 'Cicilan', label: 'Cicilan' },
+              { value: 'Pelunasan', label: 'Pelunasan' }
+            ] },
+          { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: true },
           { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150.000' },
-          {
-            name: 'metode_pembayaran',
-            label: 'Metode Pembayaran',
-            type: 'select',
-            required: false,
+          { name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Metode --' },
               { value: 'QRIS', label: 'QRIS' },
-              { value: 'Transfer BCA', label: 'Transfer BCA' },
-              { value: 'Transfer Mandiri', label: 'Transfer Mandiri' },
-              { value: 'Transfer BRI', label: 'Transfer BRI' },
-              { value: 'Transfer BNI', label: 'Transfer BNI' },
-              { value: 'Transfer Bank Lain', label: 'Transfer Bank Lain' },
+              { value: 'BCA', label: 'BCA' },
+              { value: 'Mandiri', label: 'Mandiri' },
+              { value: 'BRI', label: 'BRI' },
+              { value: 'BNI', label: 'BNI' },
+              { value: 'Virtual Account', label: 'Virtual Account' },
               { value: 'E-Wallet', label: 'E-Wallet' },
               { value: 'Tunai', label: 'Tunai' },
               { value: '__LAINNYA__', label: '+ Tambah / Ketik Metode Lain...' }
-            ]
-          },
-          {
-            name: 'status',
-            label: 'Status',
-            type: 'select',
-            required: false,
-            defaultValue: 'Aktif',
+            ] },
+          { name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Aktif',
             options: [
               { value: 'Aktif', label: 'Aktif' },
               { value: 'Batal', label: 'Batal' }
-            ]
-          },
+            ] },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       }
     };
 
-    let currentTable = 'dashboard';
-    let currentColumns = [];
+    let currentPage = 'dashboard';
     let currentUserEmail = 'system';
-    let currentRowsCache = [];
+    let rowsCache = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
     let editingRowData = null;
 
     const loginView = document.getElementById('loginView');
@@ -1099,18 +1010,11 @@
     const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
     let authMode = 'login';
 
-    const navButtons = document.querySelectorAll('.nav-btn');
-    const tableTitle = document.getElementById('tableTitle');
-    const alertBox = document.getElementById('alertBox');
-    const dataHead = document.getElementById('dataHead');
-    const dataBody = document.getElementById('dataBody');
-    const toggleFormBtn = document.getElementById('toggleFormBtn');
-    const cancelFormBtn = document.getElementById('cancelFormBtn');
-    const addForm = document.getElementById('addForm');
-    const dynamicFields = document.getElementById('dynamicFields');
+    const sideButtons = document.querySelectorAll('.side-btn');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
     const reloadBtn = document.getElementById('reloadBtn');
-    const tableFilterInput = document.getElementById('tableFilterInput');
-    const schemaHint = document.getElementById('schemaHint');
+
     const editModal = document.getElementById('editModal');
     const editModalTitle = document.getElementById('editModalTitle');
     const editModalAlert = document.getElementById('editModalAlert');
@@ -1119,169 +1023,130 @@
     const closeEditModalBtn = document.getElementById('closeEditModalBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
 
-    const quickSearchTitle = document.getElementById('quickSearchTitle');
-    const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const quickPayBody = document.getElementById('quickPayBody');
+    const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const searchPelangganInput = document.getElementById('searchPelangganInput');
     const searchPelangganBtn = document.getElementById('searchPelangganBtn');
     const resetSearchBtn = document.getElementById('resetSearchBtn');
     const searchResultBox = document.getElementById('searchResultBox');
     const searchSuggestList = document.getElementById('searchSuggestList');
-    let suggestTimer = null;
-    let suggestItems = [];
-    let activeSuggestIdx = -1;
     const quickPayForm = document.getElementById('quickPayForm');
     const qpNomorWa = document.getElementById('qp_nomor_wa');
     const qpNominal = document.getElementById('qp_nominal');
     const qpMetodeSelect = document.getElementById('qp_metode_pembayaran');
     const qpMetodeCustom = document.getElementById('qp_metode_custom');
     const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
+    const quickPayAlert = document.getElementById('quickPayAlert');
+    let suggestTimer = null, suggestItems = [], activeSuggestIdx = -1;
+
     attachRibuanFormatter(qpNominal);
     syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
 
+    const PAGE_META = {
+      dashboard: { title: 'Dashboard', subtitle: 'Ringkasan data & keuangan' },
+      pelanggan: { title: 'Pelanggan', subtitle: 'Kelola data pelanggan' },
+      webinar: { title: 'Webinar', subtitle: 'Kelola data webinar' },
+      transaksi: { title: 'Transaksi', subtitle: 'Kelola data transaksi' },
+      pembayaran: { title: 'Pembayaran', subtitle: 'Kelola data pembayaran' }
+    };
+
     function escapeHtml(val) {
       return String(val ?? '').replace(/[&<>"']/g, ch => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[ch]));
     }
-
-    const quickPayAlert = document.getElementById('quickPayAlert');
-
-    function setAlert(type, msg) {
-      alertBox.className = `alert ${type}`;
-      alertBox.textContent = msg;
-    }
-
-    function setQuickPayAlert(type, msg) {
-      if (!quickPayAlert) return;
-      if (!msg) {
-        quickPayAlert.className = 'alert hidden';
-        quickPayAlert.textContent = '';
-        return;
-      }
-      quickPayAlert.className = `alert ${type}`;
-      quickPayAlert.textContent = msg;
-    }
-
     function normalizeWa(val) {
-      let digits = String(val || '').replace(/\D/g, '');
-      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-      else if (digits.startsWith('8')) digits = '62' + digits;
-      return digits;
+      let d = String(val || '').replace(/\D/g, '');
+      if (d.startsWith('0')) d = '62' + d.slice(1);
+      else if (d.startsWith('8')) d = '62' + d;
+      return d;
     }
-
     function normalizeTimeHHMM(val) {
       const m = /^(\d{1,2}):(\d{2})/.exec(String(val || '').trim());
       if (!m) return String(val || '').trim();
-      const hh = parseInt(m[1], 10);
-      const mm = parseInt(m[2], 10);
+      const hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
       if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
       return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
     }
-
     function formatRibuan(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
       if (!digits) return '';
       return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
-
     function parseRibuanToNumber(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
       if (!digits) return NaN;
       return Number(digits);
     }
-
     function attachRibuanFormatter(inputEl) {
       if (!inputEl) return;
-      inputEl.addEventListener('input', () => {
-        inputEl.value = formatRibuan(inputEl.value);
-      });
-      if (inputEl.value) {
-        inputEl.value = formatRibuan(inputEl.value);
-      }
+      inputEl.addEventListener('input', () => { inputEl.value = formatRibuan(inputEl.value); });
+      if (inputEl.value) inputEl.value = formatRibuan(inputEl.value);
     }
-
     function syncMetodeSelectWithCustom(selectEl, customEl) {
       if (!selectEl || !customEl) return;
       const toggleCustom = () => {
-        if (selectEl.value === '__LAINNYA__') {
-          customEl.classList.remove('hidden');
-          customEl.focus();
-        } else {
-          customEl.classList.add('hidden');
-          customEl.value = '';
-        }
+        if (selectEl.value === '__LAINNYA__') { customEl.classList.remove('hidden'); customEl.focus(); }
+        else { customEl.classList.add('hidden'); customEl.value = ''; }
       };
       selectEl.addEventListener('change', toggleCustom);
       customEl.addEventListener('input', () => {
         const typed = customEl.value.trim();
         if (!typed) return;
-        let customOpt = selectEl.querySelector('option[data-custom-option="1"]');
-        if (!customOpt) {
-          customOpt = document.createElement('option');
-          customOpt.dataset.customOption = '1';
-          selectEl.insertBefore(customOpt, selectEl.querySelector('option[value="__LAINNYA__"]'));
+        let opt = selectEl.querySelector('option[data-custom-option="1"]');
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.dataset.customOption = '1';
+          selectEl.insertBefore(opt, selectEl.querySelector('option[value="__LAINNYA__"]'));
         }
-        customOpt.value = typed;
-        customOpt.textContent = typed;
+        opt.value = typed; opt.textContent = typed;
       });
     }
-
     function parseNikInfo(rawNik) {
       const nik = String(rawNik || '').replace(/\D/g, '');
       if (nik.length !== 16) return null;
-
       let dd = parseInt(nik.slice(6, 8), 10);
       const mm = parseInt(nik.slice(8, 10), 10);
       const yy = parseInt(nik.slice(10, 12), 10);
-
       let jenisKelamin = 'L';
-      if (dd > 40) {
-        jenisKelamin = 'P';
-        dd -= 40;
-      }
-
+      if (dd > 40) { jenisKelamin = 'P'; dd -= 40; }
       if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
-
       const today = new Date();
       const curYY = today.getFullYear() % 100;
       const year = (yy <= curYY ? 2000 : 1900) + yy;
       const dob = new Date(year, mm - 1, dd);
-
-      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) {
-        return null;
-      }
-
+      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) return null;
       let usia = today.getFullYear() - year;
       const mDiff = today.getMonth() - (mm - 1);
-      if (mDiff < 0 || (mDiff === 0 && today.getDate() < dd)) {
-        usia--;
-      }
-
+      if (mDiff < 0 || (mDiff === 0 && today.getDate() < dd)) usia--;
       if (usia < 0 || usia > 120) return null;
       return { jenisKelamin, usia };
+    }
+
+    function setAlert(tableName, type, msg) {
+      const el = document.getElementById(`alertBox-${tableName}`);
+      if (!el) return;
+      el.className = `alert ${type}`;
+      el.textContent = msg;
+    }
+    function setQuickPayAlert(type, msg) {
+      if (!quickPayAlert) return;
+      if (!msg) { quickPayAlert.className = 'alert hidden'; quickPayAlert.textContent = ''; return; }
+      quickPayAlert.className = `alert ${type}`;
+      quickPayAlert.textContent = msg;
     }
 
     function hideSuggestions() {
       searchSuggestList.classList.remove('show');
       searchSuggestList.innerHTML = '';
-      suggestItems = [];
-      activeSuggestIdx = -1;
+      suggestItems = []; activeSuggestIdx = -1;
     }
-
     function updateActiveSuggest() {
-      const items = searchSuggestList.querySelectorAll('.suggest-item');
-      items.forEach((el, idx) => {
-        const isActive = idx === activeSuggestIdx;
-        el.classList.toggle('active', isActive);
-        if (isActive) el.scrollIntoView({ block: 'nearest' });
+      searchSuggestList.querySelectorAll('.suggest-item').forEach((el, idx) => {
+        el.classList.toggle('active', idx === activeSuggestIdx);
+        if (idx === activeSuggestIdx) el.scrollIntoView({ block: 'nearest' });
       });
     }
-
     function pilihPelangganUntukBayar(p) {
       hideSuggestions();
       searchPelangganInput.value = p.nama_lengkap_gelar || p.nomor_wa || '';
@@ -1290,7 +1155,7 @@
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-            <strong>Pelanggan ditemukan (tidak perlu input ulang pelanggan):</strong>
+            <strong>Pelanggan ditemukan:</strong>
             <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
           </div>
           <div class="pelanggan-meta">
@@ -1301,55 +1166,9 @@
             <div><strong>Instansi:</strong> ${escapeHtml(p.asal_instansi || '-')}</div>
             <div><strong>Domisili:</strong> ${escapeHtml(p.kota_domisili || '-')}</div>
           </div>
-        </div>
-      `;
+        </div>`;
       const editBtn = document.getElementById('editPelangganQuickBtn');
-      if (editBtn) {
-        editBtn.addEventListener('click', () => {
-          openEditModal('pelanggan', p);
-        });
-      }
-    }
-
-    const SEARCH_CONFIG = {
-      pelanggan: {
-        title: 'Cari Pelanggan & Input Pembayaran Cepat',
-        placeholder: 'Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email...',
-        btnLabel: 'Cari Pelanggan',
-        columns: ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran']
-      },
-      webinar: {
-        title: 'Cari Data Webinar',
-        placeholder: 'Cari webinar berdasarkan Kode, Brand, Nama Webinar, atau Judul Panggilan...',
-        btnLabel: 'Cari Webinar',
-        columns: ['kode_webinar', 'brand', 'nama_webinar', 'judul_panggilan', 'tanggal_event']
-      },
-      transaksi: {
-        title: 'Cari Data Transaksi',
-        placeholder: 'Cari transaksi berdasarkan Kode Transaksi, Nomor WA, Status, atau Keterangan...',
-        btnLabel: 'Cari Transaksi',
-        columns: ['kode_transaksi', 'nomor_wa', 'status', 'keterangan']
-      },
-      pembayaran: {
-        title: 'Cari Data Pembayaran',
-        placeholder: 'Cari pembayaran berdasarkan Kode Bayar, Nomor WA, Metode, atau Status...',
-        btnLabel: 'Cari Pembayaran',
-        columns: ['kode_bayar', 'nomor_wa', 'metode_pembayaran', 'status']
-      }
-    };
-
-    function updateSearchPanelForTable(tableName) {
-      const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
-      if (quickSearchTitle) quickSearchTitle.textContent = cfg.title;
-      if (searchPelangganInput) {
-        searchPelangganInput.placeholder = cfg.placeholder;
-        searchPelangganInput.value = '';
-      }
-      if (searchPelangganBtn) searchPelangganBtn.textContent = cfg.btnLabel;
-      hideSuggestions();
-      searchResultBox.innerHTML = '';
-      setQuickPayAlert('', '');
-      quickPayForm.classList.remove('show');
+      if (editBtn) editBtn.addEventListener('click', () => openEditModal('pelanggan', p));
     }
 
     async function cariPelanggan() {
@@ -1357,1006 +1176,594 @@
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
       qpNomorWa.value = '';
-
-      if (!raw) {
-        searchResultBox.innerHTML = '';
-        if (currentTable !== 'pelanggan' && tableFilterInput) {
-          tableFilterInput.value = '';
-          applyTableFilter();
-        }
-        return;
-      }
-
-      // Jika bukan tab pelanggan, pencarian menyesuaikan tabel aktif
-      if (currentTable !== 'pelanggan') {
-        const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.webinar;
-        const safeRaw = raw.replace(/[%_,]/g, '');
-        const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
-        const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
-        if (currentTable !== 'webinar' && waNorm && waNorm !== safeRaw) {
-          filters.push(`nomor_wa.ilike.*${waNorm}*`);
-        }
-
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data di tabel <strong>${escapeHtml(currentTable)}</strong>...</div>`;
-        const { data, error } = await db
-          .from(currentTable)
-          .select('*')
-          .or(filters.join(','))
-          .order('id', { ascending: true })
-          .limit(200);
-
-        if (error) {
-          searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, `Gagal mencari data ${currentTable}`))}</div>`;
-          return;
-        }
-
-        const matches = data || [];
-        if (matches.length === 0) {
-          searchResultBox.innerHTML = `<div class="pelanggan-info warn">Tidak ada data di tabel <strong>${escapeHtml(currentTable)}</strong> yang cocok dengan "<strong>${escapeHtml(raw)}</strong>".</div>`;
-          renderRowsTable(currentTable, []);
-          return;
-        }
-
-        if (tableFilterInput) tableFilterInput.value = raw;
-        renderRowsTable(currentTable, matches);
-        searchResultBox.innerHTML = `<div class="pelanggan-info">Ditemukan <strong>${matches.length}</strong> baris di tabel <strong>${escapeHtml(currentTable)}</strong> untuk kata kunci "<strong>${escapeHtml(raw)}</strong>".</div>`;
-        setAlert('success', `Menampilkan ${matches.length} hasil pencarian pada tabel "${currentTable}".`);
-        return;
-      }
-
+      if (!raw) { searchResultBox.innerHTML = ''; return; }
       searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data pelanggan...</div>`;
       const waNorm = normalizeWa(raw);
       const safeRaw = raw.replace(/[%_,]/g, '');
       const safeWa = waNorm.replace(/[%_,]/g, '');
-
       const filters = [
         `nama_lengkap_gelar.ilike.*${safeRaw}*`,
         `nomor_wa.ilike.*${safeRaw}*`,
         `nik.ilike.*${safeRaw}*`,
         `email_plataran.ilike.*${safeRaw}*`
       ];
-      if (safeWa && safeWa !== safeRaw) {
-        filters.push(`nomor_wa.ilike.*${safeWa}*`);
-      }
-
-      const { data, error } = await db
-        .from('pelanggan')
-        .select('*')
-        .or(filters.join(','))
-        .limit(10);
-
+      if (safeWa && safeWa !== safeRaw) filters.push(`nomor_wa.ilike.*${safeWa}*`);
+      const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(10);
       if (error) {
         searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, 'Gagal mencari pelanggan'))}</div>`;
         return;
       }
-
       const matches = data || [];
       if (matches.length === 0) {
-        searchResultBox.innerHTML = `
-          <div class="pelanggan-info warn">
-            Pelanggan dengan kata kunci "<strong>${escapeHtml(raw)}</strong>" tidak ditemukan di tabel pelanggan.
-          </div>
-        `;
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Pelanggan dengan kata kunci "<strong>${escapeHtml(raw)}</strong>" tidak ditemukan.</div>`;
         return;
       }
-
-      if (matches.length === 1) {
-        pilihPelangganUntukBayar(matches[0]);
-        return;
-      }
-
+      if (matches.length === 1) { pilihPelangganUntukBayar(matches[0]); return; }
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
-          <strong>Ditemukan ${matches.length} pelanggan. Pilih salah satu untuk input pembayaran:</strong>
+          <strong>Ditemukan ${matches.length} pelanggan. Pilih salah satu:</strong>
           <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
             ${matches.map((m, idx) => `
               <button type="button" class="secondary" data-pick-idx="${idx}">
                 ${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})
-              </button>
-            `).join('')}
+              </button>`).join('')}
           </div>
-        </div>
-      `;
-
+        </div>`;
       searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = matches[Number(btn.dataset.pickIdx)];
-          pilihPelangganUntukBayar(item);
+        btn.addEventListener('click', () => pilihPelangganUntukBayar(matches[Number(btn.dataset.pickIdx)]));
+      });
+    }
+
+    async function fetchSuggestions(raw) {
+      const q = String(raw || '').trim();
+      if (q.length < 2) { hideSuggestions(); return; }
+      const waNorm = normalizeWa(q);
+      const safeRaw = q.replace(/[%_,]/g, '');
+      const safeWa = waNorm.replace(/[%_,]/g, '');
+      const filters = [
+        `nama_lengkap_gelar.ilike.*${safeRaw}*`,
+        `nomor_wa.ilike.*${safeRaw}*`,
+        `nik.ilike.*${safeRaw}*`,
+        `email_plataran.ilike.*${safeRaw}*`
+      ];
+      if (safeWa && safeWa !== safeRaw) filters.push(`nomor_wa.ilike.*${safeWa}*`);
+      const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(8);
+      if (error) {
+        searchSuggestList.innerHTML = `<div class="suggest-empty">${escapeHtml(formatPesanError(error, {}, 'Gagal memuat rekomendasi'))}</div>`;
+        searchSuggestList.classList.add('show'); return;
+      }
+      suggestItems = data || []; activeSuggestIdx = -1;
+      if (suggestItems.length === 0) {
+        searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada pelanggan yang cocok dengan "${escapeHtml(q)}"</div>`;
+        searchSuggestList.classList.add('show'); return;
+      }
+      searchSuggestList.innerHTML = suggestItems.map((row, idx) => `
+        <div class="suggest-item" role="option" data-suggest-idx="${idx}">
+          <span class="suggest-name">${escapeHtml(row.nama_lengkap_gelar || '-')}</span>
+          <span class="suggest-meta">${escapeHtml(row.nomor_wa || '-')} • ${escapeHtml(row.label_profesi || '-')} • ${escapeHtml(row.kota_domisili || '-')}</span>
+        </div>`).join('');
+      searchSuggestList.classList.add('show');
+      searchSuggestList.querySelectorAll('[data-suggest-idx]').forEach(el => {
+        el.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const item = suggestItems[Number(el.dataset.suggestIdx)];
+          if (item) pilihPelangganUntukBayar(item);
         });
       });
     }
 
-    function renderFormForTable(tableName, existingRows = []) {
-      dynamicFields.innerHTML = '';
+    function renderFormForTable(tableName) {
+      const container = document.getElementById(`dynamicFields-${tableName}`);
       const schema = TABLE_SCHEMAS[tableName];
-
-      if (schema && Array.isArray(schema.fields)) {
-        currentColumns = schema.fields.map(f => f.name);
-        schema.fields.forEach(field => {
-          const wrapper = document.createElement('div');
-          const reqMark = field.required ? ' <span class="req">*</span>' : '';
-          const reqAttr = field.required ? 'required' : '';
-          const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue !== undefined ? field.defaultValue : '');
-
-          if (field.type === 'select') {
-            const optsHtml = (field.options || [])
-              .map(opt => {
-                const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
-                return `<option value="${escapeHtml(opt.value)}" ${selected}>${escapeHtml(opt.label)}</option>`;
-              })
-              .join('');
-            wrapper.innerHTML = `
-              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
-              <select id="field_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" ${reqAttr}>
-                ${optsHtml}
-              </select>
-            `;
-          } else {
-            wrapper.innerHTML = `
-              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
-              <input
-                id="field_${escapeHtml(field.name)}"
-                name="${escapeHtml(field.name)}"
-                type="${escapeHtml(field.type || 'text')}"
-                value="${escapeHtml(initVal)}"
-                placeholder="${escapeHtml(field.placeholder || '')}"
-                ${reqAttr}
-              />
-            `;
-          }
-          dynamicFields.appendChild(wrapper);
-        });
-        schemaHint.textContent = `Form input tabel "${tableName}" sudah disesuaikan dengan kolom asli (${schema.fields.length} kolom input).`;
-        schema.fields.forEach(f => {
-          const el = document.getElementById(`field_${f.name}`);
-          if (!el) return;
-          if (f.type === 'number' && (f.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(f.name))) {
-            el.type = 'text';
-            el.setAttribute('inputmode', 'numeric');
-            attachRibuanFormatter(el);
-          }
-          if (f.name === 'metode_pembayaran' && el.tagName === 'SELECT') {
-            const customInput = document.createElement('input');
-            customInput.type = 'text';
-            customInput.id = `field_${f.name}_custom`;
-            customInput.className = 'hidden';
-            customInput.style.marginTop = '6px';
-            customInput.placeholder = 'Ketik metode pembayaran baru...';
-            el.parentElement.appendChild(customInput);
-            syncMetodeSelectWithCustom(el, customInput);
-          }
-          if (f.name === 'dicatat_oleh') {
-            el.value = currentUserEmail;
-            el.readOnly = true;
-          }
-        });
-
-        if (tableName === 'pelanggan') {
-          const nikInput = document.getElementById('field_nik');
-          const jkInput = document.getElementById('field_jenis_kelamin');
-          const usiaInput = document.getElementById('field_usia');
-          if (nikInput) {
-            nikInput.addEventListener('input', () => {
-              const info = parseNikInfo(nikInput.value);
-              if (info) {
-                if (jkInput) jkInput.value = info.jenisKelamin;
-                if (usiaInput) usiaInput.value = info.usia;
-              }
-            });
-          }
-        }
-        return;
-      }
-
-      let cols = [];
-      if (existingRows && existingRows.length > 0) {
-        cols = Object.keys(existingRows[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
-      }
-
-      currentColumns = cols;
-      cols.forEach(col => {
+      if (!container || !schema) return;
+      container.innerHTML = '';
+      schema.fields.forEach(field => {
         const wrapper = document.createElement('div');
-        wrapper.innerHTML = `
-          <label for="field_${escapeHtml(col)}">${escapeHtml(col)}</label>
-          <input id="field_${escapeHtml(col)}" name="${escapeHtml(col)}" type="text" placeholder="Isi ${escapeHtml(col)}" />
-        `;
-        dynamicFields.appendChild(wrapper);
+        const reqMark = field.required ? ' <span class="req">*</span>' : '';
+        const reqAttr = field.required ? 'required' : '';
+        const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue !== undefined ? field.defaultValue : '');
+        if (field.type === 'select') {
+          const optsHtml = (field.options || []).map(opt => {
+            const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
+            return `<option value="${escapeHtml(opt.value)}" ${selected}>${escapeHtml(opt.label)}</option>`;
+          }).join('');
+          wrapper.innerHTML = `
+            <label for="field-${tableName}-${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
+            <select id="field-${tableName}-${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" ${reqAttr}>${optsHtml}</select>`;
+        } else {
+          wrapper.innerHTML = `
+            <label for="field-${tableName}-${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
+            <input id="field-${tableName}-${escapeHtml(field.name)}" name="${escapeHtml(field.name)}"
+              type="${escapeHtml(field.type || 'text')}" value="${escapeHtml(initVal)}"
+              placeholder="${escapeHtml(field.placeholder || '')}" ${reqAttr} />`;
+        }
+        container.appendChild(wrapper);
       });
-      schemaHint.textContent = '';
+      schema.fields.forEach(f => {
+        const el = document.getElementById(`field-${tableName}-${f.name}`);
+        if (!el) return;
+        if (f.type === 'number' && (f.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(f.name))) {
+          el.type = 'text'; el.setAttribute('inputmode', 'numeric'); attachRibuanFormatter(el);
+        }
+        if (f.name === 'metode_pembayaran' && el.tagName === 'SELECT') {
+          const customInput = document.createElement('input');
+          customInput.type = 'text';
+          customInput.id = `field-${tableName}-${f.name}-custom`;
+          customInput.className = 'hidden';
+          customInput.style.marginTop = '6px';
+          customInput.placeholder = 'Ketik metode pembayaran baru...';
+          el.parentElement.appendChild(customInput);
+          syncMetodeSelectWithCustom(el, customInput);
+        }
+        if (f.name === 'dicatat_oleh') { el.value = currentUserEmail; el.readOnly = true; }
+      });
+      if (tableName === 'pelanggan') {
+        const nikInput = document.getElementById(`field-pelanggan-nik`);
+        const jkInput = document.getElementById(`field-pelanggan-jenis_kelamin`);
+        const usiaInput = document.getElementById(`field-pelanggan-usia`);
+        if (nikInput) {
+          nikInput.addEventListener('input', () => {
+            const info = parseNikInfo(nikInput.value);
+            if (info) {
+              if (jkInput) jkInput.value = info.jenisKelamin;
+              if (usiaInput) usiaInput.value = info.usia;
+            }
+          });
+        }
+      }
     }
 
     function renderRowsTable(tableName, rows) {
+      const head = document.getElementById(`dataHead-${tableName}`);
+      const body = document.getElementById(`dataBody-${tableName}`);
+      if (!head || !body) return;
       if (!rows || rows.length === 0) {
-        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)} (atau tidak cocok dengan filter).</td></tr>`;
+        head.innerHTML = `<tr><th>Info</th></tr>`;
+        body.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)} (atau tidak cocok dengan filter).</td></tr>`;
         return;
       }
-
       const headers = Object.keys(rows[0]);
-      dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
-      dataBody.innerHTML = rows.map((row, rowIdx) => `
+      head.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+      body.innerHTML = rows.map((row, rowIdx) => `
         <tr>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn-sm btn-edit" data-edit-idx="${rowIdx}">Edit</button>
-              <button type="button" class="btn-sm btn-del" data-del-idx="${rowIdx}">Hapus</button>
-            </div>
-          </td>
+          <td><div class="row-actions">
+            <button type="button" class="btn-sm btn-edit" data-edit-idx="${rowIdx}">Edit</button>
+            <button type="button" class="btn-sm btn-del" data-del-idx="${rowIdx}">Hapus</button>
+          </div></td>
           ${headers.map(h => {
             const val = row[h];
             let text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
             if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && text !== '') {
-              const formattedNum = formatRibuan(text);
-              if (formattedNum !== '') text = formattedNum;
+              const f = formatRibuan(text); if (f !== '') text = f;
             }
             return `<td>${escapeHtml(text)}</td>`;
           }).join('')}
-        </tr>
-      `).join('');
-
-      dataBody.querySelectorAll('[data-edit-idx]').forEach(btn => {
+        </tr>`).join('');
+      body.querySelectorAll('[data-edit-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const idx = Number(btn.dataset.editIdx);
-          if (rows[idx]) openEditModal(tableName, rows[idx]);
+          const row = rows[Number(btn.dataset.editIdx)];
+          if (row) openEditModal(tableName, row);
         });
       });
-
-      dataBody.querySelectorAll('[data-del-idx]').forEach(btn => {
+      body.querySelectorAll('[data-del-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const idx = Number(btn.dataset.delIdx);
-          if (rows[idx]) deleteRowRecord(tableName, rows[idx]);
+          const row = rows[Number(btn.dataset.delIdx)];
+          if (row) deleteRowRecord(tableName, row);
         });
       });
     }
 
-    function applyTableFilter() {
-      const q = String(tableFilterInput ? tableFilterInput.value : '').trim().toLowerCase();
-      let filtered = [...currentRowsCache];
+    function applyFilter(tableName) {
+      const rows = rowsCache[tableName] || [];
+      const q = String(document.getElementById(`flt-${tableName}-q`)?.value || '').trim().toLowerCase();
+      let filtered = [...rows];
 
-      if (currentTable === 'pelanggan') {
-        const prof = (document.getElementById('mf_profesi')?.value || '').toLowerCase();
-        const lead = (document.getElementById('mf_lead_source')?.value || '').toLowerCase();
-        const jk = (document.getElementById('mf_jk')?.value || '').toLowerCase();
-        if (prof) filtered = filtered.filter(r => String(r.label_profesi || '').toLowerCase() === prof);
-        if (lead) filtered = filtered.filter(r => String(r.lead_source || '').toLowerCase() === lead);
-        if (jk) filtered = filtered.filter(r => String(r.jenis_kelamin || '').toLowerCase() === jk);
-      } else if (currentTable === 'webinar') {
-        const br = (document.getElementById('mf_brand')?.value || '').toLowerCase();
-        const tgl = (document.getElementById('mf_tanggal')?.value || '').trim();
-        if (br) filtered = filtered.filter(r => String(r.brand || '').toLowerCase() === br);
-        if (tgl) filtered = filtered.filter(r => String(r.tanggal_event || '').includes(tgl));
-      } else if (currentTable === 'transaksi') {
-        const st = (document.getElementById('mf_status')?.value || '').toLowerCase();
-        const wid = (document.getElementById('mf_webinar_id')?.value || '').trim();
-        if (st) filtered = filtered.filter(r => String(r.status || '').toLowerCase() === st);
-        if (wid) filtered = filtered.filter(r => String(r.webinar_id ?? '') === wid);
-      } else if (currentTable === 'pembayaran') {
-        const mt = (document.getElementById('mf_metode')?.value || '').toLowerCase();
-        const pst = (document.getElementById('mf_pay_status')?.value || '').toLowerCase();
-        if (mt) filtered = filtered.filter(r => String(r.metode_pembayaran || '').toLowerCase() === mt);
-        if (pst) filtered = filtered.filter(r => String(r.status || '').toLowerCase() === pst);
+      if (tableName === 'pelanggan') {
+        const prof = document.getElementById('flt-pelanggan-profesi')?.value || '';
+        const lead = document.getElementById('flt-pelanggan-lead')?.value || '';
+        const jk = document.getElementById('flt-pelanggan-jk')?.value || '';
+        const kota = (document.getElementById('flt-pelanggan-kota')?.value || '').trim().toLowerCase();
+        const usiaMin = document.getElementById('flt-pelanggan-usia-min')?.value;
+        const usiaMax = document.getElementById('flt-pelanggan-usia-max')?.value;
+        const start = document.getElementById('flt-pelanggan-start')?.value;
+        const end = document.getElementById('flt-pelanggan-end')?.value;
+        if (prof) filtered = filtered.filter(r => String(r.label_profesi || '') === prof);
+        if (lead) filtered = filtered.filter(r => String(r.lead_source || '') === lead);
+        if (jk) filtered = filtered.filter(r => String(r.jenis_kelamin || '') === jk);
+        if (kota) filtered = filtered.filter(r => String(r.kota_domisili || '').toLowerCase().includes(kota));
+        if (usiaMin !== '' && usiaMin !== undefined) filtered = filtered.filter(r => Number(r.usia || 0) >= Number(usiaMin));
+        if (usiaMax !== '' && usiaMax !== undefined) filtered = filtered.filter(r => Number(r.usia || 0) <= Number(usiaMax));
+        if (start) filtered = filtered.filter(r => (r.created_at || '').slice(0, 10) >= start);
+        if (end) filtered = filtered.filter(r => (r.created_at || '').slice(0, 10) <= end);
+      } else if (tableName === 'webinar') {
+        const brand = document.getElementById('flt-webinar-brand')?.value || '';
+        const start = document.getElementById('flt-webinar-start')?.value;
+        const end = document.getElementById('flt-webinar-end')?.value;
+        if (brand) filtered = filtered.filter(r => String(r.brand || '') === brand);
+        if (start) filtered = filtered.filter(r => parseTanggalEvent(r.tanggal_event) >= new Date(start + 'T00:00:00'));
+        if (end) filtered = filtered.filter(r => parseTanggalEvent(r.tanggal_event) <= new Date(end + 'T23:59:59'));
+      } else if (tableName === 'transaksi') {
+        const status = document.getElementById('flt-transaksi-status')?.value || '';
+        const wid = document.getElementById('flt-transaksi-webinar')?.value;
+        const min = document.getElementById('flt-transaksi-min')?.value;
+        const max = document.getElementById('flt-transaksi-max')?.value;
+        const start = document.getElementById('flt-transaksi-start')?.value;
+        const end = document.getElementById('flt-transaksi-end')?.value;
+        if (status) filtered = filtered.filter(r => String(r.status || '') === status);
+        if (wid !== '' && wid !== undefined) filtered = filtered.filter(r => String(r.webinar_id ?? '') === String(wid));
+        if (min !== '' && min !== undefined) filtered = filtered.filter(r => Number(r.total_tagihan || 0) >= Number(min));
+        if (max !== '' && max !== undefined) filtered = filtered.filter(r => Number(r.total_tagihan || 0) <= Number(max));
+        if (start) filtered = filtered.filter(r => (r.waktu_input || r.created_at || '').slice(0, 10) >= start);
+        if (end) filtered = filtered.filter(r => (r.waktu_input || r.created_at || '').slice(0, 10) <= end);
+      } else if (tableName === 'pembayaran') {
+        const metode = document.getElementById('flt-pembayaran-metode')?.value || '';
+        const status = document.getElementById('flt-pembayaran-status')?.value || '';
+        const jenis = document.getElementById('flt-pembayaran-jenis')?.value || '';
+        const min = document.getElementById('flt-pembayaran-min')?.value;
+        const max = document.getElementById('flt-pembayaran-max')?.value;
+        const start = document.getElementById('flt-pembayaran-start')?.value;
+        const end = document.getElementById('flt-pembayaran-end')?.value;
+        if (metode) filtered = filtered.filter(r => String(r.metode_pembayaran || '') === metode);
+        if (status) filtered = filtered.filter(r => String(r.status || '') === status);
+        if (jenis) filtered = filtered.filter(r => String(r.jenis || '') === jenis);
+        if (min !== '' && min !== undefined) filtered = filtered.filter(r => Number(r.nominal || 0) >= Number(min));
+        if (max !== '' && max !== undefined) filtered = filtered.filter(r => Number(r.nominal || 0) <= Number(max));
+        if (start) filtered = filtered.filter(r => (r.waktu_input || r.created_at || '').slice(0, 10) >= start);
+        if (end) filtered = filtered.filter(r => (r.waktu_input || r.created_at || '').slice(0, 10) <= end);
       }
 
       if (q) {
         filtered = filtered.filter(row =>
           Object.values(row).some(v =>
-            String(v !== null && typeof v === 'object' ? JSON.stringify(v) : (v ?? ''))
-              .toLowerCase()
-              .includes(q)
+            String(v !== null && typeof v === 'object' ? JSON.stringify(v) : (v ?? '')).toLowerCase().includes(q)
           )
         );
       }
-      renderRowsTable(currentTable, filtered);
+      renderRowsTable(tableName, filtered);
+      const countEl = document.getElementById(`flt-${tableName}-count`);
+      if (countEl) countEl.innerHTML = `Menampilkan <strong>${filtered.length}</strong> dari <strong>${rows.length}</strong> data`;
+      const badge = document.getElementById(`filterBadge-${tableName}`);
+      if (badge) badge.textContent = filtered.length === rows.length ? 'Siap' : `${filtered.length}/${rows.length}`;
+    }
+
+    function parseTanggalEvent(str) {
+      const s = String(str || '').trim().toLowerCase();
+      const m = /(\d{1,2})\s*(?:-\s*\d{1,2})?\s*(jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)\s*(\d{4})/.exec(s);
+      if (!m) {
+        const d = new Date(s);
+        return isNaN(d) ? new Date(0) : d;
+      }
+      const months = { jan:0, feb:1, mar:2, apr:3, mei:4, may:4, jun:5, jul:6, agu:7, aug:7, sep:8, okt:9, oct:9, nov:10, des:11, dec:11 };
+      return new Date(parseInt(m[3], 10), months[m[2]], parseInt(m[1], 10));
     }
 
     async function loadTableData(tableName) {
-      currentTable = tableName;
-      if (tableFilterInput) tableFilterInput.value = '';
-      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
-      tableTitle.textContent = `Data ${label}`;
-      addForm.classList.remove('show');
-      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
-      dataHead.innerHTML = '';
-      dataBody.innerHTML = `<tr><td colspan="5" class="empty">Memuat...</td></tr>`;
+      setAlert(tableName, 'info', `Mengambil data dari tabel "${tableName}"...`);
+      const head = document.getElementById(`dataHead-${tableName}`);
+      const body = document.getElementById(`dataBody-${tableName}`);
+      if (head) head.innerHTML = '';
+      if (body) body.innerHTML = `<tr><td colspan="5" class="empty">Memuat...</td></tr>`;
 
-      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(200);
-
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(500);
       if (error) {
-        setAlert('error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
-        dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
-        renderFormForTable(tableName, []);
+        setAlert(tableName, 'error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
+        if (body) body.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
+        renderFormForTable(tableName);
         return;
       }
+      rowsCache[tableName] = data || [];
+      renderFormForTable(tableName);
+      populateFilterOptions(tableName);
+      applyFilter(tableName);
+      setAlert(tableName, 'success', `Menampilkan ${rowsCache[tableName].length} baris dari tabel "${tableName}".`);
+    }
 
-      const rows = data || [];
-      currentRowsCache = rows;
-      renderFormForTable(tableName, rows);
-
-      if (rows.length === 0) {
-        setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
-        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)}.</td></tr>`;
-        return;
+    function populateFilterOptions(tableName) {
+      if (tableName === 'pelanggan') {
+        const profSel = document.getElementById('flt-pelanggan-profesi');
+        const leadSel = document.getElementById('flt-pelanggan-lead');
+        if (profSel) {
+          const cur = profSel.value;
+          const vals = [...new Set(rowsCache.pelanggan.map(r => r.label_profesi).filter(Boolean))].sort();
+          profSel.innerHTML = `<option value="">Semua Profesi</option>` + vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+          profSel.value = cur;
+        }
+        if (leadSel) {
+          const cur = leadSel.value;
+          const vals = [...new Set(rowsCache.pelanggan.map(r => r.lead_source).filter(Boolean))].sort();
+          leadSel.innerHTML = `<option value="">Semua Sumber</option>` + vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+          leadSel.value = cur;
+        }
+      } else if (tableName === 'pembayaran') {
+        const sel = document.getElementById('flt-pembayaran-metode');
+        if (sel) {
+          const cur = sel.value;
+          const vals = [...new Set(rowsCache.pembayaran.map(r => r.metode_pembayaran).filter(Boolean))].sort();
+          sel.innerHTML = `<option value="">Semua Metode</option>` + vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+          sel.value = cur;
+        }
       }
-
-      renderRowsTable(tableName, rows);
-      setAlert('success', `Menampilkan ${rows.length} baris dari tabel "${tableName}".`);
     }
 
     function setEditModalAlert(type, msg) {
       if (!editModalAlert) return;
-      if (!msg) {
-        editModalAlert.className = 'alert hidden';
-        editModalAlert.textContent = '';
-        return;
-      }
+      if (!msg) { editModalAlert.className = 'alert hidden'; editModalAlert.textContent = ''; return; }
       editModalAlert.className = `alert ${type}`;
       editModalAlert.textContent = msg;
     }
-
     function closeEditModal() {
       editingRowData = null;
       setEditModalAlert('', '');
       editModal.classList.add('hidden');
       editFields.innerHTML = '';
     }
-
     function openEditModal(tableName, row) {
       editingRowData = row;
       setEditModalAlert('', '');
       const label = TABLE_SCHEMAS[tableName]?.label || tableName;
       editModalTitle.textContent = `Edit ${label} (ID: ${row.id ?? '-'})`;
       editFields.innerHTML = '';
-
       const schema = TABLE_SCHEMAS[tableName];
-      const editableCols = (schema && Array.isArray(schema.fields))
-        ? schema.fields.map(f => ({
-            name: f.name,
-            label: f.label,
-            type: f.type,
-            options: f.options || [],
-            required: false
-          }))
-        : Object.keys(row)
-            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
-            .map(k => ({ name: k, label: k, type: 'text', required: false }));
-
-      editableCols.forEach(field => {
+      const fields = schema?.fields || [];
+      fields.forEach(field => {
         const wrapper = document.createElement('div');
         const rawVal = row[field.name];
         const initVal = (rawVal !== null && typeof rawVal === 'object') ? JSON.stringify(rawVal) : (rawVal ?? '');
-
         if (field.type === 'select') {
           const opts = [...(field.options || [])];
           if (initVal !== '' && !opts.some(o => o.value === String(initVal))) {
             opts.unshift({ value: String(initVal), label: String(initVal) });
           }
-          const optsHtml = opts
-            .map(opt => `<option value="${escapeHtml(opt.value)}" ${String(initVal) === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`)
-            .join('');
-          wrapper.innerHTML = `
-            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
-            <select id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}">${optsHtml}</select>
-          `;
+          const optsHtml = opts.map(opt => `<option value="${escapeHtml(opt.value)}" ${String(initVal) === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('');
+          wrapper.innerHTML = `<label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label><select id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}">${optsHtml}</select>`;
         } else {
           const isCurr = field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name));
           const displayVal = isCurr && initVal !== '' ? formatRibuan(initVal) : initVal;
-          wrapper.innerHTML = `
-            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
-            <input
-              id="edit_${escapeHtml(field.name)}"
-              name="${escapeHtml(field.name)}"
-              type="${isCurr ? 'text' : escapeHtml(field.type || 'text')}"
-              ${isCurr ? 'inputmode="numeric"' : ''}
-              value="${escapeHtml(displayVal)}"
-            />
-          `;
+          wrapper.innerHTML = `<label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label><input id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" type="${isCurr ? 'text' : escapeHtml(field.type || 'text')}" ${isCurr ? 'inputmode="numeric"' : ''} value="${escapeHtml(displayVal)}" />`;
         }
         editFields.appendChild(wrapper);
-
         if (field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name))) {
           attachRibuanFormatter(document.getElementById(`edit_${field.name}`));
         }
       });
-
       editModal.classList.remove('hidden');
     }
 
     async function deleteRowRecord(tableName, row) {
-      if (row.id === undefined || row.id === null) {
-        setAlert('error', 'Baris ini tidak memiliki kolom ID unik untuk dihapus.');
-        return;
-      }
+      if (row.id === undefined || row.id === null) { setAlert(tableName, 'error', 'Baris ini tidak memiliki kolom ID unik untuk dihapus.'); return; }
       const infoText = row.nama_lengkap_gelar || row.nama_webinar || row.nomor_wa || `ID ${row.id}`;
-
-      // Cek relasi sebelum menghapus pelanggan: tidak boleh dihapus jika sudah ada transaksi atau pembayaran
       if (tableName === 'pelanggan' && row.nomor_wa) {
-        setAlert('info', `Memeriksa riwayat transaksi & pembayaran untuk "${infoText}"...`);
+        setAlert(tableName, 'info', `Memeriksa riwayat transaksi & pembayaran untuk "${infoText}"...`);
         const waNorm = normalizeWa(row.nomor_wa);
         const [trxRes, payRes] = await Promise.all([
           db.from('transaksi').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm),
           db.from('pembayaran').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm)
         ]);
-        const jmlTrx = trxRes.count || 0;
-        const jmlPay = payRes.count || 0;
+        const jmlTrx = trxRes.count || 0, jmlPay = payRes.count || 0;
         if (jmlTrx > 0 || jmlPay > 0) {
-          const warnMsg = `Tidak dapat menghapus pelanggan "${infoText}" (${waNorm}) karena sudah memiliki ${jmlTrx} transaksi dan ${jmlPay} pembayaran terkait.`;
-          setAlert('error', warnMsg);
-          window.alert(warnMsg);
+          setAlert(tableName, 'error', `Tidak dapat menghapus pelanggan "${infoText}" karena sudah memiliki ${jmlTrx} transaksi dan ${jmlPay} pembayaran terkait.`);
           return;
         }
       }
-
       const ok = window.confirm(`Yakin ingin menghapus data "${infoText}" (ID: ${row.id}) dari tabel "${tableName}"?`);
       if (!ok) return;
-
-      setAlert('info', `Menghapus data ID ${row.id} dari tabel "${tableName}"...`);
+      setAlert(tableName, 'info', `Menghapus data ID ${row.id}...`);
       const { error } = await db.from(tableName).delete().eq('id', row.id);
-      if (error) {
-        setAlert('error', formatPesanError(error, row, 'Gagal menghapus data'));
-        return;
-      }
+      if (error) { setAlert(tableName, 'error', formatPesanError(error, row, 'Gagal menghapus data')); return; }
       await loadTableData(tableName);
-      setAlert('success', `Data ID ${row.id} berhasil dihapus dari tabel "${tableName}".`);
+      if (currentPage === 'dashboard') loadDashboardStats();
+      setAlert(tableName, 'success', `Data ID ${row.id} berhasil dihapus.`);
     }
 
-    const dashboardCardEl = document.getElementById('dashboardCard');
-    const quickPaySectionEl = document.getElementById('quickPaySection');
-    const tableSectionEl = document.getElementById('tableSection');
-    const menuFilterBar = document.getElementById('menuFilterBar');
-    let menuFilterValues = {};
+    function aktifkanHalaman(pageName) {
+      currentPage = pageName;
+      sideButtons.forEach(b => b.classList.toggle('active', b.dataset.page === pageName));
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${pageName}`));
+      const meta = PAGE_META[pageName] || { title: pageName, subtitle: '' };
+      pageTitle.textContent = meta.title;
+      pageSubtitle.textContent = meta.subtitle;
 
-    function renderMenuFilterBar(tableName) {
-      if (!menuFilterBar) return;
-      menuFilterValues = {};
-      if (tableName === 'pelanggan') {
-        menuFilterBar.classList.remove('hidden');
-        menuFilterBar.innerHTML = `
-          <div class="filter-group">
-            <label for="mf_profesi">Filter Profesi</label>
-            <select id="mf_profesi">
-              <option value="">Semua Profesi</option>
-              <option value="Dokter Umum">Dokter Umum</option>
-              <option value="Dokter Spesialis">Dokter Spesialis</option>
-              <option value="Dokter Gigi">Dokter Gigi</option>
-              <option value="Dokter Gigi Spesialis">Dokter Gigi Spesialis</option>
-              <option value="Perawat">Perawat</option>
-              <option value="Bidan">Bidan</option>
-              <option value="Apoteker">Apoteker</option>
-              <option value="Tenaga Kesehatan Lain">Tenaga Kesehatan Lain</option>
-              <option value="Mahasiswa">Mahasiswa</option>
-              <option value="Umum">Umum</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="mf_lead_source">Filter Lead Source</label>
-            <select id="mf_lead_source">
-              <option value="">Semua Sumber</option>
-              <option value="WhatsApp">WhatsApp</option>
-              <option value="Instagram">Instagram</option>
-              <option value="Facebook / Meta Ads">Facebook / Meta Ads</option>
-              <option value="TikTok">TikTok</option>
-              <option value="Telegram">Telegram</option>
-              <option value="Website">Website</option>
-              <option value="Rekomendasi / Alumni">Rekomendasi / Alumni</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="mf_jk">Jenis Kelamin</label>
-            <select id="mf_jk">
-              <option value="">Semua</option>
-              <option value="L">L</option>
-              <option value="P">P</option>
-            </select>
-          </div>
-          <button type="button" id="mf_reset" class="secondary btn-sm">Reset Filter</button>
-        `;
-      } else if (tableName === 'webinar') {
-        menuFilterBar.classList.remove('hidden');
-        menuFilterBar.innerHTML = `
-          <div class="filter-group">
-            <label for="mf_brand">Filter Brand</label>
-            <select id="mf_brand">
-              <option value="">Semua Brand</option>
-              <option value="Dokter Spesial">Dokter Spesial</option>
-              <option value="Dokter Dentist">Dokter Dentist</option>
-              <option value="Global Pain Academy">Global Pain Academy</option>
-              <option value="Klinik Ilmiah">Klinik Ilmiah</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="mf_tanggal">Filter Tanggal Event</label>
-            <input id="mf_tanggal" type="date" />
-          </div>
-          <button type="button" id="mf_reset" class="secondary btn-sm">Reset Filter</button>
-        `;
-      } else if (tableName === 'transaksi') {
-        menuFilterBar.classList.remove('hidden');
-        menuFilterBar.innerHTML = `
-          <div class="filter-group">
-            <label for="mf_status">Filter Status Transaksi</label>
-            <select id="mf_status">
-              <option value="">Semua Status</option>
-              <option value="Belum Lunas">Belum Lunas</option>
-              <option value="Lunas">Lunas</option>
-              <option value="Batal">Batal</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="mf_webinar_id">Filter Webinar ID</label>
-            <input id="mf_webinar_id" type="number" placeholder="contoh: 1" />
-          </div>
-          <button type="button" id="mf_reset" class="secondary btn-sm">Reset Filter</button>
-        `;
-      } else if (tableName === 'pembayaran') {
-        menuFilterBar.classList.remove('hidden');
-        menuFilterBar.innerHTML = `
-          <div class="filter-group">
-            <label for="mf_metode">Filter Metode Pembayaran</label>
-            <select id="mf_metode">
-              <option value="">Semua Metode</option>
-              <option value="QRIS">QRIS</option>
-              <option value="Transfer BCA">Transfer BCA</option>
-              <option value="Transfer Mandiri">Transfer Mandiri</option>
-              <option value="Transfer BRI">Transfer BRI</option>
-              <option value="Transfer BNI">Transfer BNI</option>
-              <option value="Transfer Bank Lain">Transfer Bank Lain</option>
-              <option value="E-Wallet">E-Wallet</option>
-              <option value="Tunai">Tunai</option>
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="mf_pay_status">Filter Status</label>
-            <select id="mf_pay_status">
-              <option value="">Semua Status</option>
-              <option value="Aktif">Aktif</option>
-              <option value="Batal">Batal</option>
-            </select>
-          </div>
-          <button type="button" id="mf_reset" class="secondary btn-sm">Reset Filter</button>
-        `;
+      if (pageName === 'dashboard') {
+        loadDashboardStats();
       } else {
-        menuFilterBar.classList.add('hidden');
-        menuFilterBar.innerHTML = '';
-        return;
+        loadTableData(pageName);
       }
-
-      menuFilterBar.querySelectorAll('select, input').forEach(el => {
-        el.addEventListener('change', () => applyTableFilter());
-        el.addEventListener('input', () => applyTableFilter());
-      });
-      const resetBtn = document.getElementById('mf_reset');
-      if (resetBtn) {
-        resetBtn.addEventListener('click', () => {
-          menuFilterBar.querySelectorAll('select, input').forEach(el => { el.value = ''; });
-          if (tableFilterInput) tableFilterInput.value = '';
-          applyTableFilter();
-        });
-      }
-    }
-
-    function aktifkanTab(tableName) {
-      currentTable = tableName;
-      navButtons.forEach(b => {
-        b.classList.toggle('active', b.dataset.table === tableName);
-      });
-
-      if (tableName === 'dashboard') {
-        if (dashboardCardEl) dashboardCardEl.classList.remove('hidden');
-        if (quickPaySectionEl) quickPaySectionEl.classList.add('hidden');
-        if (tableSectionEl) tableSectionEl.classList.add('hidden');
-        if (typeof loadDashboardStats === 'function') loadDashboardStats();
-        return;
-      }
-
-      if (dashboardCardEl) dashboardCardEl.classList.add('hidden');
-      if (quickPaySectionEl) quickPaySectionEl.classList.remove('hidden');
-      if (tableSectionEl) tableSectionEl.classList.remove('hidden');
-      renderMenuFilterBar(tableName);
-      updateSearchPanelForTable(tableName);
-      loadTableData(tableName);
-    }
-
-    async function getNextGapId(tableName) {
-      const { data, error } = await db
-        .from(tableName)
-        .select('id')
-        .order('id', { ascending: true });
-
-      if (error || !Array.isArray(data)) {
-        return null;
-      }
-
-      const usedIds = new Set(
-        data
-          .map(r => Number(r.id))
-          .filter(n => Number.isInteger(n) && n >= 1)
-      );
-
-      let candidate = 1;
-      while (usedIds.has(candidate)) {
-        candidate++;
-      }
-      return candidate;
     }
 
     function formatPesanError(err, contextPayload = {}, prefix = 'Gagal menyimpan data') {
       const rawMsg = String((err && err.message) || err || '').trim();
       const lower = rawMsg.toLowerCase();
-      const waInfo = contextPayload && contextPayload.nomor_wa
-        ? ` (Nomor WA: ${contextPayload.nomor_wa})`
-        : '';
-
-      // Error Autentikasi (Login / Daftar / Reset Password)
-      if (lower.includes('email rate limit exceeded')) {
-        return `${prefix}: Batas pengiriman email tercapai (maksimal 2 email per jam di Supabase bawaan). Tunggu beberapa saat atau gunakan Custom SMTP.`;
-      }
-      if (lower.includes('invalid login credentials')) {
-        return `${prefix}: Email atau password salah. Silakan periksa kembali.`;
-      }
-      if (lower.includes('email not confirmed')) {
-        return `${prefix}: Email Anda belum dikonfirmasi. Silakan cek kotak masuk atau folder spam email Anda.`;
-      }
-      if (lower.includes('user already registered') || lower.includes('already been registered')) {
-        return `${prefix}: Email ini sudah terdaftar. Silakan langsung login atau gunakan fitur Lupa Password.`;
-      }
-      if (lower.includes('password should be at least')) {
-        return `${prefix}: Password terlalu pendek (minimal 6 karakter).`;
-      }
-      if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
-        return `${prefix}: Format email tidak valid.`;
-      }
-      if (lower.includes('jwt expired') || lower.includes('session not found') || lower.includes('invalid jwt')) {
-        return `${prefix}: Sesi login Anda sudah habis. Silakan login ulang.`;
-      }
-
-      // Error Database Supabase (Unique / Foreign Key / Not Null / Syntax / RLS)
-      if (rawMsg.includes('pelanggan_nomor_wa_key') || (lower.includes('duplicate key') && lower.includes('nomor_wa'))) {
-        return `${prefix}: Nomor WA tersebut sudah terdaftar di data pelanggan${waInfo}. Setiap nomor WA tidak boleh sama.`;
-      }
-      if (lower.includes('duplicate key') || lower.includes('unique constraint')) {
-        return `${prefix}: Data duplikat terdeteksi (ada nilai unik yang sudah pernah dipakai)${waInfo}.`;
-      }
-      if (lower.includes('violates foreign key constraint')) {
-        return `${prefix}: Data referensi tidak ditemukan atau tidak valid (cek relasi data seperti Nomor WA atau ID terkait)${waInfo}.`;
-      }
+      const waInfo = contextPayload && contextPayload.nomor_wa ? ` (Nomor WA: ${contextPayload.nomor_wa})` : '';
+      if (lower.includes('email rate limit exceeded')) return `${prefix}: Batas pengiriman email tercapai. Tunggu beberapa saat.`;
+      if (lower.includes('invalid login credentials')) return `${prefix}: Email atau password salah.`;
+      if (lower.includes('email not confirmed')) return `${prefix}: Email belum dikonfirmasi. Cek inbox/spam.`;
+      if (lower.includes('user already registered') || lower.includes('already been registered')) return `${prefix}: Email sudah terdaftar.`;
+      if (lower.includes('password should be at least')) return `${prefix}: Password terlalu pendek (minimal 6 karakter).`;
+      if (lower.includes('unable to validate email address') || lower.includes('invalid email')) return `${prefix}: Format email tidak valid.`;
+      if (lower.includes('jwt expired') || lower.includes('session not found') || lower.includes('invalid jwt')) return `${prefix}: Sesi login habis. Silakan login ulang.`;
+      if (rawMsg.includes('pelanggan_nomor_wa_key') || (lower.includes('duplicate key') && lower.includes('nomor_wa'))) return `${prefix}: Nomor WA sudah terdaftar${waInfo}.`;
+      if (rawMsg.includes('pelanggan_nik_key') || (lower.includes('duplicate key') && lower.includes('nik'))) return `${prefix}: NIK sudah terdaftar.`;
+      if (lower.includes('duplicate key') || lower.includes('unique constraint')) return `${prefix}: Data duplikat terdeteksi${waInfo}.`;
+      if (lower.includes('violates foreign key constraint')) return `${prefix}: Data referensi tidak ditemukan (cek Nomor WA / ID terkait)${waInfo}.`;
       if (lower.includes('null value in column') || lower.includes('violates not-null constraint')) {
         const colMatch = /column "([^"]+)"/.exec(rawMsg);
         const colName = colMatch ? ` "${colMatch[1]}"` : '';
         return `${prefix}: Kolom wajib${colName} belum diisi.`;
       }
-      if (lower.includes('invalid input syntax for type integer') || lower.includes('invalid input syntax for type numeric') || lower.includes('invalid input syntax for type bigint')) {
-        return `${prefix}: Ada kolom angka yang diisi bukan angka valid.`;
-      }
-      if (lower.includes('invalid input syntax for type time')) {
-        return `${prefix}: Format jam bayar tidak valid (gunakan format JJ:MM).`;
-      }
-      if (lower.includes('invalid input syntax for type date') || lower.includes('invalid input syntax for type timestamp')) {
-        return `${prefix}: Format tanggal atau waktu tidak valid.`;
-      }
-      if (lower.includes('row-level security policy') || lower.includes('permission denied')) {
-        return `${prefix}: Akses ditolak oleh aturan keamanan database (RLS). Pastikan akun Anda sudah login dan memiliki izin.`;
-      }
-      if (lower.includes('does not exist')) {
-        return `${prefix}: Tabel atau kolom yang diakses tidak ditemukan di database.`;
-      }
-
-      // Error Jaringan / Server
-      if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
-        return `${prefix}: Koneksi jaringan terputus atau gagal terhubung ke server.`;
-      }
-      if (lower.includes('timeout') || lower.includes('timed out')) {
-        return `${prefix}: Waktu permintaan habis (server terlalu lama merespons). Silakan coba lagi.`;
-      }
-      if (lower.includes('too many requests')) {
-        return `${prefix}: Terlalu banyak permintaan dalam waktu singkat. Silakan tunggu sebentar lalu coba lagi.`;
-      }
-
+      if (lower.includes('invalid input syntax for type integer') || lower.includes('invalid input syntax for type numeric') || lower.includes('invalid input syntax for type bigint')) return `${prefix}: Ada kolom angka yang diisi bukan angka valid.`;
+      if (lower.includes('invalid input syntax for type time')) return `${prefix}: Format jam bayar tidak valid (JJ:MM).`;
+      if (lower.includes('invalid input syntax for type date') || lower.includes('invalid input syntax for type timestamp')) return `${prefix}: Format tanggal/waktu tidak valid.`;
+      if (lower.includes('row-level security policy') || lower.includes('permission denied')) return `${prefix}: Akses ditolak (RLS). Pastikan sudah login.`;
+      if (lower.includes('does not exist')) return `${prefix}: Tabel atau kolom tidak ditemukan.`;
+      if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) return `${prefix}: Koneksi jaringan terputus.`;
+      if (lower.includes('timeout') || lower.includes('timed out')) return `${prefix}: Waktu permintaan habis.`;
+      if (lower.includes('too many requests')) return `${prefix}: Terlalu banyak permintaan. Tunggu sebentar.`;
+      if (lower.includes('check constraint')) return `${prefix}: Data tidak memenuhi aturan validasi database (${rawMsg}).`;
       return `${prefix}: Terjadi kendala pada sistem (${rawMsg}).`;
     }
 
-    function buildPayload(formEl, fields) {
+    function buildPayload(formEl, fields, tableName) {
       const formData = new FormData(formEl);
       const payload = {};
       for (const field of fields) {
         const rawVal = formData.get(field.name);
         if (rawVal === null || String(rawVal).trim() === '') continue;
         let trimmed = String(rawVal).trim();
-
-        if (field.name === 'nomor_wa') {
-          trimmed = normalizeWa(trimmed);
-        } else if (field.name === 'nik') {
-          trimmed = trimmed.replace(/\D/g, '');
-        } else if (field.name === 'jam_bayar') {
-          trimmed = normalizeTimeHHMM(trimmed);
-        }
-
+        if (field.name === 'nomor_wa') trimmed = normalizeWa(trimmed);
+        else if (field.name === 'nik') trimmed = trimmed.replace(/\D/g, '');
+        else if (field.name === 'jam_bayar') trimmed = normalizeTimeHHMM(trimmed);
         if (field.name === 'metode_pembayaran' && trimmed === '__LAINNYA__') {
           const customEl = formEl.id === 'quickPayForm'
             ? document.getElementById('qp_metode_custom')
-            : document.getElementById(`field_${field.name}_custom`);
+            : document.getElementById(`field-${tableName}-${field.name}-custom`);
           const customVal = customEl ? customEl.value.trim() : '';
-          if (!customVal) {
-            return { error: 'Silakan ketik nama metode pembayaran baru terlebih dahulu.' };
-          }
-          payload[field.name] = customVal;
-          continue;
+          if (!customVal) return { error: 'Silakan ketik nama metode pembayaran baru.' };
+          payload[field.name] = customVal; continue;
         }
-
-        const isCurrencyOrNumber = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
-        if (isCurrencyOrNumber) {
+        const isNum = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa', 'transaksi_id', 'webinar_id'].includes(field.name);
+        if (isNum) {
           const num = parseRibuanToNumber(trimmed);
-          if (Number.isNaN(num)) {
-            return { error: `Kolom "${field.label}" harus berupa angka.` };
-          }
+          if (Number.isNaN(num)) return { error: `Kolom "${field.label}" harus berupa angka.` };
           payload[field.name] = num;
         } else {
           payload[field.name] = trimmed;
         }
       }
-      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) {
-        payload.dicatat_oleh = currentUserEmail;
-      }
+      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) payload.dicatat_oleh = currentUserEmail;
       return { payload };
     }
 
+    // ===== EVENT LISTENERS =====
+    sideButtons.forEach(btn => {
+      btn.addEventListener('click', () => aktifkanHalaman(btn.dataset.page));
+    });
+    reloadBtn.addEventListener('click', () => {
+      if (currentPage === 'dashboard') loadDashboardStats();
+      else loadTableData(currentPage);
+    });
+
+    document.getElementById('refreshDashBtn')?.addEventListener('click', loadDashboardStats);
+
     toggleQuickPayBtn.addEventListener('click', () => {
-      const hidden = quickPayBody.style.display === 'none';
-      quickPayBody.style.display = hidden ? 'block' : 'none';
+      quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none';
     });
-
     searchPelangganBtn.addEventListener('click', cariPelanggan);
-    searchPelangganInput.addEventListener('keydown', (e) => {
-      const isOpen = searchSuggestList.classList.contains('show') && suggestItems.length > 0;
-      if (e.key === 'ArrowDown' && isOpen) {
-        e.preventDefault();
-        activeSuggestIdx = (activeSuggestIdx + 1) % suggestItems.length;
-        updateActiveSuggest();
-        return;
-      }
-      if (e.key === 'ArrowUp' && isOpen) {
-        e.preventDefault();
-        activeSuggestIdx = activeSuggestIdx <= 0 ? suggestItems.length - 1 : activeSuggestIdx - 1;
-        updateActiveSuggest();
-        return;
-      }
-      if (e.key === 'Escape') {
-        hideSuggestions();
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (isOpen && activeSuggestIdx >= 0 && suggestItems[activeSuggestIdx]) {
-          pilihPelangganUntukBayar(suggestItems[activeSuggestIdx]);
-        } else {
-          hideSuggestions();
-          cariPelanggan();
-        }
-      }
-    });
-
-    async function fetchSuggestions(raw) {
-      const q = String(raw || '').trim();
-      if (q.length < 2) {
-        hideSuggestions();
-        return;
-      }
-
-      const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
-      const waNorm = normalizeWa(q);
-      const safeRaw = q.replace(/[%_,]/g, '');
-      const safeWa = waNorm.replace(/[%_,]/g, '');
-
-      const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
-      if (currentTable !== 'webinar' && safeWa && safeWa !== safeRaw) {
-        filters.push(`nomor_wa.ilike.*${safeWa}*`);
-      }
-
-      const { data, error } = await db
-        .from(currentTable)
-        .select('*')
-        .or(filters.join(','))
-        .limit(8);
-
-      if (error) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">${escapeHtml(formatPesanError(error, {}, 'Gagal memuat rekomendasi'))}</div>`;
-        searchSuggestList.classList.add('show');
-        return;
-      }
-
-      suggestItems = data || [];
-      activeSuggestIdx = -1;
-      if (suggestItems.length === 0) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada data di tabel "${escapeHtml(currentTable)}" yang cocok dengan "${escapeHtml(q)}"</div>`;
-        searchSuggestList.classList.add('show');
-        return;
-      }
-
-      searchSuggestList.innerHTML = suggestItems.map((row, idx) => {
-        if (currentTable === 'pelanggan') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.nama_lengkap_gelar || '-')}</span>
-              <span class="suggest-meta">${escapeHtml(row.nomor_wa || '-')} • ${escapeHtml(row.label_profesi || '-')} • ${escapeHtml(row.kota_domisili || '-')}</span>
-            </div>
-          `;
-        } else if (currentTable === 'webinar') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.nama_webinar || row.kode_webinar || '-')}</span>
-              <span class="suggest-meta">${escapeHtml(row.kode_webinar || '-')} • ${escapeHtml(row.brand || '-')} • ${escapeHtml(row.tanggal_event || '-')}</span>
-            </div>
-          `;
-        } else if (currentTable === 'transaksi') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.kode_transaksi || 'TRX')} (${escapeHtml(row.nomor_wa || '-')})</span>
-              <span class="suggest-meta">Status: ${escapeHtml(row.status || '-')} • Tagihan: ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</span>
-            </div>
-          `;
-        }
-        return `
-          <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-            <span class="suggest-name">${escapeHtml(row.kode_bayar || 'PAY')} (${escapeHtml(row.nomor_wa || '-')})</span>
-            <span class="suggest-meta">Nominal: ${escapeHtml(formatRibuan(row.nominal || 0) || '0')} • ${escapeHtml(row.metode_pembayaran || '-')} • ${escapeHtml(row.status || '-')}</span>
-          </div>
-        `;
-      }).join('');
-      searchSuggestList.classList.add('show');
-
-      searchSuggestList.querySelectorAll('[data-suggest-idx]').forEach(el => {
-        el.addEventListener('mousedown', (ev) => {
-          ev.preventDefault();
-          const item = suggestItems[Number(el.dataset.suggestIdx)];
-          if (!item) return;
-          if (currentTable === 'pelanggan') {
-            pilihPelangganUntukBayar(item);
-          } else {
-            hideSuggestions();
-            const pickVal = item.nama_webinar || item.kode_transaksi || item.kode_bayar || item.nomor_wa || '';
-            searchPelangganInput.value = pickVal;
-            if (tableFilterInput) tableFilterInput.value = pickVal;
-            renderRowsTable(currentTable, [item]);
-            searchResultBox.innerHTML = `<div class="pelanggan-info">Menampilkan data terpilih dari tabel <strong>${escapeHtml(currentTable)}</strong> (ID: ${escapeHtml(item.id ?? '-')}).</div>`;
-          }
-        });
-      });
-    }
-
     searchPelangganInput.addEventListener('input', () => {
       clearTimeout(suggestTimer);
-      const val = searchPelangganInput.value;
-      suggestTimer = setTimeout(() => fetchSuggestions(val), 250);
+      suggestTimer = setTimeout(() => fetchSuggestions(searchPelangganInput.value), 250);
     });
-
-    searchPelangganInput.addEventListener('focus', () => {
-      if (searchPelangganInput.value.trim().length >= 2 && suggestItems.length > 0) {
-        searchSuggestList.classList.add('show');
+    searchPelangganInput.addEventListener('keydown', (e) => {
+      const isOpen = searchSuggestList.classList.contains('show') && suggestItems.length > 0;
+      if (e.key === 'ArrowDown' && isOpen) { e.preventDefault(); activeSuggestIdx = (activeSuggestIdx + 1) % suggestItems.length; updateActiveSuggest(); return; }
+      if (e.key === 'ArrowUp' && isOpen) { e.preventDefault(); activeSuggestIdx = activeSuggestIdx <= 0 ? suggestItems.length - 1 : activeSuggestIdx - 1; updateActiveSuggest(); return; }
+      if (e.key === 'Escape') { hideSuggestions(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (isOpen && activeSuggestIdx >= 0 && suggestItems[activeSuggestIdx]) pilihPelangganUntukBayar(suggestItems[activeSuggestIdx]);
+        else { hideSuggestions(); cariPelanggan(); }
       }
     });
-
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.search-autocomplete')) {
-        searchSuggestList.classList.remove('show');
-      }
+      if (!e.target.closest('.search-autocomplete')) searchSuggestList.classList.remove('show');
     });
-
     resetSearchBtn.addEventListener('click', () => {
-      searchPelangganInput.value = '';
-      hideSuggestions();
-      searchResultBox.innerHTML = '';
-      setQuickPayAlert('', '');
-      quickPayForm.classList.remove('show');
-      quickPayForm.reset();
-      if (tableFilterInput) tableFilterInput.value = '';
-      renderRowsTable(currentTable, currentRowsCache);
+      searchPelangganInput.value = ''; hideSuggestions(); searchResultBox.innerHTML = '';
+      setQuickPayAlert('', ''); quickPayForm.classList.remove('show'); quickPayForm.reset();
     });
-
-    bukaTabPembayaranBtn.addEventListener('click', () => {
-      aktifkanTab('pembayaran');
-    });
+    bukaTabPembayaranBtn.addEventListener('click', () => aktifkanHalaman('pembayaran'));
 
     quickPayForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       setQuickPayAlert('', '');
-      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
-      if (buildErr) {
-        setQuickPayAlert('error', buildErr);
-        setAlert('error', buildErr);
-        return;
-      }
-
-      if (!payload.nomor_wa) {
-        const msg = 'Nomor WA pelanggan belum terisi. Cari pelanggan terlebih dahulu.';
-        setQuickPayAlert('error', msg);
-        setAlert('error', msg);
-        return;
-      }
-
-      setQuickPayAlert('info', 'Menyimpan pembayaran ke Supabase...');
-      setAlert('info', 'Menyimpan pembayaran ke Supabase...');
-      const nextPayId = await getNextGapId('pembayaran');
-      if (nextPayId !== null && payload.id === undefined) {
-        payload.id = nextPayId;
-      }
-      let { error } = await db.from('pembayaran').insert([payload]);
-      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
-        const retryId = await getNextGapId('pembayaran');
-        if (retryId !== null) {
-          payload.id = retryId;
-          ({ error } = await db.from('pembayaran').insert([payload]));
-        }
-      }
-
-      if (error) {
-        const errMsg = formatPesanError(error, payload, 'Gagal menyimpan pembayaran');
-        setQuickPayAlert('error', errMsg);
-        setAlert('error', errMsg);
-        return;
-      }
-
+      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields, 'pembayaran');
+      if (buildErr) { setQuickPayAlert('error', buildErr); return; }
+      if (!payload.nomor_wa) { setQuickPayAlert('error', 'Nomor WA pelanggan belum terisi.'); return; }
+      setQuickPayAlert('info', 'Menyimpan pembayaran...');
+      const { error } = await db.from('pembayaran').insert([payload]);
+      if (error) { setQuickPayAlert('error', formatPesanError(error, payload, 'Gagal menyimpan pembayaran')); return; }
       quickPayForm.reset();
       if (qpNominal) qpNominal.value = '0';
-      if (qpMetodeCustom) {
-        qpMetodeCustom.value = '';
-        qpMetodeCustom.classList.add('hidden');
-      }
+      if (qpMetodeCustom) { qpMetodeCustom.value = ''; qpMetodeCustom.classList.add('hidden'); }
       if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
       quickPayForm.classList.remove('show');
-      setQuickPayAlert('success', `Pembayaran untuk nomor WA ${payload.nomor_wa} berhasil disimpan ke tabel pembayaran.`);
-      searchResultBox.innerHTML = `
-        <div class="pelanggan-info">
-          Pembayaran untuk nomor WA <strong>${escapeHtml(payload.nomor_wa)}</strong> berhasil disimpan ke tabel <strong>pembayaran</strong>.
-        </div>
-      `;
-      aktifkanTab('pembayaran');
-      setAlert('success', `Pembayaran baru berhasil ditambahkan untuk ${payload.nomor_wa}.`);
+      setQuickPayAlert('success', `Pembayaran untuk ${payload.nomor_wa} berhasil disimpan.`);
+      searchResultBox.innerHTML = `<div class="pelanggan-info">Pembayaran untuk <strong>${escapeHtml(payload.nomor_wa)}</strong> berhasil disimpan.</div>`;
+      loadDashboardStats();
     });
 
-    navButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        aktifkanTab(btn.dataset.table);
+    // Form tambah untuk tiap tabel
+    ['pelanggan', 'webinar', 'transaksi', 'pembayaran'].forEach(tableName => {
+      const toggleBtn = document.getElementById(`toggleFormBtn-${tableName}`);
+      const cancelBtn = document.getElementById(`cancelFormBtn-${tableName}`);
+      const form = document.getElementById(`addForm-${tableName}`);
+      if (toggleBtn && form) toggleBtn.addEventListener('click', () => form.classList.toggle('show'));
+      if (cancelBtn && form) cancelBtn.addEventListener('click', () => { form.classList.remove('show'); form.reset(); });
+      if (form) form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const schema = TABLE_SCHEMAS[tableName];
+        const { payload, error: buildErr } = buildPayload(form, schema.fields, tableName);
+        if (buildErr) { setAlert(tableName, 'error', buildErr); return; }
+        if (Object.keys(payload).length === 0) { setAlert(tableName, 'error', 'Isi minimal satu kolom.'); return; }
+        if (tableName === 'transaksi') {
+          const tot = Number(payload.total_tagihan || 0);
+          const byr = Number(payload.terbayar || 0);
+          const ket = String(payload.keterangan || '').toLowerCase();
+          const isFree = (tot === 0 && ket.includes('free skp'));
+          payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+          if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+        }
+        setAlert(tableName, 'info', 'Menyimpan data...');
+        const { error } = await db.from(tableName).insert([payload]);
+        if (error) { setAlert(tableName, 'error', formatPesanError(error, payload)); return; }
+        form.reset(); form.classList.remove('show');
+        await loadTableData(tableName);
+        setAlert(tableName, 'success', `Data baru berhasil ditambahkan.`);
       });
-    });
 
-    toggleFormBtn.addEventListener('click', () => {
-      addForm.classList.toggle('show');
-    });
+      // Filter listeners
+      const filterPanel = document.getElementById(`filter-${tableName}`);
+      if (filterPanel) {
+        filterPanel.querySelectorAll('input, select').forEach(el => {
+          el.addEventListener('input', () => applyFilter(tableName));
+          el.addEventListener('change', () => applyFilter(tableName));
+        });
+      }
+      const resetFilterBtn = document.getElementById(`flt-${tableName}-reset`);
+      if (resetFilterBtn) {
+        resetFilterBtn.addEventListener('click', () => {
+          filterPanel.querySelectorAll('input, select').forEach(el => {
+            if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = '';
+          });
+          applyFilter(tableName);
+        });
+      }
 
-    cancelFormBtn.addEventListener('click', () => {
-      addForm.classList.remove('show');
-      addForm.reset();
+      // CSV buttons
+      document.getElementById(`downloadTemplateBtn-${tableName}`)?.addEventListener('click', () => downloadTemplateCsv(tableName));
+      document.getElementById(`exportCsvBtn-${tableName}`)?.addEventListener('click', () => exportCurrentTableCsv(tableName));
+      const importBtn = document.getElementById(`importCsvBtn-${tableName}`);
+      const importInput = document.getElementById(`importCsvInput-${tableName}`);
+      if (importBtn && importInput) {
+        importBtn.addEventListener('click', () => { importInput.value = ''; importInput.click(); });
+        importInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleImportCsvFile(tableName, file);
+        });
+      }
     });
-
-    reloadBtn.addEventListener('click', () => {
-      loadTableData(currentTable);
-    });
-
-    if (tableFilterInput) {
-      tableFilterInput.addEventListener('input', applyTableFilter);
-    }
 
     closeEditModalBtn.addEventListener('click', closeEditModal);
     cancelEditBtn.addEventListener('click', closeEditModal);
-    editModal.addEventListener('click', (e) => {
-      if (e.target === editModal) closeEditModal();
-    });
+    editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
 
     editForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!editingRowData || editingRowData.id === undefined || editingRowData.id === null) {
-        setEditModalAlert('error', 'Data yang diedit tidak memiliki ID valid.');
-        return;
+        setEditModalAlert('error', 'Data tidak memiliki ID valid.'); return;
       }
-
-      const schema = TABLE_SCHEMAS[currentTable];
-      const fields = (schema && Array.isArray(schema.fields))
-        ? schema.fields
-        : Object.keys(editingRowData)
-            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
-            .map(k => ({ name: k, label: k, type: 'text' }));
-
+      const tableName = currentPage;
+      const schema = TABLE_SCHEMAS[tableName];
+      const fields = schema?.fields || [];
       const formData = new FormData(editForm);
       const updatePayload = {};
       for (const f of fields) {
@@ -2366,253 +1773,291 @@
         if (f.name === 'nomor_wa') val = normalizeWa(val);
         else if (f.name === 'nik') val = val.replace(/\D/g, '');
         else if (f.name === 'jam_bayar' && val !== '') val = normalizeTimeHHMM(val);
-
-        const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
+        const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa', 'transaksi_id', 'webinar_id'].includes(f.name);
         if (isNum) {
-          if (val === '') {
-            updatePayload[f.name] = null;
-          } else {
+          if (val === '') updatePayload[f.name] = null;
+          else {
             const num = parseRibuanToNumber(val);
-            if (Number.isNaN(num)) {
-              setEditModalAlert('error', `Kolom "${f.label}" harus berupa angka.`);
-              return;
-            }
+            if (Number.isNaN(num)) { setEditModalAlert('error', `Kolom "${f.label}" harus angka.`); return; }
             updatePayload[f.name] = num;
           }
         } else {
           updatePayload[f.name] = val === '' ? null : val;
         }
       }
-
-      if (currentTable === 'transaksi') {
+      if (tableName === 'transaksi') {
         const tot = Number(updatePayload.total_tagihan ?? editingRowData.total_tagihan ?? 0);
         const byr = Number(updatePayload.terbayar ?? editingRowData.terbayar ?? 0);
         const ket = String(updatePayload.keterangan ?? editingRowData.keterangan ?? '').toLowerCase();
-        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
-        updatePayload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
-        if (updatePayload.status !== 'Batal') {
-          updatePayload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
-        }
+        const isFree = (tot === 0 && ket.includes('free skp'));
+        updatePayload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+        if (updatePayload.status !== 'Batal') updatePayload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
       }
-
       updatePayload.updated_at = new Date().toISOString();
-      setEditModalAlert('info', 'Menyimpan perubahan ke Supabase...');
-      const { error } = await db
-        .from(currentTable)
-        .update(updatePayload)
-        .eq('id', editingRowData.id);
-
-      if (error) {
-        setEditModalAlert('error', formatPesanError(error, updatePayload, 'Gagal memperbarui data'));
-        return;
-      }
-
+      setEditModalAlert('info', 'Menyimpan perubahan...');
+      const { error } = await db.from(tableName).update(updatePayload).eq('id', editingRowData.id);
+      if (error) { setEditModalAlert('error', formatPesanError(error, updatePayload, 'Gagal memperbarui data')); return; }
       const editedId = editingRowData.id;
-      const editedTable = currentTable;
       closeEditModal();
-      await loadTableData(editedTable);
-      setAlert('success', `Data ID ${editedId} pada tabel "${editedTable}" berhasil diperbarui.`);
-      if (editedTable === 'pelanggan' && searchPelangganInput.value.trim()) {
+      await loadTableData(tableName);
+      setAlert(tableName, 'success', `Data ID ${editedId} berhasil diperbarui.`);
+      if (tableName === 'pelanggan' && searchPelangganInput.value.trim()) {
         const { data: refreshed } = await db.from('pelanggan').select('*').eq('id', editedId).maybeSingle();
-        if (refreshed && searchResultBox.innerHTML.trim()) {
-          pilihPelangganUntukBayar(refreshed);
-        }
+        if (refreshed && searchResultBox.innerHTML.trim()) pilihPelangganUntukBayar(refreshed);
       }
     });
 
+    // ===== DASHBOARD STATS =====
+    async function loadDashboardStats() {
+      try {
+        const [pelRes, webRes, trxRes, payRes] = await Promise.all([
+          db.from('pelanggan').select('*').limit(1000),
+          db.from('webinar').select('*').limit(1000),
+          db.from('transaksi').select('*').limit(1000),
+          db.from('pembayaran').select('*').limit(1000)
+        ]);
+        const pelRows = pelRes.data || [], webRows = webRes.data || [], trxRows = trxRes.data || [], payRows = payRes.data || [];
+        const profesiMap = {};
+        pelRows.forEach(p => { const prof = p.label_profesi || 'Lainnya'; profesiMap[prof] = (profesiMap[prof] || 0) + 1; });
+        const topProf = Object.entries(profesiMap).sort((a, b) => b[1] - a[1])[0];
+        document.getElementById('statPelanggan').textContent = String(pelRows.length);
+        document.getElementById('statPelangganSub').textContent = topProf ? `Terbanyak: ${topProf[0]} (${topProf[1]})` : 'Belum ada data pelanggan';
+
+        const brandMap = {};
+        webRows.forEach(w => { const br = w.brand || 'Tanpa Brand'; brandMap[br] = (brandMap[br] || 0) + 1; });
+        document.getElementById('statWebinar').textContent = String(webRows.length);
+        document.getElementById('statWebinarSub').textContent = Object.entries(brandMap).map(([k, v]) => `${k}: ${v}`).join(' • ') || 'Belum ada webinar';
+
+        let totalTagihan = 0, totalSisa = 0, lunasCount = 0;
+        trxRows.forEach(t => {
+          totalTagihan += Number(t.total_tagihan || 0);
+          totalSisa += Number(t.sisa || 0);
+          if (String(t.status || '').toLowerCase() === 'lunas') lunasCount++;
+        });
+        document.getElementById('statTransaksi').textContent = `${trxRows.length} Trx`;
+        document.getElementById('statTransaksiSub').textContent = `Tagihan: Rp ${formatRibuan(totalTagihan) || '0'} • Sisa: Rp ${formatRibuan(totalSisa) || '0'} • Lunas: ${lunasCount}`;
+
+        let aktifNominal = 0, aktifCount = 0;
+        payRows.forEach(pm => { if (String(pm.status || 'Aktif').toLowerCase() !== 'batal') { aktifNominal += Number(pm.nominal || 0); aktifCount++; } });
+        document.getElementById('statPembayaran').textContent = `Rp ${formatRibuan(aktifNominal) || '0'}`;
+        document.getElementById('statPembayaranSub').textContent = `${aktifCount} pembayaran aktif dari ${payRows.length} total baris`;
+      } catch (_) {}
+    }
+
+    // ===== CSV =====
+    function getSampleRowForTable(tableName) {
+      if (tableName === 'pelanggan') return {
+        nomor_wa: '6281234567890', nik: '3507231108000005', nama_lengkap_gelar: 'dr. Contoh Nama, Sp.PD',
+        nama_di_plataran: 'dr. Contoh Nama, Sp.PD', email_plataran: 'contoh@email.com',
+        jenis_kelamin: 'L', usia: '30', kota_domisili: 'Malang', asal_instansi: 'RSUD Kota Batu',
+        label_profesi: 'Dokter Spesialis', jurusan_bidang_ilmu: 'Penyakit Dalam', lead_source: 'WhatsApp', dicatat_oleh: currentUserEmail
+      };
+      if (tableName === 'webinar') return {
+        brand: 'Dokter Spesial (DS)', nama_webinar: 'Contoh Webinar Medis 2026',
+        tanggal_event: '20 - 21 Des 2026', judul_panggilan: 'Webinar Batch 1'
+      };
+      if (tableName === 'transaksi') return {
+        nomor_wa: '6281234567890', webinar_id: '1', total_tagihan: '150000', terbayar: '0',
+        sisa: '150000', status: 'Belum Lunas', keterangan: 'Pendaftaran peserta', dicatat_oleh: currentUserEmail
+      };
+      return {
+        nomor_wa: '6281234567890', transaksi_id: '1', bayar_id: 'PMB-1', jenis: 'Pelunasan',
+        jam_bayar: '09:30', nominal: '150000', metode_pembayaran: 'QRIS', status: 'Aktif', dicatat_oleh: currentUserEmail
+      };
+    }
+    function escapeCsvCell(val) {
+      const s = String(val === null || val === undefined ? '' : (typeof val === 'object' ? JSON.stringify(val) : val));
+      if (/[",\n\r;]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    }
+    function triggerCsvDownload(filename, csvText) {
+      const blob = new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+    function downloadTemplateCsv(tableName) {
+      const schema = TABLE_SCHEMAS[tableName];
+      if (!schema) { setAlert(tableName, 'error', 'Template tidak ditemukan.'); return; }
+      const cols = schema.fields.map(f => f.name);
+      const sample = getSampleRowForTable(tableName);
+      const headerLine = cols.map(escapeCsvCell).join(',');
+      const sampleLine = cols.map(c => escapeCsvCell(sample[c] ?? '')).join(',');
+      triggerCsvDownload(`template_${tableName}.csv`, `${headerLine}\n${sampleLine}\n`);
+      setAlert(tableName, 'success', `Template CSV untuk "${tableName}" berhasil diunduh.`);
+    }
+    function exportCurrentTableCsv(tableName) {
+      const rows = rowsCache[tableName] || [];
+      if (!rows.length) { setAlert(tableName, 'error', `Tidak ada data pada "${tableName}" untuk diekspor.`); return; }
+      const headers = Object.keys(rows[0]);
+      const lines = [headers.map(escapeCsvCell).join(','), ...rows.map(r => headers.map(h => escapeCsvCell(r[h])).join(','))];
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerCsvDownload(`export_${tableName}_${stamp}.csv`, lines.join('\n') + '\n');
+      setAlert(tableName, 'success', `Berhasil mengekspor ${rows.length} baris dari "${tableName}".`);
+    }
+    function parseCsvText(text) {
+      const rows = []; let cur = []; let field = ''; let inQuotes = false;
+      const src = String(text || '').replace(/^\uFEFF/, '');
+      const firstLine = src.split(/\r?\n/)[0] || '';
+      const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+      for (let i = 0; i < src.length; i++) {
+        const ch = src[i], next = src[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { field += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else field += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === delim) { cur.push(field); field = ''; }
+          else if (ch === '\r' && next === '\n') { cur.push(field); rows.push(cur); cur = []; field = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { cur.push(field); rows.push(cur); cur = []; field = ''; }
+          else field += ch;
+        }
+      }
+      if (field.length > 0 || cur.length > 0) { cur.push(field); rows.push(cur); }
+      return rows.filter(r => r.some(cell => String(cell || '').trim() !== ''));
+    }
+    async function handleImportCsvFile(tableName, file) {
+      setAlert(tableName, 'info', `Membaca file "${file.name}"...`);
+      const rawText = await file.text();
+      const parsed = parseCsvText(rawText);
+      if (parsed.length < 2) { setAlert(tableName, 'error', 'File CSV kosong atau tidak memiliki baris data.'); return; }
+      const rawHeaders = parsed[0].map(h => String(h || '').trim());
+      const schema = TABLE_SCHEMAS[tableName];
+      const fieldMap = new Map(schema.fields.map(f => [f.name, f]));
+      const payloads = [];
+      for (let rIdx = 1; rIdx < parsed.length; rIdx++) {
+        const line = parsed[rIdx]; const obj = {};
+        rawHeaders.forEach((colName, cIdx) => {
+          if (!fieldMap.has(colName)) return;
+          const f = fieldMap.get(colName);
+          let val = String(line[cIdx] ?? '').trim();
+          if (val === '') return;
+          if (f.name === 'nomor_wa') val = normalizeWa(val);
+          else if (f.name === 'nik') val = val.replace(/\D/g, '');
+          else if (f.name === 'jam_bayar') val = normalizeTimeHHMM(val);
+          const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa', 'webinar_id', 'usia', 'transaksi_id'].includes(f.name);
+          if (isNum) { const num = parseRibuanToNumber(val); if (!Number.isNaN(num)) obj[f.name] = num; }
+          else obj[f.name] = val;
+        });
+        if (Object.keys(obj).length === 0) continue;
+        if (fieldMap.has('dicatat_oleh') && !obj.dicatat_oleh && currentUserEmail) obj.dicatat_oleh = currentUserEmail;
+        if (tableName === 'transaksi') {
+          const tot = Number(obj.total_tagihan || 0), byr = Number(obj.terbayar || 0);
+          const ket = String(obj.keterangan || '').toLowerCase();
+          const isFree = (tot === 0 && ket.includes('free skp'));
+          obj.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+          if (obj.status !== 'Batal') obj.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+        }
+        payloads.push(obj);
+      }
+      if (payloads.length === 0) { setAlert(tableName, 'error', 'Tidak ada baris valid yang sesuai kolom tabel.'); return; }
+      setAlert(tableName, 'info', `Mengimpor ${payloads.length} baris...`);
+      const { error } = await db.from(tableName).insert(payloads);
+      if (error) { setAlert(tableName, 'error', formatPesanError(error, payloads[0], 'Gagal mengimpor CSV')); return; }
+      await loadTableData(tableName);
+      setAlert(tableName, 'success', `Berhasil mengimpor ${payloads.length} baris ke "${tableName}".`);
+    }
+
+    // ===== AUTH =====
     function setAuthMode(mode, msg, alertType = 'error') {
-          authMode = mode;
-          tabLoginBtn.classList.toggle('active', mode === 'login');
-          tabRegisterBtn.classList.toggle('active', mode === 'register');
-          tabForgotBtn.classList.toggle('active', mode === 'forgot');
+      authMode = mode;
+      tabLoginBtn.classList.toggle('active', mode === 'login');
+      tabRegisterBtn.classList.toggle('active', mode === 'register');
+      tabForgotBtn.classList.toggle('active', mode === 'forgot');
+      if (mode === 'login') {
+        authTitle.textContent = 'Login Sistem Data Event';
+        authSubtitle.textContent = 'Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.';
+        passwordFieldGroup.classList.remove('hidden');
+        loginPassword.required = true;
+        loginPassword.autocomplete = 'current-password';
+        loginSubmitBtn.textContent = 'Masuk';
+        authHelperText.innerHTML = 'Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>';
+      } else if (mode === 'register') {
+        authTitle.textContent = 'Daftar Akun Baru';
+        authSubtitle.textContent = 'Buat akun baru untuk mengakses sistem data event.';
+        passwordFieldGroup.classList.remove('hidden');
+        loginPassword.required = true;
+        loginPassword.autocomplete = 'new-password';
+        loginSubmitBtn.textContent = 'Daftar Akun';
+        authHelperText.innerHTML = 'Sudah punya akun? <button id="goLoginLink" class="link-btn" type="button">Login di sini</button>';
+      } else {
+        authTitle.textContent = 'Lupa Password';
+        authSubtitle.textContent = 'Masukkan email akun untuk menerima tautan reset password.';
+        passwordFieldGroup.classList.add('hidden');
+        loginPassword.required = false; loginPassword.value = '';
+        loginSubmitBtn.textContent = 'Kirim Link Reset';
+        authHelperText.innerHTML = 'Kembali ke <button id="goLoginLink" class="link-btn" type="button">Halaman Login</button>';
+      }
+      const goForgotLink = document.getElementById('goForgotLink');
+      const goLoginLink = document.getElementById('goLoginLink');
+      if (goForgotLink) goForgotLink.addEventListener('click', () => setAuthMode('forgot', ''));
+      if (goLoginLink) goLoginLink.addEventListener('click', () => setAuthMode('login', ''));
+      if (msg) {
+        loginAlert.className = 'alert ' + alertType;
+        loginAlert.textContent = msg;
+        loginAlert.classList.remove('hidden');
+      } else loginAlert.classList.add('hidden');
+    }
+    tabLoginBtn.addEventListener('click', () => setAuthMode('login', ''));
+    tabRegisterBtn.addEventListener('click', () => setAuthMode('register', ''));
+    tabForgotBtn.addEventListener('click', () => setAuthMode('forgot', ''));
 
-          if (mode === 'login') {
-            authTitle.textContent = 'Login Sistem Data Event';
-            authSubtitle.textContent = 'Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.';
-            passwordFieldGroup.classList.remove('hidden');
-            loginPassword.required = true;
-            loginPassword.autocomplete = 'current-password';
-            loginSubmitBtn.textContent = 'Masuk';
-            authHelperText.innerHTML = 'Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>';
-          } else if (mode === 'register') {
-            authTitle.textContent = 'Daftar Akun Baru';
-            authSubtitle.textContent = 'Buat akun baru untuk mengakses sistem data event.';
-            passwordFieldGroup.classList.remove('hidden');
-            loginPassword.required = true;
-            loginPassword.autocomplete = 'new-password';
-            loginSubmitBtn.textContent = 'Daftar Akun';
-            authHelperText.innerHTML = 'Sudah punya akun? <button id="goLoginLink" class="link-btn" type="button">Login di sini</button>';
-          } else {
-            authTitle.textContent = 'Lupa Password';
-            authSubtitle.textContent = 'Masukkan email akun untuk menerima tautan reset password.';
-            passwordFieldGroup.classList.add('hidden');
-            loginPassword.required = false;
-            loginPassword.value = '';
-            loginSubmitBtn.textContent = 'Kirim Link Reset';
-            authHelperText.innerHTML = 'Kembali ke <button id="goLoginLink" class="link-btn" type="button">Halaman Login</button>';
-          }
-
-          const goForgotLink = document.getElementById('goForgotLink');
-          const goLoginLink = document.getElementById('goLoginLink');
-          if (goForgotLink) goForgotLink.addEventListener('click', () => setAuthMode('forgot', ''));
-          if (goLoginLink) goLoginLink.addEventListener('click', () => setAuthMode('login', ''));
-
-          if (msg) {
-            loginAlert.className = 'alert ' + alertType;
-            loginAlert.textContent = msg;
-            loginAlert.classList.remove('hidden');
-          } else {
-            loginAlert.classList.add('hidden');
-          }
-        }
-
-        tabLoginBtn.addEventListener('click', () => setAuthMode('login', ''));
-        tabRegisterBtn.addEventListener('click', () => setAuthMode('register', ''));
-        tabForgotBtn.addEventListener('click', () => setAuthMode('forgot', ''));
-
-        function showLogin(msg, alertType = 'error') {
-          appView.classList.add('hidden');
-          loginView.classList.remove('hidden');
-          setAuthMode(authMode, msg, alertType);
-        }
-
-        async function showApp(session) {
-          let email = (session && session.user && session.user.email) ? session.user.email : '';
-          if (!email) {
-            const { data } = await db.auth.getUser();
-            email = (data && data.user && data.user.email) ? data.user.email : 'system';
-          }
-          currentUserEmail = email;
-          userEmailPill.textContent = currentUserEmail;
-          if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
-          loginView.classList.add('hidden');
-          appView.classList.remove('hidden');
-          aktifkanTab('dashboard');
-        }
-
-        loginForm.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          loginAlert.classList.add('hidden');
-          const emailVal = loginEmail.value.trim();
-          const passVal = loginPassword.value;
-
-          if (authMode === 'forgot') {
-            loginSubmitBtn.disabled = true;
-            loginSubmitBtn.textContent = 'Mengirim...';
-            const { error } = await db.auth.resetPasswordForEmail(emailVal, {
-              redirectTo: window.location.origin + window.location.pathname
-            });
-            loginSubmitBtn.disabled = false;
-            loginSubmitBtn.textContent = 'Kirim Link Reset';
-            if (error) {
-              showLogin(formatPesanError(error, {}, 'Gagal mengirim link reset'), 'error');
-            } else {
-              showLogin('Link reset password telah dikirim ke ' + emailVal + '. Cek kotak masuk atau folder spam.', 'success');
-            }
-            return;
-          }
-
-          if (authMode === 'register') {
-            loginSubmitBtn.disabled = true;
-            loginSubmitBtn.textContent = 'Mendaftarkan...';
-            const { data, error } = await db.auth.signUp({
-              email: emailVal,
-              password: passVal
-            });
-            loginSubmitBtn.disabled = false;
-            loginSubmitBtn.textContent = 'Daftar Akun';
-
-            if (error) {
-              showLogin(formatPesanError(error, {}, 'Pendaftaran gagal'), 'error');
-              return;
-            }
-
-            loginPassword.value = '';
-            if (data && data.session) {
-              showApp(data.session);
-            } else {
-              setAuthMode('login', 'Akun berhasil didaftarkan. Jika konfirmasi email aktif, silakan cek email lalu login.', 'success');
-            }
-            return;
-          }
-
-          loginSubmitBtn.disabled = true;
-          loginSubmitBtn.textContent = 'Memeriksa...';
-
-          const { data, error } = await db.auth.signInWithPassword({
-            email: emailVal,
-            password: passVal
-          });
-
-          loginSubmitBtn.disabled = false;
-          loginSubmitBtn.textContent = 'Masuk';
-
-          if (error) {
-            showLogin(formatPesanError(error, {}, 'Login gagal'), 'error');
-            return;
-          }
-
-          loginPassword.value = '';
-          showApp(data.session);
-        });
-
-        logoutBtn.addEventListener('click', async () => {
-          await db.auth.signOut();
-          showLogin('');
-        });
-
-        async function initAuth() {
-          const { data: { session } } = await db.auth.getSession();
-          if (session) {
-            showApp(session);
-          } else {
-            showLogin('');
-          }
-        }
-
-        initAuth();
-
-
-    addForm.addEventListener('submit', async (e) => {
+    function showLogin(msg, alertType = 'error') {
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      setAuthMode(authMode, msg, alertType);
+    }
+    async function showApp(session) {
+      let email = (session && session.user && session.user.email) ? session.user.email : '';
+      if (!email) {
+        const { data } = await db.auth.getUser();
+        email = (data && data.user && data.user.email) ? data.user.email : 'system';
+      }
+      currentUserEmail = email;
+      userEmailPill.textContent = currentUserEmail;
+      if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
+      aktifkanHalaman('dashboard');
+    }
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const schema = TABLE_SCHEMAS[currentTable];
-      if (!schema || !Array.isArray(schema.fields)) return;
-
-      const { payload, error: buildErr } = buildPayload(addForm, schema.fields);
-      if (buildErr) {
-        setAlert('error', buildErr);
+      loginAlert.classList.add('hidden');
+      const emailVal = loginEmail.value.trim();
+      const passVal = loginPassword.value;
+      if (authMode === 'forgot') {
+        loginSubmitBtn.disabled = true; loginSubmitBtn.textContent = 'Mengirim...';
+        const { error } = await db.auth.resetPasswordForEmail(emailVal, { redirectTo: window.location.origin + window.location.pathname });
+        loginSubmitBtn.disabled = false; loginSubmitBtn.textContent = 'Kirim Link Reset';
+        if (error) showLogin(formatPesanError(error, {}, 'Gagal mengirim link reset'), 'error');
+        else showLogin('Link reset password telah dikirim ke ' + emailVal + '. Cek inbox/spam.', 'success');
         return;
       }
-
-      if (Object.keys(payload).length === 0) {
-        setAlert('error', 'Isi minimal satu kolom terlebih dahulu.');
+      if (authMode === 'register') {
+        loginSubmitBtn.disabled = true; loginSubmitBtn.textContent = 'Mendaftarkan...';
+        const { data, error } = await db.auth.signUp({ email: emailVal, password: passVal });
+        loginSubmitBtn.disabled = false; loginSubmitBtn.textContent = 'Daftar Akun';
+        if (error) { showLogin(formatPesanError(error, {}, 'Pendaftaran gagal'), 'error'); return; }
+        loginPassword.value = '';
+        if (data && data.session) showApp(data.session);
+        else setAuthMode('login', 'Akun berhasil didaftarkan. Silakan cek email lalu login.', 'success');
         return;
       }
-
-      if (currentTable === 'transaksi') {
-        const tot = Number(payload.total_tagihan || 0);
-        const byr = Number(payload.terbayar || 0);
-        const ket = String(payload.keterangan || '').toLowerCase();
-        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
-        payload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
-        if (payload.status !== 'Batal') {
-          payload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
-        }
-      }
-
-      setAlert('info', 'Menyimpan data ke Supabase...');
-      const nextGapId = await getNextGapId(currentTable);
-      if (nextGapId !== null && payload.id === undefined) {
-        payload.id = nextGapId;
-      }
-      let { error } = await db.from(currentTable).insert([payload]);
-      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
-        const retryId = await getNextGapId(currentTable);
-        if (retryId !== null) {
-          payload.id = retryId;
-          ({ error } = await db.from(currentTable).insert([payload]));
-        }
-      }
-
-      if (error) {
-        setAlert('error', formatPesanE
+      loginSubmitBtn.disabled = true; loginSubmitBtn.textContent = 'Memeriksa...';
+      const { data, error } = await db.auth.signInWithPassword({ email: emailVal, password: passVal });
+      loginSubmitBtn.disabled = false; loginSubmitBtn.textContent = 'Masuk';
+      if (error) { showLogin(formatPesanError(error, {}, 'Login gagal'), 'error'); return; }
+      loginPassword.value = '';
+      showApp(data.session);
+    });
+    logoutBtn.addEventListener('click', async () => { await db.auth.signOut(); showLogin(''); });
+    async function initAuth() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) showApp(session); else showLogin('');
+    }
+    initAuth();
+  </script>
+</body>
+</html>
