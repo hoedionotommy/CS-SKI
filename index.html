@@ -1001,7 +1001,10 @@
       quickPayForm.classList.add('show');
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
-          <strong>Pelanggan ditemukan (tidak perlu input ulang pelanggan):</strong>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <strong>Pelanggan ditemukan (tidak perlu input ulang pelanggan):</strong>
+            <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
+          </div>
           <div class="pelanggan-meta">
             <div><strong>Nama:</strong> ${escapeHtml(p.nama_lengkap_gelar || '-')}</div>
             <div><strong>No. WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
@@ -1012,6 +1015,12 @@
           </div>
         </div>
       `;
+      const editBtn = document.getElementById('editPelangganQuickBtn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => {
+          openEditModal('pelanggan', p);
+        });
+      }
     }
 
     const SEARCH_CONFIG = {
@@ -1938,9 +1947,16 @@
       }
 
       const editedId = editingRowData.id;
+      const editedTable = currentTable;
       closeEditModal();
-      await loadTableData(currentTable);
-      setAlert('success', `Data ID ${editedId} pada tabel "${currentTable}" berhasil diperbarui.`);
+      await loadTableData(editedTable);
+      setAlert('success', `Data ID ${editedId} pada tabel "${editedTable}" berhasil diperbarui.`);
+      if (editedTable === 'pelanggan' && searchPelangganInput.value.trim()) {
+        const { data: refreshed } = await db.from('pelanggan').select('*').eq('id', editedId).maybeSingle();
+        if (refreshed && searchResultBox.innerHTML.trim()) {
+          pilihPelangganUntukBayar(refreshed);
+        }
+      }
     });
 
     function setAuthMode(mode, msg, alertType = 'error') {
