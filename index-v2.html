@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Koneksi Supabase</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f4f6f8;
+      color: #1f2937;
+    }
+    .card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    .subtitle { margin: 0 0 20px; color: #6b7280; font-size: 14px; }
+    .status {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+    .status.loading { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .status.success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status.error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    button {
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover { background: #047857; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th { background: #f9fafb; color: #374151; }
+    .badge-ok { color: #047857; font-weight: 600; }
+    .badge-err { color: #b91c1c; font-weight: 600; }
+    .err-detail { font-size: 12px; color: #6b7280; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Status Koneksi Supabase</h1>
+    <p class="subtitle">Project URL: <code>https://mlxzlzrahnsdubortigo.supabase.co</code></p>
+
+    <div id="statusBox" class="status loading">Sedang memeriksa koneksi ke Supabase...</div>
+    <button id="refreshBtn" type="button">Cek Ulang Koneksi</button>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Tabel</th>
+          <th>Status</th>
+          <th>Jumlah Baris</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const TABLES = ['pelanggan', 'webinar', 'transaksi', 'pembayaran'];
+    const statusBox = document.getElementById('statusBox');
+    const resultBody = document.getElementById('resultBody');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    async function cekKoneksi() {
+      statusBox.className = 'status loading';
+      statusBox.textContent = 'Sedang memeriksa koneksi ke Supabase...';
+      resultBody.innerHTML = '';
+
+      let adaError = false;
+      let adaSukses = false;
+
+      for (const table of TABLES) {
+        const tr = document.createElement('tr');
+        try {
+          const { count, error, status } = await db
+            .from(table)
+            .select('*', { count: 'exact', head: true });
+
+          if (error) {
+            adaError = true;
+            const detail = error.message || error.details || error.hint || ('HTTP ' + status);
+            tr.innerHTML = `
+              <td><code>${table}</code></td>
+              <td class="badge-err">Gagal</td>
+              <td>-</td>
+              <td class="err-detail">${detail}</td>
+            `;
+          } else {
+            adaSukses = true;
+            tr.innerHTML = `
+              <td><code>${table}</code></td>
+              <td class="badge-ok">Terhubung</td>
+              <td>${count ?? 0}</td>
+              <td>OK</td>
+            `;
+          }
+        } catch (err) {
+          adaError = true;
+          tr.innerHTML = `
+            <td><code>${table}</code></td>
+            <td class="badge-err">Error</td>
+            <td>-</td>
+            <td class="err-detail">${err.message || err}</td>
+          `;
+        }
+        resultBody.appendChild(tr);
+      }
+
+      if (adaSukses && !adaError) {
+        statusBox.className = 'status success';
+        statusBox.textContent = 'Berhasil terhubung ke Supabase! Semua tabel dapat diakses.';
+      } else if (adaSukses && adaError) {
+        statusBox.className = 'status error';
+        statusBox.textContent = 'Terhubung ke Supabase, tetapi beberapa tabel gagal diakses (cek RLS atau nama tabel).';
+      } else {
+        statusBox.className = 'status error';
+        statusBox.textContent = 'Gagal memuat data dari Supabase. Lihat keterangan error di tabel di bawah.';
+      }
+    }
+
+    refreshBtn.addEventListener('click', cekKoneksi);
+    cekKoneksi();
+  </script>
+</body>
+</html>
