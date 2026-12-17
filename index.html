@@ -439,6 +439,58 @@
       gap: 12px;
       margin-bottom: 14px;
     }
+    .dash-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .stat-sub {
+      font-size: 12px;
+      color: #047857;
+      margin-top: 4px;
+    }
+    .io-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .io-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .io-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #374151;
+    }
+
     .modal-header h3 {
       margin: 0;
       font-size: 17px;
@@ -496,6 +548,41 @@
   </header>
 
   <main class="container">
+    <!-- Panel Dashboard Ringkasan -->
+    <section class="card" id="dashboardCard">
+      <div class="quick-header">
+        <h2>Dashboard Ringkasan Data &amp; Keuangan</h2>
+        <div class="actions">
+          <button id="refreshDashBtn" class="secondary btn-sm" type="button">Refresh Dashboard</button>
+          <button id="toggleDashBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
+        </div>
+      </div>
+      <div id="dashboardBody">
+        <div class="dash-grid" id="dashStatsGrid">
+          <div class="stat-card">
+            <div class="stat-label">Total Pelanggan</div>
+            <div class="stat-value" id="statPelanggan">-</div>
+            <div class="stat-sub" id="statPelangganSub">Memuat data...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Webinar</div>
+            <div class="stat-value" id="statWebinar">-</div>
+            <div class="stat-sub" id="statWebinarSub">Memuat data...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Tagihan &amp; Sisa Transaksi</div>
+            <div class="stat-value" id="statTransaksi">-</div>
+            <div class="stat-sub" id="statTransaksiSub">Memuat data...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pembayaran Masuk (Aktif)</div>
+            <div class="stat-value" id="statPembayaran">-</div>
+            <div class="stat-sub" id="statPembayaranSub">Memuat data...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
     <section class="card quick-pay-card">
       <div class="quick-header">
@@ -591,6 +678,17 @@
           <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
           <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
         </div>
+      </div>
+
+      <div class="io-bar">
+        <div class="io-group">
+          <span class="io-title">Ekspor / Impor Data:</span>
+          <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">Download Template CSV</button>
+          <button id="exportCsvBtn" class="secondary btn-sm" type="button">Ekspor CSV</button>
+          <button id="importCsvBtn" class="primary btn-sm" type="button">Impor CSV</button>
+          <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+        </div>
+        <span class="hint-note" id="ioStatusHint" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
       </div>
 
       <div id="alertBox" class="alert info">Memuat data...</div>
@@ -2163,6 +2261,367 @@
       await loadTableData(currentTable);
       setAlert('success', `Data baru berhasil ditambahkan ke tabel "${currentTable}".`);
     });
+
+    const refreshDashBtn = document.getElementById('refreshDashBtn');
+    const toggleDashBtn = document.getElementById('toggleDashBtn');
+    const dashboardBody = document.getElementById('dashboardBody');
+    const statPelanggan = document.getElementById('statPelanggan');
+    const statPelangganSub = document.getElementById('statPelangganSub');
+    const statWebinar = document.getElementById('statWebinar');
+    const statWebinarSub = document.getElementById('statWebinarSub');
+    const statTransaksi = document.getElementById('statTransaksi');
+    const statTransaksiSub = document.getElementById('statTransaksiSub');
+    const statPembayaran = document.getElementById('statPembayaran');
+    const statPembayaranSub = document.getElementById('statPembayaranSub');
+
+    const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const importCsvBtn = document.getElementById('importCsvBtn');
+    const importCsvInput = document.getElementById('importCsvInput');
+
+    async function loadDashboardStats() {
+      try {
+        const [pelRes, webRes, trxRes, payRes] = await Promise.all([
+          db.from('pelanggan').select('*').limit(1000),
+          db.from('webinar').select('*').limit(1000),
+          db.from('transaksi').select('*').limit(1000),
+          db.from('pembayaran').select('*').limit(1000)
+        ]);
+
+        const pelRows = pelRes.data || [];
+        const webRows = webRes.data || [];
+        const trxRows = trxRes.data || [];
+        const payRows = payRes.data || [];
+
+        const profesiMap = {};
+        pelRows.forEach(p => {
+          const prof = p.label_profesi || 'Lainnya';
+          profesiMap[prof] = (profesiMap[prof] || 0) + 1;
+        });
+        const topProf = Object.entries(profesiMap).sort((a, b) => b[1] - a[1])[0];
+        if (statPelanggan) statPelanggan.textContent = String(pelRows.length);
+        if (statPelangganSub) {
+          statPelangganSub.textContent = topProf
+            ? `Terbanyak: ${topProf[0]} (${topProf[1]})`
+            : 'Belum ada data pelanggan';
+        }
+
+        const brandMap = {};
+        webRows.forEach(w => {
+          const br = w.brand || 'Tanpa Brand';
+          brandMap[br] = (brandMap[br] || 0) + 1;
+        });
+        if (statWebinar) statWebinar.textContent = String(webRows.length);
+        if (statWebinarSub) {
+          const brandSummary = Object.entries(brandMap).map(([k, v]) => `${k}: ${v}`).join(' • ');
+          statWebinarSub.textContent = brandSummary || 'Belum ada webinar';
+        }
+
+        let totalTagihan = 0;
+        let totalSisa = 0;
+        let lunasCount = 0;
+        trxRows.forEach(t => {
+          totalTagihan += Number(t.total_tagihan || 0);
+          totalSisa += Number(t.sisa || 0);
+          if (String(t.status || '').toLowerCase() === 'lunas') lunasCount++;
+        });
+        if (statTransaksi) statTransaksi.textContent = `${trxRows.length} Trx`;
+        if (statTransaksiSub) {
+          statTransaksiSub.textContent = `Tagihan: Rp ${formatRibuan(totalTagihan) || '0'} • Sisa: Rp ${formatRibuan(totalSisa) || '0'} • Lunas: ${lunasCount}`;
+        }
+
+        let aktifNominal = 0;
+        let aktifCount = 0;
+        payRows.forEach(pm => {
+          if (String(pm.status || 'Aktif').toLowerCase() !== 'batal') {
+            aktifNominal += Number(pm.nominal || 0);
+            aktifCount++;
+          }
+        });
+        if (statPembayaran) statPembayaran.textContent = `Rp ${formatRibuan(aktifNominal) || '0'}`;
+        if (statPembayaranSub) {
+          statPembayaranSub.textContent = `${aktifCount} pembayaran aktif dari ${payRows.length} total baris`;
+        }
+      } catch (_) {
+        // Abaikan jika dashboard gagal dihitung sebagian
+      }
+    }
+
+    function getTabTemplateColumns(tableName) {
+      const schema = TABLE_SCHEMAS[tableName];
+      if (schema && Array.isArray(schema.fields)) {
+        return schema.fields.map(f => f.name);
+      }
+      if (currentRowsCache && currentRowsCache.length > 0) {
+        return Object.keys(currentRowsCache[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
+      }
+      return [];
+    }
+
+    function getSampleRowForTable(tableName) {
+      if (tableName === 'pelanggan') {
+        return {
+          nomor_wa: '6281234567890',
+          nik: '3507231108000001',
+          nama_lengkap_gelar: 'dr. Contoh Nama, Sp.PD',
+          nama_di_plataran: 'dr. Contoh Nama, Sp.PD',
+          email_plataran: 'contoh@email.com',
+          jenis_kelamin: 'L',
+          usia: '30',
+          kota_domisili: 'Malang',
+          asal_instansi: 'RSUD Kota Batu',
+          label_profesi: 'Dokter Spesialis',
+          jurusan_bidang_ilmu: 'Penyakit Dalam',
+          lead_source: 'WhatsApp',
+          dicatat_oleh: currentUserEmail
+        };
+      }
+      if (tableName === 'webinar') {
+        return {
+          brand: 'Dokter Spesial',
+          nama_webinar: 'Contoh Webinar Medis 2026',
+          tanggal_event: '2026-12-25',
+          judul_panggilan: 'Webinar Batch 1'
+        };
+      }
+      if (tableName === 'transaksi') {
+        return {
+          nomor_wa: '6281234567890',
+          webinar_id: '1',
+          total_tagihan: '150000',
+          terbayar: '0',
+          sisa: '150000',
+          status: 'Belum Lunas',
+          keterangan: 'Pendaftaran peserta',
+          dicatat_oleh: currentUserEmail
+        };
+      }
+      return {
+        nomor_wa: '6281234567890',
+        jam_bayar: '09:30',
+        nominal: '150000',
+        metode_pembayaran: 'QRIS',
+        status: 'Aktif',
+        dicatat_oleh: currentUserEmail
+      };
+    }
+
+    function escapeCsvCell(val) {
+      const s = String(val === null || val === undefined ? '' : (typeof val === 'object' ? JSON.stringify(val) : val));
+      if (/[",
+
+;]/.test(s)) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function triggerCsvDownload(filename, csvText) {
+      const blob = new Blob(['﻿' + csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadTemplateCsv() {
+      const cols = getTabTemplateColumns(currentTable);
+      if (!cols.length) {
+        setAlert('error', `Template kolom untuk tabel "${currentTable}" tidak ditemukan.`);
+        return;
+      }
+      const sample = getSampleRowForTable(currentTable);
+      const headerLine = cols.map(escapeCsvCell).join(',');
+      const sampleLine = cols.map(c => escapeCsvCell(sample[c] ?? '')).join(',');
+      triggerCsvDownload(`template_${currentTable}.csv`, `${headerLine}
+${sampleLine}
+`);
+      setAlert('success', `Template CSV untuk tabel "${currentTable}" berhasil diunduh.`);
+    }
+
+    function exportCurrentTableCsv() {
+      const rows = currentRowsCache || [];
+      if (!rows.length) {
+        setAlert('error', `Tidak ada data pada tabel "${currentTable}" untuk diekspor.`);
+        return;
+      }
+      const headers = Object.keys(rows[0]);
+      const lines = [
+        headers.map(escapeCsvCell).join(','),
+        ...rows.map(r => headers.map(h => escapeCsvCell(r[h])).join(','))
+      ];
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerCsvDownload(`export_${currentTable}_${stamp}.csv`, lines.join('
+') + '
+');
+      setAlert('success', `Berhasil mengekspor ${rows.length} baris dari tabel "${currentTable}" ke CSV.`);
+    }
+
+    function parseCsvText(text) {
+      const rows = [];
+      let cur = [];
+      let field = '';
+      let inQuotes = false;
+      const srcText = String(text || '').replace(/^﻿/, '');
+
+      // Deteksi delimiter otomatis (; atau ,) pada baris pertama
+      const firstLine = srcText.split(/
+?
+/)[0] || '';
+      const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+
+      for (let i = 0; i < srcText.length; i++) {
+        const ch = srcText[i];
+        const next = srcText[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delim) {
+            cur.push(field);
+            field = '';
+          } else if (ch === '
+' && next === '
+') {
+            cur.push(field);
+            rows.push(cur);
+            cur = [];
+            field = '';
+            i++;
+          } else if (ch === '
+' || ch === '
+') {
+            cur.push(field);
+            rows.push(cur);
+            cur = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || cur.length > 0) {
+        cur.push(field);
+        rows.push(cur);
+      }
+      return rows.filter(r => r.some(cell => String(cell || '').trim() !== ''));
+    }
+
+    async function handleImportCsvFile(file) {
+      if (!file) return;
+      setAlert('info', `Membaca file "${file.name}" untuk diimpor ke tabel "${currentTable}"...`);
+      const rawText = await file.text();
+      const parsed = parseCsvText(rawText);
+      if (parsed.length < 2) {
+        setAlert('error', 'File CSV kosong atau tidak memiliki baris data di bawah header.');
+        return;
+      }
+
+      const rawHeaders = parsed[0].map(h => String(h || '').trim());
+      const schema = TABLE_SCHEMAS[currentTable];
+      const allowedFields = schema && Array.isArray(schema.fields)
+        ? schema.fields
+        : rawHeaders.filter(h => !['id', 'created_at', 'updated_at'].includes(h)).map(h => ({ name: h, label: h, type: 'text' }));
+      const fieldMap = new Map(allowedFields.map(f => [f.name, f]));
+
+      const payloads = [];
+      for (let rIdx = 1; rIdx < parsed.length; rIdx++) {
+        const line = parsed[rIdx];
+        const obj = {};
+        rawHeaders.forEach((colName, cIdx) => {
+          if (!fieldMap.has(colName)) return;
+          const f = fieldMap.get(colName);
+          let val = String(line[cIdx] ?? '').trim();
+          if (val === '') return;
+
+          if (f.name === 'nomor_wa') {
+            val = normalizeWa(val);
+          } else if (f.name === 'nik') {
+            val = val.replace(/\D/g, '');
+          } else if (f.name === 'jam_bayar') {
+            val = normalizeTimeHHMM(val);
+          }
+
+          const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa', 'webinar_id', 'usia'].includes(f.name);
+          if (isNum) {
+            const num = parseRibuanToNumber(val);
+            if (!Number.isNaN(num)) obj[f.name] = num;
+          } else {
+            obj[f.name] = val;
+          }
+        });
+
+        if (Object.keys(obj).length === 0) continue;
+        if (fieldMap.has('dicatat_oleh') && !obj.dicatat_oleh && currentUserEmail) {
+          obj.dicatat_oleh = currentUserEmail;
+        }
+        if (currentTable === 'transaksi') {
+          const tot = Number(obj.total_tagihan || 0);
+          const byr = Number(obj.terbayar || 0);
+          const ket = String(obj.keterangan || '').toLowerCase();
+          const isFreeSkp = (tot === 0 && ket.includes('free skp'));
+          obj.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
+          if (obj.status !== 'Batal') {
+            obj.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+          }
+        }
+        payloads.push(obj);
+      }
+
+      if (payloads.length === 0) {
+        setAlert('error', 'Tidak ada baris valid yang sesuai dengan kolom tabel "' + currentTable + '".');
+        return;
+      }
+
+      setAlert('info', `Mengimpor ${payloads.length} baris ke tabel "${currentTable}"...`);
+      const { error } = await db.from(currentTable).insert(payloads);
+      if (error) {
+        setAlert('error', formatPesanError(error, payloads[0], 'Gagal mengimpor data CSV'));
+        return;
+      }
+
+      await loadTableData(currentTable);
+      await loadDashboardStats();
+      setAlert('success', `Berhasil mengimpor ${payloads.length} baris ke tabel "${currentTable}".`);
+    }
+
+    if (refreshDashBtn) refreshDashBtn.addEventListener('click', loadDashboardStats);
+    if (toggleDashBtn && dashboardBody) {
+      toggleDashBtn.addEventListener('click', () => {
+        const isHidden = dashboardBody.style.display === 'none';
+        dashboardBody.style.display = isHidden ? 'block' : 'none';
+      });
+    }
+    if (downloadTemplateBtn) downloadTemplateBtn.addEventListener('click', downloadTemplateCsv);
+    if (exportCsvBtn) exportCsvBtn.addEventListener('click', exportCurrentTableCsv);
+    if (importCsvBtn && importCsvInput) {
+      importCsvBtn.addEventListener('click', () => {
+        importCsvInput.value = '';
+        importCsvInput.click();
+      });
+      importCsvInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleImportCsvFile(file);
+      });
+    }
+
+    const _origLoadTableData = loadTableData;
+    loadTableData = async function(tableName) {
+      await _origLoadTableData(tableName);
+      loadDashboardStats();
+    };
 
     loadTableData(currentTable);
   </script>
