@@ -315,7 +315,17 @@
             </div>
             <div>
               <label for="qp_metode_pembayaran">Metode Pembayaran</label>
-              <input id="qp_metode_pembayaran" name="metode_pembayaran" type="text" placeholder="contoh: QRIS / Transfer Bank" />
+              <select id="qp_metode_pembayaran" name="metode_pembayaran">
+                <option value="">-- Pilih Metode --</option>
+                <option value="QRIS">QRIS</option>
+                <option value="Transfer BCA">Transfer BCA</option>
+                <option value="Transfer Mandiri">Transfer Mandiri</option>
+                <option value="Transfer BRI">Transfer BRI</option>
+                <option value="Transfer BNI">Transfer BNI</option>
+                <option value="Transfer Bank Lain">Transfer Bank Lain</option>
+                <option value="E-Wallet">E-Wallet</option>
+                <option value="Tunai">Tunai</option>
+              </select>
             </div>
             <div>
               <label for="qp_status">Status</label>
@@ -395,9 +405,43 @@
           { name: 'usia', label: 'Usia', type: 'number', required: false, placeholder: 'contoh: 32' },
           { name: 'kota_domisili', label: 'Kota Domisili', type: 'text', required: true, placeholder: 'contoh: Malang' },
           { name: 'asal_instansi', label: 'Asal Instansi', type: 'text', required: true, placeholder: 'contoh: RSUD Kota Batu' },
-          { name: 'label_profesi', label: 'Label Profesi', type: 'text', required: true, placeholder: 'contoh: Dokter Spesialis' },
+          {
+            name: 'label_profesi',
+            label: 'Label Profesi',
+            type: 'select',
+            required: true,
+            options: [
+              { value: '', label: '-- Pilih Profesi --' },
+              { value: 'Dokter Umum', label: 'Dokter Umum' },
+              { value: 'Dokter Spesialis', label: 'Dokter Spesialis' },
+              { value: 'Dokter Gigi', label: 'Dokter Gigi' },
+              { value: 'Dokter Gigi Spesialis', label: 'Dokter Gigi Spesialis' },
+              { value: 'Perawat', label: 'Perawat' },
+              { value: 'Bidan', label: 'Bidan' },
+              { value: 'Apoteker', label: 'Apoteker' },
+              { value: 'Tenaga Kesehatan Lain', label: 'Tenaga Kesehatan Lain' },
+              { value: 'Mahasiswa', label: 'Mahasiswa' },
+              { value: 'Umum', label: 'Umum' }
+            ]
+          },
           { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'contoh: Kedokteran' },
-          { name: 'lead_source', label: 'Lead Source', type: 'text', required: true, placeholder: 'contoh: Instagram / WhatsApp' },
+          {
+            name: 'lead_source',
+            label: 'Lead Source',
+            type: 'select',
+            required: true,
+            options: [
+              { value: '', label: '-- Pilih Sumber --' },
+              { value: 'WhatsApp', label: 'WhatsApp' },
+              { value: 'Instagram', label: 'Instagram' },
+              { value: 'Facebook / Meta Ads', label: 'Facebook / Meta Ads' },
+              { value: 'TikTok', label: 'TikTok' },
+              { value: 'Telegram', label: 'Telegram' },
+              { value: 'Website', label: 'Website' },
+              { value: 'Rekomendasi / Alumni', label: 'Rekomendasi / Alumni' },
+              { value: 'Lainnya', label: 'Lainnya' }
+            ]
+          },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
@@ -469,7 +513,23 @@
           },
           { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
           { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
-          { name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'text', required: false, placeholder: 'contoh: QRIS / Transfer Bank' },
+          {
+            name: 'metode_pembayaran',
+            label: 'Metode Pembayaran',
+            type: 'select',
+            required: false,
+            options: [
+              { value: '', label: '-- Pilih Metode --' },
+              { value: 'QRIS', label: 'QRIS' },
+              { value: 'Transfer BCA', label: 'Transfer BCA' },
+              { value: 'Transfer Mandiri', label: 'Transfer Mandiri' },
+              { value: 'Transfer BRI', label: 'Transfer BRI' },
+              { value: 'Transfer BNI', label: 'Transfer BNI' },
+              { value: 'Transfer Bank Lain', label: 'Transfer Bank Lain' },
+              { value: 'E-Wallet', label: 'E-Wallet' },
+              { value: 'Tunai', label: 'Tunai' }
+            ]
+          },
           {
             name: 'status',
             label: 'Status',
@@ -540,6 +600,41 @@
       const mm = parseInt(m[2], 10);
       if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
       return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+
+    function parseNikInfo(rawNik) {
+      const nik = String(rawNik || '').replace(/\D/g, '');
+      if (nik.length !== 16) return null;
+
+      let dd = parseInt(nik.slice(6, 8), 10);
+      const mm = parseInt(nik.slice(8, 10), 10);
+      const yy = parseInt(nik.slice(10, 12), 10);
+
+      let jenisKelamin = 'L';
+      if (dd > 40) {
+        jenisKelamin = 'P';
+        dd -= 40;
+      }
+
+      if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+
+      const today = new Date();
+      const curYY = today.getFullYear() % 100;
+      const year = (yy <= curYY ? 2000 : 1900) + yy;
+      const dob = new Date(year, mm - 1, dd);
+
+      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) {
+        return null;
+      }
+
+      let usia = today.getFullYear() - year;
+      const mDiff = today.getMonth() - (mm - 1);
+      if (mDiff < 0 || (mDiff === 0 && today.getDate() < dd)) {
+        usia--;
+      }
+
+      if (usia < 0 || usia > 120) return null;
+      return { jenisKelamin, usia };
     }
 
     function pilihPelangganUntukBayar(p) {
@@ -673,6 +768,21 @@
           dynamicFields.appendChild(wrapper);
         });
         schemaHint.textContent = `Form input tabel "${tableName}" sudah disesuaikan dengan kolom asli (${schema.fields.length} kolom input).`;
+
+        if (tableName === 'pelanggan') {
+          const nikInput = document.getElementById('field_nik');
+          const jkInput = document.getElementById('field_jenis_kelamin');
+          const usiaInput = document.getElementById('field_usia');
+          if (nikInput) {
+            nikInput.addEventListener('input', () => {
+              const info = parseNikInfo(nikInput.value);
+              if (info) {
+                if (jkInput) jkInput.value = info.jenisKelamin;
+                if (usiaInput) usiaInput.value = info.usia;
+              }
+            });
+          }
+        }
         return;
       }
 
@@ -754,6 +864,8 @@
 
         if (field.name === 'nomor_wa') {
           trimmed = normalizeWa(trimmed);
+        } else if (field.name === 'nik') {
+          trimmed = trimmed.replace(/\D/g, '');
         } else if (field.name === 'jam_bayar') {
           trimmed = normalizeTimeHHMM(trimmed);
         }
