@@ -462,6 +462,7 @@
         </div>
 
         <div id="searchResultBox"></div>
+        <div id="quickPayAlert" class="alert hidden"></div>
 
         <form id="quickPayForm" class="pay-form-box">
           <div class="form-grid">
@@ -768,9 +769,22 @@
       }[ch]));
     }
 
+    const quickPayAlert = document.getElementById('quickPayAlert');
+
     function setAlert(type, msg) {
       alertBox.className = `alert ${type}`;
       alertBox.textContent = msg;
+    }
+
+    function setQuickPayAlert(type, msg) {
+      if (!quickPayAlert) return;
+      if (!msg) {
+        quickPayAlert.className = 'alert hidden';
+        quickPayAlert.textContent = '';
+        return;
+      }
+      quickPayAlert.className = `alert ${type}`;
+      quickPayAlert.textContent = msg;
     }
 
     function normalizeWa(val) {
@@ -910,6 +924,7 @@
 
     async function cariPelanggan() {
       const raw = searchPelangganInput.value.trim();
+      setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
       qpNomorWa.value = '';
 
@@ -1392,6 +1407,7 @@
       searchPelangganInput.value = '';
       hideSuggestions();
       searchResultBox.innerHTML = '';
+      setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
       quickPayForm.reset();
     });
@@ -1402,17 +1418,22 @@
 
     quickPayForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      setQuickPayAlert('', '');
       const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
       if (buildErr) {
+        setQuickPayAlert('error', buildErr);
         setAlert('error', buildErr);
         return;
       }
 
       if (!payload.nomor_wa) {
-        setAlert('error', 'Nomor WA pelanggan belum terisi. Cari pelanggan terlebih dahulu.');
+        const msg = 'Nomor WA pelanggan belum terisi. Cari pelanggan terlebih dahulu.';
+        setQuickPayAlert('error', msg);
+        setAlert('error', msg);
         return;
       }
 
+      setQuickPayAlert('info', 'Menyimpan pembayaran ke Supabase...');
       setAlert('info', 'Menyimpan pembayaran ke Supabase...');
       const nextPayId = await getNextGapId('pembayaran');
       if (nextPayId !== null && payload.id === undefined) {
@@ -1428,7 +1449,9 @@
       }
 
       if (error) {
-        setAlert('error', formatPesanError(error, payload, 'Gagal menyimpan pembayaran'));
+        const errMsg = formatPesanError(error, payload, 'Gagal menyimpan pembayaran');
+        setQuickPayAlert('error', errMsg);
+        setAlert('error', errMsg);
         return;
       }
 
@@ -1440,6 +1463,7 @@
       }
       if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
       quickPayForm.classList.remove('show');
+      setQuickPayAlert('success', `Pembayaran untuk nomor WA ${payload.nomor_wa} berhasil disimpan ke tabel pembayaran.`);
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
           Pembayaran untuk nomor WA <strong>${escapeHtml(payload.nomor_wa)}</strong> berhasil disimpan ke tabel <strong>pembayaran</strong>.
