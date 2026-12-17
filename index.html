@@ -499,7 +499,7 @@
     <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
     <section class="card quick-pay-card">
       <div class="quick-header">
-        <h2>Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+        <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
         <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
       </div>
 
@@ -831,6 +831,7 @@
     const closeEditModalBtn = document.getElementById('closeEditModalBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
 
+    const quickSearchTitle = document.getElementById('quickSearchTitle');
     const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const quickPayBody = document.getElementById('quickPayBody');
     const searchPelangganInput = document.getElementById('searchPelangganInput');
@@ -1013,6 +1014,47 @@
       `;
     }
 
+    const SEARCH_CONFIG = {
+      pelanggan: {
+        title: 'Cari Pelanggan & Input Pembayaran Cepat',
+        placeholder: 'Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email...',
+        btnLabel: 'Cari Pelanggan',
+        columns: ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran']
+      },
+      webinar: {
+        title: 'Cari Data Webinar',
+        placeholder: 'Cari webinar berdasarkan Kode, Brand, Nama Webinar, atau Judul Panggilan...',
+        btnLabel: 'Cari Webinar',
+        columns: ['kode_webinar', 'brand', 'nama_webinar', 'judul_panggilan', 'tanggal_event']
+      },
+      transaksi: {
+        title: 'Cari Data Transaksi',
+        placeholder: 'Cari transaksi berdasarkan Kode Transaksi, Nomor WA, Status, atau Keterangan...',
+        btnLabel: 'Cari Transaksi',
+        columns: ['kode_transaksi', 'nomor_wa', 'status', 'keterangan']
+      },
+      pembayaran: {
+        title: 'Cari Data Pembayaran',
+        placeholder: 'Cari pembayaran berdasarkan Kode Bayar, Nomor WA, Metode, atau Status...',
+        btnLabel: 'Cari Pembayaran',
+        columns: ['kode_bayar', 'nomor_wa', 'metode_pembayaran', 'status']
+      }
+    };
+
+    function updateSearchPanelForTable(tableName) {
+      const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
+      if (quickSearchTitle) quickSearchTitle.textContent = cfg.title;
+      if (searchPelangganInput) {
+        searchPelangganInput.placeholder = cfg.placeholder;
+        searchPelangganInput.value = '';
+      }
+      if (searchPelangganBtn) searchPelangganBtn.textContent = cfg.btnLabel;
+      hideSuggestions();
+      searchResultBox.innerHTML = '';
+      setQuickPayAlert('', '');
+      quickPayForm.classList.remove('show');
+    }
+
     async function cariPelanggan() {
       const raw = searchPelangganInput.value.trim();
       setQuickPayAlert('', '');
@@ -1021,6 +1063,47 @@
 
       if (!raw) {
         searchResultBox.innerHTML = '';
+        if (currentTable !== 'pelanggan' && tableFilterInput) {
+          tableFilterInput.value = '';
+          applyTableFilter();
+        }
+        return;
+      }
+
+      // Jika bukan tab pelanggan, pencarian menyesuaikan tabel aktif
+      if (currentTable !== 'pelanggan') {
+        const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.webinar;
+        const safeRaw = raw.replace(/[%_,]/g, '');
+        const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
+        const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
+        if (currentTable !== 'webinar' && waNorm && waNorm !== safeRaw) {
+          filters.push(`nomor_wa.ilike.*${waNorm}*`);
+        }
+
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data di tabel <strong>${escapeHtml(currentTable)}</strong>...</div>`;
+        const { data, error } = await db
+          .from(currentTable)
+          .select('*')
+          .or(filters.join(','))
+          .order('id', { ascending: true })
+          .limit(200);
+
+        if (error) {
+          searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, `Gagal mencari data ${currentTable}`))}</div>`;
+          return;
+        }
+
+        const matches = data || [];
+        if (matches.length === 0) {
+          searchResultBox.innerHTML = `<div class="pelanggan-info warn">Tidak ada data di tabel <strong>${escapeHtml(currentTable)}</strong> yang cocok dengan "<strong>${escapeHtml(raw)}</strong>".</div>`;
+          renderRowsTable(currentTable, []);
+          return;
+        }
+
+        if (tableFilterInput) tableFilterInput.value = raw;
+        renderRowsTable(currentTable, matches);
+        searchResultBox.innerHTML = `<div class="pelanggan-info">Ditemukan <strong>${matches.length}</strong> baris di tabel <strong>${escapeHtml(currentTable)}</strong> untuk kata kunci "<strong>${escapeHtml(raw)}</strong>".</div>`;
+        setAlert('success', `Menampilkan ${matches.length} hasil pencarian pada tabel "${currentTable}".`);
         return;
       }
 
@@ -1364,6 +1447,25 @@
         return;
       }
       const infoText = row.nama_lengkap_gelar || row.nama_webinar || row.nomor_wa || `ID ${row.id}`;
+
+      // Cek relasi sebelum menghapus pelanggan: tidak boleh dihapus jika sudah ada transaksi atau pembayaran
+      if (tableName === 'pelanggan' && row.nomor_wa) {
+        setAlert('info', `Memeriksa riwayat transaksi & pembayaran untuk "${infoText}"...`);
+        const waNorm = normalizeWa(row.nomor_wa);
+        const [trxRes, payRes] = await Promise.all([
+          db.from('transaksi').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm),
+          db.from('pembayaran').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm)
+        ]);
+        const jmlTrx = trxRes.count || 0;
+        const jmlPay = payRes.count || 0;
+        if (jmlTrx > 0 || jmlPay > 0) {
+          const warnMsg = `Tidak dapat menghapus pelanggan "${infoText}" (${waNorm}) karena sudah memiliki ${jmlTrx} transaksi dan ${jmlPay} pembayaran terkait.`;
+          setAlert('error', warnMsg);
+          window.alert(warnMsg);
+          return;
+        }
+      }
+
       const ok = window.confirm(`Yakin ingin menghapus data "${infoText}" (ID: ${row.id}) dari tabel "${tableName}"?`);
       if (!ok) return;
 
@@ -1382,6 +1484,7 @@
       navButtons.forEach(b => {
         b.classList.toggle('active', b.dataset.table === tableName);
       });
+      updateSearchPanelForTable(tableName);
       loadTableData(tableName);
     }
 
@@ -1570,22 +1673,18 @@
         return;
       }
 
+      const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
       const waNorm = normalizeWa(q);
       const safeRaw = q.replace(/[%_,]/g, '');
       const safeWa = waNorm.replace(/[%_,]/g, '');
 
-      const filters = [
-        `nama_lengkap_gelar.ilike.*${safeRaw}*`,
-        `nomor_wa.ilike.*${safeRaw}*`,
-        `nik.ilike.*${safeRaw}*`,
-        `email_plataran.ilike.*${safeRaw}*`
-      ];
-      if (safeWa && safeWa !== safeRaw) {
+      const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
+      if (currentTable !== 'webinar' && safeWa && safeWa !== safeRaw) {
         filters.push(`nomor_wa.ilike.*${safeWa}*`);
       }
 
       const { data, error } = await db
-        .from('pelanggan')
+        .from(currentTable)
         .select('*')
         .or(filters.join(','))
         .limit(8);
@@ -1599,24 +1698,58 @@
       suggestItems = data || [];
       activeSuggestIdx = -1;
       if (suggestItems.length === 0) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada pelanggan yang cocok dengan "${escapeHtml(q)}"</div>`;
+        searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada data di tabel "${escapeHtml(currentTable)}" yang cocok dengan "${escapeHtml(q)}"</div>`;
         searchSuggestList.classList.add('show');
         return;
       }
 
-      searchSuggestList.innerHTML = suggestItems.map((p, idx) => `
-        <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-          <span class="suggest-name">${escapeHtml(p.nama_lengkap_gelar || '-')}</span>
-          <span class="suggest-meta">${escapeHtml(p.nomor_wa || '-')} • ${escapeHtml(p.label_profesi || '-')} • ${escapeHtml(p.kota_domisili || '-')}</span>
-        </div>
-      `).join('');
+      searchSuggestList.innerHTML = suggestItems.map((row, idx) => {
+        if (currentTable === 'pelanggan') {
+          return `
+            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
+              <span class="suggest-name">${escapeHtml(row.nama_lengkap_gelar || '-')}</span>
+              <span class="suggest-meta">${escapeHtml(row.nomor_wa || '-')} • ${escapeHtml(row.label_profesi || '-')} • ${escapeHtml(row.kota_domisili || '-')}</span>
+            </div>
+          `;
+        } else if (currentTable === 'webinar') {
+          return `
+            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
+              <span class="suggest-name">${escapeHtml(row.nama_webinar || row.kode_webinar || '-')}</span>
+              <span class="suggest-meta">${escapeHtml(row.kode_webinar || '-')} • ${escapeHtml(row.brand || '-')} • ${escapeHtml(row.tanggal_event || '-')}</span>
+            </div>
+          `;
+        } else if (currentTable === 'transaksi') {
+          return `
+            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
+              <span class="suggest-name">${escapeHtml(row.kode_transaksi || 'TRX')} (${escapeHtml(row.nomor_wa || '-')})</span>
+              <span class="suggest-meta">Status: ${escapeHtml(row.status || '-')} • Tagihan: ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</span>
+            </div>
+          `;
+        }
+        return `
+          <div class="suggest-item" role="option" data-suggest-idx="${idx}">
+            <span class="suggest-name">${escapeHtml(row.kode_bayar || 'PAY')} (${escapeHtml(row.nomor_wa || '-')})</span>
+            <span class="suggest-meta">Nominal: ${escapeHtml(formatRibuan(row.nominal || 0) || '0')} • ${escapeHtml(row.metode_pembayaran || '-')} • ${escapeHtml(row.status || '-')}</span>
+          </div>
+        `;
+      }).join('');
       searchSuggestList.classList.add('show');
 
       searchSuggestList.querySelectorAll('[data-suggest-idx]').forEach(el => {
         el.addEventListener('mousedown', (ev) => {
           ev.preventDefault();
           const item = suggestItems[Number(el.dataset.suggestIdx)];
-          if (item) pilihPelangganUntukBayar(item);
+          if (!item) return;
+          if (currentTable === 'pelanggan') {
+            pilihPelangganUntukBayar(item);
+          } else {
+            hideSuggestions();
+            const pickVal = item.nama_webinar || item.kode_transaksi || item.kode_bayar || item.nomor_wa || '';
+            searchPelangganInput.value = pickVal;
+            if (tableFilterInput) tableFilterInput.value = pickVal;
+            renderRowsTable(currentTable, [item]);
+            searchResultBox.innerHTML = `<div class="pelanggan-info">Menampilkan data terpilih dari tabel <strong>${escapeHtml(currentTable)}</strong> (ID: ${escapeHtml(item.id ?? '-')}).</div>`;
+          }
         });
       });
     }
@@ -1646,6 +1779,8 @@
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
       quickPayForm.reset();
+      if (tableFilterInput) tableFilterInput.value = '';
+      renderRowsTable(currentTable, currentRowsCache);
     });
 
     bukaTabPembayaranBtn.addEventListener('click', () => {
