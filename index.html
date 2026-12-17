@@ -898,7 +898,7 @@
         .limit(10);
 
       if (error) {
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Gagal mencari pelanggan: ${escapeHtml(error.message)}</div>`;
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, 'Gagal mencari pelanggan'))}</div>`;
         return;
       }
 
@@ -1026,7 +1026,7 @@
       const { data, error } = await db.from(tableName).select('*').limit(100);
 
       if (error) {
-        setAlert('error', `Gagal memuat tabel "${tableName}": ${error.message}`);
+        setAlert('error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
         dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
         renderFormForTable(tableName, []);
         return;
@@ -1063,6 +1063,81 @@
         b.classList.toggle('active', b.dataset.table === tableName);
       });
       loadTableData(tableName);
+    }
+
+    function formatPesanError(err, contextPayload = {}, prefix = 'Gagal menyimpan data') {
+      const rawMsg = String((err && err.message) || err || '').trim();
+      const lower = rawMsg.toLowerCase();
+      const waInfo = contextPayload && contextPayload.nomor_wa
+        ? ` (Nomor WA: ${contextPayload.nomor_wa})`
+        : '';
+
+      // Error Autentikasi (Login / Daftar / Reset Password)
+      if (lower.includes('email rate limit exceeded')) {
+        return `${prefix}: Batas pengiriman email tercapai (maksimal 2 email per jam di Supabase bawaan). Tunggu beberapa saat atau gunakan Custom SMTP.`;
+      }
+      if (lower.includes('invalid login credentials')) {
+        return `${prefix}: Email atau password salah. Silakan periksa kembali.`;
+      }
+      if (lower.includes('email not confirmed')) {
+        return `${prefix}: Email Anda belum dikonfirmasi. Silakan cek kotak masuk atau folder spam email Anda.`;
+      }
+      if (lower.includes('user already registered') || lower.includes('already been registered')) {
+        return `${prefix}: Email ini sudah terdaftar. Silakan langsung login atau gunakan fitur Lupa Password.`;
+      }
+      if (lower.includes('password should be at least')) {
+        return `${prefix}: Password terlalu pendek (minimal 6 karakter).`;
+      }
+      if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
+        return `${prefix}: Format email tidak valid.`;
+      }
+      if (lower.includes('jwt expired') || lower.includes('session not found') || lower.includes('invalid jwt')) {
+        return `${prefix}: Sesi login Anda sudah habis. Silakan login ulang.`;
+      }
+
+      // Error Database Supabase (Unique / Foreign Key / Not Null / Syntax / RLS)
+      if (rawMsg.includes('pelanggan_nomor_wa_key') || (lower.includes('duplicate key') && lower.includes('nomor_wa'))) {
+        return `${prefix}: Nomor WA tersebut sudah terdaftar di data pelanggan${waInfo}. Setiap nomor WA tidak boleh sama.`;
+      }
+      if (lower.includes('duplicate key') || lower.includes('unique constraint')) {
+        return `${prefix}: Data duplikat terdeteksi (ada nilai unik yang sudah pernah dipakai)${waInfo}.`;
+      }
+      if (lower.includes('violates foreign key constraint')) {
+        return `${prefix}: Data referensi tidak ditemukan atau tidak valid (cek relasi data seperti Nomor WA atau ID terkait)${waInfo}.`;
+      }
+      if (lower.includes('null value in column') || lower.includes('violates not-null constraint')) {
+        const colMatch = /column "([^"]+)"/.exec(rawMsg);
+        const colName = colMatch ? ` "${colMatch[1]}"` : '';
+        return `${prefix}: Kolom wajib${colName} belum diisi.`;
+      }
+      if (lower.includes('invalid input syntax for type integer') || lower.includes('invalid input syntax for type numeric') || lower.includes('invalid input syntax for type bigint')) {
+        return `${prefix}: Ada kolom angka yang diisi bukan angka valid.`;
+      }
+      if (lower.includes('invalid input syntax for type time')) {
+        return `${prefix}: Format jam bayar tidak valid (gunakan format JJ:MM).`;
+      }
+      if (lower.includes('invalid input syntax for type date') || lower.includes('invalid input syntax for type timestamp')) {
+        return `${prefix}: Format tanggal atau waktu tidak valid.`;
+      }
+      if (lower.includes('row-level security policy') || lower.includes('permission denied')) {
+        return `${prefix}: Akses ditolak oleh aturan keamanan database (RLS). Pastikan akun Anda sudah login dan memiliki izin.`;
+      }
+      if (lower.includes('does not exist')) {
+        return `${prefix}: Tabel atau kolom yang diakses tidak ditemukan di database.`;
+      }
+
+      // Error Jaringan / Server
+      if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
+        return `${prefix}: Koneksi jaringan terputus atau gagal terhubung ke server.`;
+      }
+      if (lower.includes('timeout') || lower.includes('timed out')) {
+        return `${prefix}: Waktu permintaan habis (server terlalu lama merespons). Silakan coba lagi.`;
+      }
+      if (lower.includes('too many requests')) {
+        return `${prefix}: Terlalu banyak permintaan dalam waktu singkat. Silakan tunggu sebentar lalu coba lagi.`;
+      }
+
+      return `${prefix}: Terjadi kendala pada sistem (${rawMsg}).`;
     }
 
     function buildPayload(formEl, fields) {
@@ -1160,7 +1235,7 @@
         .limit(8);
 
       if (error) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">Gagal memuat rekomendasi: ${escapeHtml(error.message)}</div>`;
+        searchSuggestList.innerHTML = `<div class="suggest-empty">${escapeHtml(formatPesanError(error, {}, 'Gagal memuat rekomendasi'))}</div>`;
         searchSuggestList.classList.add('show');
         return;
       }
@@ -1237,7 +1312,7 @@
       const { error } = await db.from('pembayaran').insert([payload]);
 
       if (error) {
-        setAlert('error', `Gagal menyimpan pembayaran: ${error.message}`);
+        setAlert('error', formatPesanError(error, payload, 'Gagal menyimpan pembayaran'));
         return;
       }
 
@@ -1351,7 +1426,7 @@
             loginSubmitBtn.disabled = false;
             loginSubmitBtn.textContent = 'Kirim Link Reset';
             if (error) {
-              showLogin('Gagal mengirim link reset: ' + error.message, 'error');
+              showLogin(formatPesanError(error, {}, 'Gagal mengirim link reset'), 'error');
             } else {
               showLogin('Link reset password telah dikirim ke ' + emailVal + '. Cek kotak masuk atau folder spam.', 'success');
             }
@@ -1369,7 +1444,7 @@
             loginSubmitBtn.textContent = 'Daftar Akun';
 
             if (error) {
-              showLogin('Pendaftaran gagal: ' + error.message, 'error');
+              showLogin(formatPesanError(error, {}, 'Pendaftaran gagal'), 'error');
               return;
             }
 
@@ -1394,7 +1469,7 @@
           loginSubmitBtn.textContent = 'Masuk';
 
           if (error) {
-            showLogin('Login gagal: ' + error.message, 'error');
+            showLogin(formatPesanError(error, {}, 'Login gagal'), 'error');
             return;
           }
 
@@ -1450,7 +1525,7 @@
       const { error } = await db.from(currentTable).insert([payload]);
 
       if (error) {
-        setAlert('error', `Gagal menyimpan data: ${error.message}`);
+        setAlert('error', formatPesanError(error, payload));
         return;
       }
 
