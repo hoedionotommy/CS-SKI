@@ -86,8 +86,10 @@
       background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
       padding: 10px 12px; margin-bottom: 10px;
     }
+    /* Search selalu satu baris penuh di paling atas; filter turun ke baris di bawahnya */
     .fb-search-wrap {
-      position: relative; flex: 1; min-width: 220px; display: flex; align-items: center;
+      position: relative; flex: 1 1 100%; min-width: 100%;
+      display: flex; align-items: center; margin-bottom: 2px;
     }
     .fb-search-icon {
       position: absolute; left: 10px; font-size: 13px; color: #9ca3af; pointer-events: none;
@@ -1247,6 +1249,75 @@
       return true;
     }
 
+    // ===== AUTO TAMBAH DATA SAAT PENCARIAN KOSONG =====
+    const autoAdd = {
+      pelanggan: { open: false, last: {}, dismissed: '' },
+      webinar:   { open: false, last: {}, dismissed: '' },
+      tagihan:   { open: false, last: {}, dismissed: '' }
+    };
+
+    function guessPrefill(pageName, kw) {
+      const k = String(kw || '').trim();
+      const digits = k.replace(/\D/g, '');
+      const looksNumber = /^[\d\s+\-().]+$/.test(k) && digits.length >= 8;
+      const out = {};
+      if (pageName === 'pelanggan') {
+        if (looksNumber) {
+          if (digits.length === 16) out.nik = digits;          // 16 digit = NIK
+          else out.nomor_wa = normalizeWa(digits);             // selain itu = nomor WA
+        } else if (k.includes('@')) {
+          out.email_plataran = k;
+        } else {
+          out.nama_lengkap_gelar = k;
+          out.nama_di_plataran = k;
+        }
+      } else if (pageName === 'webinar') {
+        out.nama_webinar = k;
+      } else if (pageName === 'tagihan') {
+        if (looksNumber) out.nomor_wa = normalizeWa(digits);
+      }
+      return out;
+    }
+
+    function handleAutoAdd(pageName, count) {
+      const st = autoAdd[pageName];
+      const form = document.getElementById(`addForm-${pageName}`);
+      if (!st || !form) return;
+      const kw = keywordSearch[pageName] || '';
+      const info = document.getElementById(`info-${pageName}`);
+
+      const clearLast = () => {
+        Object.entries(st.last).forEach(([name, val]) => {
+          const el = document.getElementById(`field-${pageName}-${name}`);
+          if (el && el.value === val) el.value = '';
+        });
+        st.last = {};
+      };
+
+      if (count === 0 && kw) {
+        const prefill = guessPrefill(pageName, kw);
+        if (!Object.keys(prefill).length || st.dismissed === kw) return;
+        clearLast();
+        Object.entries(prefill).forEach(([name, val]) => {
+          const el = document.getElementById(`field-${pageName}-${name}`);
+          if (!el) return;
+          el.value = val;
+          el.dispatchEvent(new Event('input')); // supaya NIK -> jenis kelamin & usia ikut terisi
+          st.last[name] = el.value;
+        });
+        form.classList.add('show');
+        st.open = true;
+        if (info) info.innerHTML += `<span class="count-badge" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">
+          "${escapeHtml(kw)}" tidak ditemukan — form tambah data dibuka otomatis.</span>`;
+      } else if (st.open) {
+        // hasil muncul lagi / search dikosongkan -> tutup form yang dibuka otomatis
+        clearLast();
+        form.classList.remove('show');
+        st.open = false;
+        st.dismissed = '';
+      }
+    }
+
     function applyFilter(pageName) {
       if (pageName === 'dashboard') { applyDashboardFilter(); return; }
       const rows = rowsCache[pageName] || [];
@@ -1265,6 +1336,7 @@
       if (info) {
         info.innerHTML = `<span class="count-badge">Menampilkan <strong>${filtered.length}</strong> dari <strong>${rows.length}</strong> data</span>`;
       }
+      handleAutoAdd(pageName, filtered.length);
     }
 
     function applyDashboardFilter() {
@@ -1993,7 +2065,13 @@
       const cancelBtn = document.getElementById(`cancelFormBtn-${tableName}`);
       const form = document.getElementById(`addForm-${tableName}`);
       if (toggleBtn && form) toggleBtn.addEventListener('click', () => form.classList.toggle('show'));
-      if (cancelBtn && form) cancelBtn.addEventListener('click', () => { form.classList.remove('show'); form.reset(); });
+      if (cancelBtn && form) cancelBtn.addEventListener('click', () => {
+        form.classList.remove('show'); form.reset();
+        // jangan buka otomatis lagi untuk kata kunci yang sama
+        autoAdd[tableName].dismissed = keywordSearch[tableName] || '';
+        autoAdd[tableName].open = false;
+        autoAdd[tableName].last = {};
+      });
       if (form) form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const schema = TABLE_SCHEMAS[tableName];
@@ -2010,6 +2088,7 @@
         const { error } = await db.from(actualTable).insert([payload]);
         if (error) { setAlert(tableName, 'error', formatPesanError(error, payload)); return; }
         form.reset(); form.classList.remove('show');
+        autoAdd[tableName] = { open: false, last: {}, dismissed: '' };
         await loadTableData(tableName);
         setAlert(tableName, 'success', `Data baru berhasil ditambahkan.`);
       });
