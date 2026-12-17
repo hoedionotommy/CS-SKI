@@ -6,19 +6,29 @@
   <title>Sistem Data Event - Supabase</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #161b22;
+      --muted: #5b6575;
+      --line: #e3e8ef;
+      --brand: #059669;
+      --brand-dark: #047857;
+      --brand-soft: #ecfdf5;
+    }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
       margin: 0;
-      background: #f4f6f8;
-      color: #1f2937;
+      background: var(--bg);
+      color: var(--ink);
     }
     header {
       background: #ffffff;
-      border-bottom: 1px solid #e5e7eb;
+      border-bottom: 1px solid var(--line);
       padding: 14px 20px;
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
     }
     .header-inner {
       max-width: 1140px;
@@ -38,8 +48,8 @@
     .brand span {
       font-size: 12px;
       font-weight: 500;
-      color: #047857;
-      background: #ecfdf5;
+      color: var(--brand-dark);
+      background: var(--brand-soft);
       border: 1px solid #a7f3d0;
       padding: 3px 8px;
       border-radius: 999px;
@@ -48,6 +58,7 @@
     nav {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
     }
     .nav-btn {
@@ -57,29 +68,33 @@
       padding: 8px 14px;
       border-radius: 8px;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
     }
     .nav-btn:hover { background: #e5e7eb; }
     .nav-btn.active {
-      background: #059669;
+      background: var(--brand);
       color: #ffffff;
-      border-color: #059669;
+      border-color: var(--brand);
     }
     .container {
       max-width: 1140px;
       margin: 24px auto;
-      padding: 0 20px;
+      padding: 0 20px 40px;
     }
     .card {
       background: #ffffff;
       border-radius: 12px;
       padding: 20px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      border: 1px solid var(--line);
       margin-bottom: 20px;
     }
+    .dash-hero {
+      background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%);
+    }
     .quick-pay-card {
-      border-left: 4px solid #059669;
+      border-left: 4px solid var(--brand);
     }
     .quick-header {
       display: flex;
@@ -87,7 +102,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     .quick-header h2 {
       margin: 0;
@@ -105,9 +120,7 @@
       flex: 1;
       min-width: 240px;
     }
-    .search-autocomplete input {
-      width: 100%;
-    }
+    .search-autocomplete input { width: 100%; }
     .suggest-list {
       position: absolute;
       top: calc(100% + 4px);
@@ -133,28 +146,12 @@
       font-size: 13px;
     }
     .suggest-item:last-child { border-bottom: none; }
-    .suggest-item:hover, .suggest-item.active {
-      background: #ecfdf5;
-    }
-    .suggest-name {
-      font-weight: 600;
-      color: #111827;
-    }
-    .suggest-meta {
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .suggest-empty {
-      padding: 10px 12px;
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .search-row input {
-      flex: 1;
-      min-width: 240px;
-    }
+    .suggest-item:hover, .suggest-item.active { background: var(--brand-soft); }
+    .suggest-name { font-weight: 600; color: #111827; }
+    .suggest-meta { font-size: 12px; color: #6b7280; }
+    .suggest-empty { padding: 10px 12px; font-size: 12px; color: #6b7280; }
     .pelanggan-info {
-      background: #ecfdf5;
+      background: var(--brand-soft);
       border: 1px solid #a7f3d0;
       color: #065f46;
       border-radius: 10px;
@@ -198,9 +195,10 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
     button.primary {
-      background: #059669;
+      background: var(--brand);
       color: #ffffff;
       border: none;
       padding: 9px 14px;
@@ -209,7 +207,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button.primary:hover { background: #047857; }
+    button.primary:hover { background: var(--brand-dark); }
     button.secondary {
       background: #ffffff;
       color: #374151;
@@ -228,7 +226,7 @@
       margin-bottom: 14px;
     }
     .alert.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-    .alert.success { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .alert.success { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #a7f3d0; }
     .alert.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
     .table-wrap {
       overflow-x: auto;
@@ -292,7 +290,6 @@
       color: #6b7280;
       margin-top: 10px;
     }
-
     .login-wrap {
       min-height: 100vh;
       display: flex;
@@ -309,19 +306,9 @@
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
       border: 1px solid #e5e7eb;
     }
-    .login-card h1 {
-      margin: 0 0 6px;
-      font-size: 20px;
-      color: #111827;
-    }
-    .login-card p.sub {
-      margin: 0 0 18px;
-      font-size: 13px;
-      color: #6b7280;
-    }
-    .login-field {
-      margin-bottom: 14px;
-    }
+    .login-card h1 { margin: 0 0 6px; font-size: 20px; color: #111827; }
+    .login-card p.sub { margin: 0 0 18px; font-size: 13px; color: #6b7280; }
+    .login-field { margin-bottom: 14px; }
     .user-pill {
       display: inline-flex;
       align-items: center;
@@ -344,7 +331,6 @@
       cursor: pointer;
     }
     .btn-logout:hover { background: #fecaca; }
-
     .auth-tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -366,7 +352,7 @@
     }
     .auth-tab.active {
       background: #ffffff;
-      color: #047857;
+      color: var(--brand-dark);
       box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
     .auth-helper {
@@ -379,7 +365,7 @@
     .link-btn {
       background: none;
       border: none;
-      color: #059669;
+      color: var(--brand);
       font-weight: 600;
       font-size: 12px;
       padding: 0;
@@ -387,30 +373,12 @@
       text-decoration: underline;
     }
     .hidden { display: none !important; }
-    .btn-sm {
-      padding: 5px 10px;
-      font-size: 12px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .btn-edit {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      font-weight: 600;
-    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+    .btn-edit { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; }
     .btn-edit:hover { background: #dbeafe; }
-    .btn-del {
-      background: #fef2f2;
-      color: #b91c1c;
-      border: 1px solid #fecaca;
-      font-weight: 600;
-    }
+    .btn-del { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 600; }
     .btn-del:hover { background: #fee2e2; }
-    .row-actions {
-      display: flex;
-      gap: 6px;
-    }
+    .row-actions { display: flex; gap: 6px; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -439,34 +407,75 @@
       gap: 12px;
       margin-bottom: 14px;
     }
+    .modal-header h3 { margin: 0; font-size: 17px; color: #111827; }
     .dash-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
-      margin-bottom: 14px;
+      margin-top: 12px;
     }
     .stat-card {
-      background: #f9fafb;
+      background: #ffffff;
       border: 1px solid #e5e7eb;
       border-radius: 10px;
       padding: 14px 16px;
     }
-    .stat-label {
+    .stat-label { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
+    .stat-value { font-size: 20px; font-weight: 700; color: #111827; }
+    .stat-value.green { color: var(--brand-dark); }
+    .stat-value.amber { color: #b45309; }
+    .stat-sub { font-size: 12px; color: #6b7280; margin-top: 4px; }
+    .dash-pct {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brand-dark);
+      background: var(--brand-soft);
+      border: 1px solid #a7f3d0;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .prog-track {
+      height: 11px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .donut-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-bar {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
-      color: #6b7280;
-      margin-bottom: 4px;
     }
-    .stat-value {
-      font-size: 20px;
-      font-weight: 700;
-      color: #111827;
-    }
-    .stat-sub {
-      font-size: 12px;
-      color: #047857;
-      margin-top: 4px;
-    }
+    .badge.lunas { background: #ecfdf5; color: #047857; }
+    .badge.belum { background: #fef3c7; color: #92400e; }
+    .badge.batal { background: #fee2e2; color: #b91c1c; }
     .io-bar {
       display: flex;
       flex-wrap: wrap;
@@ -479,23 +488,23 @@
       padding: 10px 14px;
       margin-bottom: 16px;
     }
-    .io-group {
+    .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .io-title { font-size: 12px; font-weight: 700; color: #374151; }
+    .pager {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13px;
+      color: #6b7280;
     }
-    .io-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: #374151;
-    }
-
-    .modal-header h3 {
-      margin: 0;
-      font-size: 17px;
-      color: #111827;
-    }
+    .pager-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pager-left select { width: auto; padding: 5px 8px; }
+    .pager-btns { display: flex; align-items: center; gap: 6px; }
   </style>
 </head>
 <body>
@@ -504,15 +513,12 @@
     <div class="login-card">
       <h1 id="authTitle">Login Sistem Data Event</h1>
       <p id="authSubtitle" class="sub">Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.</p>
-
       <div class="auth-tabs" role="tablist">
         <button id="tabLoginBtn" class="auth-tab active" type="button">Login</button>
         <button id="tabRegisterBtn" class="auth-tab" type="button">Daftar Akun</button>
         <button id="tabForgotBtn" class="auth-tab" type="button">Lupa Password</button>
       </div>
-
       <div id="loginAlert" class="alert error hidden"></div>
-
       <form id="loginForm">
         <div class="login-field">
           <label for="loginEmail">Email</label>
@@ -524,211 +530,294 @@
         </div>
         <button id="loginSubmitBtn" type="submit" class="primary" style="width:100%;padding:11px;">Masuk</button>
       </form>
-
       <div id="authHelperText" class="auth-helper">
         Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>
       </div>
     </div>
   </div>
 
-  <!-- Dashboard Utama (tampil setelah login) -->
+  <!-- Aplikasi Utama -->
   <div id="appView" class="hidden">
-  <header>
-    <div class="header-inner">
-      <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
-      <nav id="menuNav">
-        <button class="nav-btn active" data-table="pelanggan" type="button">Pelanggan</button>
-        <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
-        <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
-        <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
-        <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
-        <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container">
-    <!-- Panel Dashboard Ringkasan -->
-    <section class="card" id="dashboardCard">
-      <div class="quick-header">
-        <h2>Dashboard Ringkasan Data &amp; Keuangan</h2>
-        <div class="actions">
-          <button id="refreshDashBtn" class="secondary btn-sm" type="button">Refresh Dashboard</button>
-          <button id="toggleDashBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
-        </div>
+    <header>
+      <div class="header-inner">
+        <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
+        <nav id="menuNav">
+          <button class="nav-btn active" data-table="dashboard" type="button">Dashboard</button>
+          <button class="nav-btn" data-table="pelanggan" type="button">Pelanggan</button>
+          <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
+          <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
+          <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
+          <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
+          <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
+        </nav>
       </div>
-      <div id="dashboardBody">
-        <div class="dash-grid" id="dashStatsGrid">
-          <div class="stat-card">
-            <div class="stat-label">Total Pelanggan</div>
-            <div class="stat-value" id="statPelanggan">-</div>
-            <div class="stat-sub" id="statPelangganSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Webinar</div>
-            <div class="stat-value" id="statWebinar">-</div>
-            <div class="stat-sub" id="statWebinarSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total Tagihan &amp; Sisa Transaksi</div>
-            <div class="stat-value" id="statTransaksi">-</div>
-            <div class="stat-sub" id="statTransaksiSub">Memuat data...</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Pembayaran Masuk (Aktif)</div>
-            <div class="stat-value" id="statPembayaran">-</div>
-            <div class="stat-sub" id="statPembayaranSub">Memuat data...</div>
-          </div>
-        </div>
-      </div>
-    </section>
+    </header>
 
-    <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
-    <section class="card quick-pay-card">
-      <div class="quick-header">
-        <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
-        <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
-      </div>
-
-      <div id="quickPayBody">
-        <div class="search-row">
-          <div class="search-autocomplete">
-            <input
-              id="searchPelangganInput"
-              type="text"
-              autocomplete="off"
-              placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
-            />
-            <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
-          </div>
-          <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
-          <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
-        </div>
-
-        <div id="searchResultBox"></div>
-        <div id="quickPayAlert" class="alert hidden"></div>
-
-        <form id="quickPayForm" class="pay-form-box">
-          <div class="form-grid">
-            <div>
-              <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
-              <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
-            </div>
-            <div>
-              <label for="qp_jam_bayar">Jam Bayar</label>
-              <input id="qp_jam_bayar" name="jam_bayar" type="time" />
-            </div>
-            <div>
-              <label for="qp_nominal">Nominal (Rp)</label>
-              <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
-            </div>
-            <div>
-              <label for="qp_metode_pembayaran">Metode Pembayaran</label>
-              <select id="qp_metode_pembayaran" name="metode_pembayaran">
-                <option value="">-- Pilih Metode --</option>
-                <option value="QRIS">QRIS</option>
-                <option value="Transfer BCA">Transfer BCA</option>
-                <option value="Transfer Mandiri">Transfer Mandiri</option>
-                <option value="Transfer BRI">Transfer BRI</option>
-                <option value="Transfer BNI">Transfer BNI</option>
-                <option value="Transfer Bank Lain">Transfer Bank Lain</option>
-                <option value="E-Wallet">E-Wallet</option>
-                <option value="Tunai">Tunai</option>
-                <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
+    <main class="container">
+      <!-- PANEL MENU DASHBOARD (Berdiri Sendiri) -->
+      <section id="dashboardSection">
+        <div class="card dash-hero">
+          <div class="quick-header">
+            <h2>Dashboard Analitik &amp; Progres Keuangan</h2>
+            <div class="actions">
+              <select id="dashMetric" style="width:auto;">
+                <option value="nominal">Progres Nominal (Terbayar / Tagihan)</option>
+                <option value="trx">Progres Transaksi (Lunas / Aktif)</option>
+                <option value="custom_pct">Target Kustom (% Target)</option>
               </select>
+              <select id="dashChartMode" style="width:auto;">
+                <option value="bar">Grafik Bar</option>
+                <option value="donut">Grafik Donut</option>
+                <option value="both">Bar + Donut</option>
+              </select>
+              <input id="dashTargetPct" type="number" min="1" max="500" value="100" style="width:76px;" title="Target % progres" />
+              <button id="refreshDashBtn" class="secondary btn-sm" type="button">↻ Refresh</button>
+            </div>
+          </div>
+
+          <div id="dashProgMount"></div>
+
+          <div class="dash-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Tagihan (Terfilter)</div>
+              <div class="stat-value" id="statTagihan">Rp 0</div>
+              <div class="stat-sub" id="statTagihanSub">0 transaksi aktif</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Pembayaran Masuk / Terbayar</div>
+              <div class="stat-value green" id="statTerbayar">Rp 0</div>
+              <div class="stat-sub" id="statTerbayarSub">0 transaksi lunas</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Sisa Tagihan</div>
+              <div class="stat-value amber" id="statSisa">Rp 0</div>
+              <div class="stat-sub" id="statSisaSub">0 belum lunas</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Pelanggan / Webinar</div>
+              <div class="stat-value" id="statCount">0 / 0</div>
+              <div class="stat-sub" id="statCountSub">Memuat data...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="quick-header">
+            <h2>Filter &amp; Eksplorasi Data Dashboard</h2>
+            <div class="actions">
+              <button id="resetDashFilterBtn" class="secondary btn-sm" type="button">Reset Filter</button>
+              <button id="exportDashCsvBtn" class="primary btn-sm" type="button">⬇ Ekspor CSV Dashboard</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-grid">
+              <div>
+                <label for="dSearch">Cari Nama / WA / ID / Webinar</label>
+                <input id="dSearch" type="text" placeholder="Ketik kata kunci..." />
+              </div>
+              <div>
+                <label for="dBrand">Brand</label>
+                <select id="dBrand">
+                  <option value="">Semua Brand</option>
+                  <option value="Dokter Spesial">Dokter Spesial</option>
+                  <option value="Dokter Dentist">Dokter Dentist</option>
+                  <option value="Global Pain Academy">Global Pain Academy</option>
+                  <option value="Klinik Ilmiah">Klinik Ilmiah</option>
+                </select>
+              </div>
+              <div>
+                <label for="dStatus">Status Transaksi</label>
+                <select id="dStatus">
+                  <option value="">Semua Status</option>
+                  <option value="Lunas">Lunas</option>
+                  <option value="Belum Lunas">Belum Lunas</option>
+                  <option value="Batal">Batal</option>
+                </select>
+              </div>
+              <div>
+                <label for="dJk">Jenis Kelamin</label>
+                <select id="dJk">
+                  <option value="">Semua (L &amp; P)</option>
+                  <option value="L">Laki-laki (L)</option>
+                  <option value="P">Perempuan (P)</option>
+                </select>
+              </div>
+              <div>
+                <label for="dTglDari">Dari Tanggal</label>
+                <input id="dTglDari" type="date" />
+              </div>
+              <div>
+                <label for="dTglSampai">Sampai Tanggal</label>
+                <input id="dTglSampai" type="date" />
+              </div>
+              <div>
+                <label for="dDataset">Tampilkan Dataset</label>
+                <select id="dDataset">
+                  <option value="transaksi">Data Transaksi</option>
+                  <option value="pelanggan">Data Pelanggan</option>
+                  <option value="pembayaran">Data Pembayaran</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="dashTableWrap" class="table-wrap">
+            <table>
+              <thead id="dashHead"></thead>
+              <tbody id="dashBody"><tr><td class="empty">Memuat data dashboard...</td></tr></tbody>
+            </table>
+          </div>
+          <div id="dashPager"></div>
+        </div>
+      </section>
+
+      <!-- PANEL DATA TABEL (Pelanggan / Webinar / Transaksi / Pembayaran) -->
+      <div id="crudSection" class="hidden">
+        <!-- Panel Cepat: Cari -> Langsung Input Pembayaran -->
+        <section class="card quick-pay-card">
+          <div class="quick-header">
+            <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+            <button id="toggleQuickPayBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
+          </div>
+          <div id="quickPayBody">
+            <div class="search-row">
+              <div class="search-autocomplete">
+                <input
+                  id="searchPelangganInput"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
+                />
+                <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
+              </div>
+              <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
+              <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
+            </div>
+            <div id="searchResultBox"></div>
+            <div id="quickPayAlert" class="alert hidden"></div>
+            <form id="quickPayForm" class="pay-form-box">
+              <div class="form-grid">
+                <div>
+                  <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
+                  <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+                </div>
+                <div>
+                  <label for="qp_jam_bayar">Jam Bayar</label>
+                  <input id="qp_jam_bayar" name="jam_bayar" type="time" />
+                </div>
+                <div>
+                  <label for="qp_nominal">Nominal (Rp)</label>
+                  <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" placeholder="contoh: 150.000" />
+                </div>
+                <div>
+                  <label for="qp_metode_pembayaran">Metode Pembayaran</label>
+                  <select id="qp_metode_pembayaran" name="metode_pembayaran">
+                    <option value="">-- Pilih Metode --</option>
+                    <option value="QRIS">QRIS</option>
+                    <option value="Transfer BCA">Transfer BCA</option>
+                    <option value="Transfer Mandiri">Transfer Mandiri</option>
+                    <option value="Transfer BRI">Transfer BRI</option>
+                    <option value="Transfer BNI">Transfer BNI</option>
+                    <option value="Transfer Bank Lain">Transfer Bank Lain</option>
+                    <option value="E-Wallet">E-Wallet</option>
+                    <option value="Tunai">Tunai</option>
+                    <option value="__LAINNYA__">+ Tambah / Ketik Metode Lain...</option>
+                  </select>
+                  <input
+                    id="qp_metode_custom"
+                    type="text"
+                    class="hidden"
+                    style="margin-top:6px;"
+                    placeholder="Ketik metode pembayaran baru (misal: VA Permata / EDC)"
+                  />
+                </div>
+                <div>
+                  <label for="qp_status">Status</label>
+                  <select id="qp_status" name="status">
+                    <option value="Aktif">Aktif</option>
+                    <option value="Batal">Batal</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+                  <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
+                </div>
+              </div>
+              <div class="actions">
+                <button type="submit" class="primary">Simpan Pembayaran</button>
+                <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Panel Tabel Utama -->
+        <section class="card">
+          <div class="toolbar">
+            <h2 id="tableTitle">Data Pelanggan</h2>
+            <div class="actions">
               <input
-                id="qp_metode_custom"
+                id="tableFilterInput"
                 type="text"
-                class="hidden"
-                style="margin-top:6px;"
-                placeholder="Ketik metode pembayaran baru (misal: VA Permata / EDC)"
+                placeholder="Filter data di tabel ini..."
+                style="width:220px;"
               />
-            </div>
-            <div>
-              <label for="qp_status">Status</label>
-              <select id="qp_status" name="status">
-                <option value="Aktif">Aktif</option>
-                <option value="Batal">Batal</option>
-              </select>
-            </div>
-            <div>
-              <label for="qp_dicatat_oleh">Dicatat Oleh</label>
-              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
+              <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
+              <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
             </div>
           </div>
+
+          <div class="io-bar">
+            <div class="io-group">
+              <span class="io-title">Ekspor / Impor Data:</span>
+              <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">⬇ Template CSV</button>
+              <button id="exportCsvBtn" class="secondary btn-sm" type="button">⬇ Ekspor CSV</button>
+              <button id="importCsvBtn" class="primary btn-sm" type="button">⬆ Impor CSV</button>
+              <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+            </div>
+            <span class="hint-note" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
+          </div>
+
+          <div id="alertBox" class="alert info">Memuat data...</div>
+
+          <form id="addForm" class="form-box">
+            <div id="dynamicFields" class="form-grid"></div>
+            <div class="actions">
+              <button type="submit" class="primary">Simpan ke Supabase</button>
+              <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead id="dataHead"></thead>
+              <tbody id="dataBody"></tbody>
+            </table>
+          </div>
+          <div id="tablePager"></div>
+          <p class="hint-note" id="schemaHint"></p>
+        </section>
+      </div>
+    </main>
+
+    <!-- Modal Edit Data -->
+    <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="editModalTitle">Edit Data</h3>
+          <button id="closeEditModalBtn" class="secondary btn-sm" type="button">Tutup</button>
+        </div>
+        <div id="editModalAlert" class="alert hidden"></div>
+        <form id="editForm">
+          <div id="editFields" class="form-grid"></div>
           <div class="actions">
-            <button type="submit" class="primary">Simpan Pembayaran</button>
-            <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+            <button type="submit" class="primary">Update Data</button>
+            <button type="button" id="cancelEditBtn" class="secondary">Batal</button>
           </div>
         </form>
       </div>
-    </section>
-
-    <!-- Panel Tabel Utama -->
-    <section class="card">
-      <div class="toolbar">
-        <h2 id="tableTitle">Data Pelanggan</h2>
-        <div class="actions">
-          <input
-            id="tableFilterInput"
-            type="text"
-            placeholder="Filter data di tabel ini..."
-            style="width:220px;"
-          />
-          <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
-          <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
-        </div>
-      </div>
-
-      <div class="io-bar">
-        <div class="io-group">
-          <span class="io-title">Ekspor / Impor Data:</span>
-          <button id="downloadTemplateBtn" class="secondary btn-sm" type="button">Download Template CSV</button>
-          <button id="exportCsvBtn" class="secondary btn-sm" type="button">Ekspor CSV</button>
-          <button id="importCsvBtn" class="primary btn-sm" type="button">Impor CSV</button>
-          <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
-        </div>
-        <span class="hint-note" id="ioStatusHint" style="margin:0;">Format CSV dipisah koma (,) atau titik koma (;).</span>
-      </div>
-
-      <div id="alertBox" class="alert info">Memuat data...</div>
-
-      <form id="addForm" class="form-box">
-        <div id="dynamicFields" class="form-grid"></div>
-        <div class="actions">
-          <button type="submit" class="primary">Simpan ke Supabase</button>
-          <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
-        </div>
-      </form>
-
-      <div class="table-wrap">
-        <table>
-          <thead id="dataHead"></thead>
-          <tbody id="dataBody"></tbody>
-        </table>
-      </div>
-      <p class="hint-note" id="schemaHint"></p>
-    </section>
-  </main>
-
-  <!-- Modal Edit Data -->
-  <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="editModalTitle">Edit Data</h3>
-        <button id="closeEditModalBtn" class="secondary btn-sm" type="button">Tutup</button>
-      </div>
-      <div id="editModalAlert" class="alert hidden"></div>
-      <form id="editForm">
-        <div id="editFields" class="form-grid"></div>
-        <div class="actions">
-          <button type="submit" class="primary">Update Data</button>
-          <button type="button" id="cancelEditBtn" class="secondary">Batal</button>
-        </div>
-      </form>
     </div>
-  </div>
-
   </div>
 
   <script>
@@ -741,29 +830,19 @@
         label: 'Pelanggan',
         fields: [
           { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'nik', label: 'NIK', type: 'text', required: false, placeholder: '16 digit NIK' },
+          { name: 'nik', label: 'NIK (16 Digit - Otomatis JK & Usia)', type: 'text', required: false, placeholder: '16 digit NIK' },
           { name: 'nama_lengkap_gelar', label: 'Nama Lengkap & Gelar', type: 'text', required: true, placeholder: 'contoh: dr. Andi Wijaya, Sp.PD' },
-          { name: 'nama_di_plataran', label: 'Nama di Plataran', type: 'text', required: false, placeholder: 'Nama sesuai akun Plataran Sehat' },
+          { name: 'nama_di_plataran', label: 'Nama di Plataran', type: 'text', required: false, placeholder: 'Nama sesuai Plataran / Free SKP / Tanpa SKP' },
           { name: 'email_plataran', label: 'Email Plataran', type: 'email', required: false, placeholder: 'nama@email.com' },
           {
-            name: 'jenis_kelamin',
-            label: 'Jenis Kelamin',
-            type: 'select',
-            required: false,
-            options: [
-              { value: '', label: '-- Pilih --' },
-              { value: 'L', label: 'L' },
-              { value: 'P', label: 'P' }
-            ]
+            name: 'jenis_kelamin', label: 'Jenis Kelamin', type: 'select', required: false,
+            options: [{ value: '', label: '-- Pilih --' }, { value: 'L', label: 'L' }, { value: 'P', label: 'P' }]
           },
           { name: 'usia', label: 'Usia', type: 'number', required: false, placeholder: 'contoh: 32' },
           { name: 'kota_domisili', label: 'Kota Domisili', type: 'text', required: true, placeholder: 'contoh: Malang' },
           { name: 'asal_instansi', label: 'Asal Instansi', type: 'text', required: true, placeholder: 'contoh: RSUD Kota Batu' },
           {
-            name: 'label_profesi',
-            label: 'Label Profesi',
-            type: 'select',
-            required: true,
+            name: 'label_profesi', label: 'Label Profesi', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Profesi --' },
               { value: 'Dokter Umum', label: 'Dokter Umum' },
@@ -780,10 +859,7 @@
           },
           { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'contoh: Kedokteran' },
           {
-            name: 'lead_source',
-            label: 'Lead Source',
-            type: 'select',
-            required: true,
+            name: 'lead_source', label: 'Lead Source', type: 'select', required: true,
             options: [
               { value: '', label: '-- Pilih Sumber --' },
               { value: 'WhatsApp', label: 'WhatsApp' },
@@ -803,10 +879,7 @@
         label: 'Webinar',
         fields: [
           {
-            name: 'brand',
-            label: 'Brand',
-            type: 'select',
-            required: false,
+            name: 'brand', label: 'Brand', type: 'select', required: false,
             options: [
               { value: '', label: '-- Pilih Brand --' },
               { value: 'Dokter Spesial', label: 'Dokter Spesial' },
@@ -816,7 +889,7 @@
             ]
           },
           { name: 'nama_webinar', label: 'Nama Webinar', type: 'text', required: true, placeholder: 'contoh: Update Nyeri Kronis 2026' },
-          { name: 'tanggal_event', label: 'Tanggal Event', type: 'text', required: false, placeholder: 'contoh: 2026-12-20' },
+          { name: 'tanggal_event', label: 'Tanggal Event', type: 'date', required: false, placeholder: '2026-12-20' },
           { name: 'judul_panggilan', label: 'Judul Panggilan', type: 'text', required: false, placeholder: 'contoh: Nyeri Kronis Batch 1' }
         ]
       },
@@ -829,18 +902,14 @@
           { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 0' },
           { name: 'sisa', label: 'Sisa (Rp) - Otomatis', type: 'number', required: false, defaultValue: '0', placeholder: 'Dihitung otomatis' },
           {
-            name: 'status',
-            label: 'Status',
-            type: 'select',
-            required: false,
-            defaultValue: 'Belum Lunas',
+            name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Belum Lunas',
             options: [
               { value: 'Belum Lunas', label: 'Belum Lunas' },
               { value: 'Lunas', label: 'Lunas' },
               { value: 'Batal', label: 'Batal' }
             ]
           },
-          { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan / Free SKP (opsional)' },
+          { name: 'keterangan', label: 'Keterangan (tulis Free SKP jika gratis)', type: 'text', required: false, placeholder: 'Catatan tambahan / Free SKP (opsional)' },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
@@ -851,10 +920,7 @@
           { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
           { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150.000' },
           {
-            name: 'metode_pembayaran',
-            label: 'Metode Pembayaran',
-            type: 'select',
-            required: false,
+            name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'select', required: false,
             options: [
               { value: '', label: '-- Pilih Metode --' },
               { value: 'QRIS', label: 'QRIS' },
@@ -869,27 +935,53 @@
             ]
           },
           {
-            name: 'status',
-            label: 'Status',
-            type: 'select',
-            required: false,
-            defaultValue: 'Aktif',
-            options: [
-              { value: 'Aktif', label: 'Aktif' },
-              { value: 'Batal', label: 'Batal' }
-            ]
+            name: 'status', label: 'Status', type: 'select', required: false, defaultValue: 'Aktif',
+            options: [{ value: 'Aktif', label: 'Aktif' }, { value: 'Batal', label: 'Batal' }]
           },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       }
     };
 
+    const SEARCH_CONFIG = {
+      pelanggan: {
+        title: 'Cari Pelanggan & Input Pembayaran Cepat',
+        placeholder: 'Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email...',
+        btnLabel: 'Cari Pelanggan',
+        columns: ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran']
+      },
+      webinar: {
+        title: 'Cari Data Webinar',
+        placeholder: 'Cari webinar berdasarkan Kode, Brand, Nama Webinar, atau Judul Panggilan...',
+        btnLabel: 'Cari Webinar',
+        columns: ['brand', 'nama_webinar', 'judul_panggilan', 'tanggal_event']
+      },
+      transaksi: {
+        title: 'Cari Data Transaksi',
+        placeholder: 'Cari transaksi berdasarkan Nomor WA, Status, atau Keterangan...',
+        btnLabel: 'Cari Transaksi',
+        columns: ['nomor_wa', 'status', 'keterangan']
+      },
+      pembayaran: {
+        title: 'Cari Data Pembayaran',
+        placeholder: 'Cari pembayaran berdasarkan Nomor WA, Metode, atau Status...',
+        btnLabel: 'Cari Pembayaran',
+        columns: ['nomor_wa', 'metode_pembayaran', 'status']
+      }
+    };
+
+    let currentTab = 'dashboard';
     let currentTable = 'pelanggan';
-    let currentColumns = [];
     let currentUserEmail = 'system';
     let currentRowsCache = [];
     let editingRowData = null;
 
+    const PAGE_SIZES = [5, 10, 20, 50, 100];
+    const tablePagerState = { items: [], page: 1, size: 10 };
+    const dashPagerState = { items: [], page: 1, size: 10 };
+    let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
+
+    // Element Refs
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
     const authTitle = document.getElementById('authTitle');
@@ -906,29 +998,39 @@
     const loginSubmitBtn = document.getElementById('loginSubmitBtn');
     const userEmailPill = document.getElementById('userEmailPill');
     const logoutBtn = document.getElementById('logoutBtn');
-    const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
-    let authMode = 'login';
-
     const navButtons = document.querySelectorAll('.nav-btn');
-    const tableTitle = document.getElementById('tableTitle');
-    const alertBox = document.getElementById('alertBox');
-    const dataHead = document.getElementById('dataHead');
-    const dataBody = document.getElementById('dataBody');
-    const toggleFormBtn = document.getElementById('toggleFormBtn');
-    const cancelFormBtn = document.getElementById('cancelFormBtn');
-    const addForm = document.getElementById('addForm');
-    const dynamicFields = document.getElementById('dynamicFields');
-    const reloadBtn = document.getElementById('reloadBtn');
-    const tableFilterInput = document.getElementById('tableFilterInput');
-    const schemaHint = document.getElementById('schemaHint');
-    const editModal = document.getElementById('editModal');
-    const editModalTitle = document.getElementById('editModalTitle');
-    const editModalAlert = document.getElementById('editModalAlert');
-    const editForm = document.getElementById('editForm');
-    const editFields = document.getElementById('editFields');
-    const closeEditModalBtn = document.getElementById('closeEditModalBtn');
-    const cancelEditBtn = document.getElementById('cancelEditBtn');
 
+    const dashboardSection = document.getElementById('dashboardSection');
+    const crudSection = document.getElementById('crudSection');
+
+    // Dashboard Refs
+    const dashMetric = document.getElementById('dashMetric');
+    const dashChartMode = document.getElementById('dashChartMode');
+    const dashTargetPct = document.getElementById('dashTargetPct');
+    const refreshDashBtn = document.getElementById('refreshDashBtn');
+    const dashProgMount = document.getElementById('dashProgMount');
+    const statTagihan = document.getElementById('statTagihan');
+    const statTagihanSub = document.getElementById('statTagihanSub');
+    const statTerbayar = document.getElementById('statTerbayar');
+    const statTerbayarSub = document.getElementById('statTerbayarSub');
+    const statSisa = document.getElementById('statSisa');
+    const statSisaSub = document.getElementById('statSisaSub');
+    const statCount = document.getElementById('statCount');
+    const statCountSub = document.getElementById('statCountSub');
+    const dSearch = document.getElementById('dSearch');
+    const dBrand = document.getElementById('dBrand');
+    const dStatus = document.getElementById('dStatus');
+    const dJk = document.getElementById('dJk');
+    const dTglDari = document.getElementById('dTglDari');
+    const dTglSampai = document.getElementById('dTglSampai');
+    const dDataset = document.getElementById('dDataset');
+    const resetDashFilterBtn = document.getElementById('resetDashFilterBtn');
+    const exportDashCsvBtn = document.getElementById('exportDashCsvBtn');
+    const dashHead = document.getElementById('dashHead');
+    const dashBody = document.getElementById('dashBody');
+    const dashPager = document.getElementById('dashPager');
+
+    // CRUD & Quick Pay Refs
     const quickSearchTitle = document.getElementById('quickSearchTitle');
     const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const quickPayBody = document.getElementById('quickPayBody');
@@ -937,96 +1039,93 @@
     const resetSearchBtn = document.getElementById('resetSearchBtn');
     const searchResultBox = document.getElementById('searchResultBox');
     const searchSuggestList = document.getElementById('searchSuggestList');
-    let suggestTimer = null;
-    let suggestItems = [];
-    let activeSuggestIdx = -1;
+    const quickPayAlert = document.getElementById('quickPayAlert');
     const quickPayForm = document.getElementById('quickPayForm');
     const qpNomorWa = document.getElementById('qp_nomor_wa');
     const qpNominal = document.getElementById('qp_nominal');
     const qpMetodeSelect = document.getElementById('qp_metode_pembayaran');
     const qpMetodeCustom = document.getElementById('qp_metode_custom');
+    const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
     const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
-    attachRibuanFormatter(qpNominal);
-    syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
 
+    const tableTitle = document.getElementById('tableTitle');
+    const alertBox = document.getElementById('alertBox');
+    const dataHead = document.getElementById('dataHead');
+    const dataBody = document.getElementById('dataBody');
+    const tablePager = document.getElementById('tablePager');
+    const toggleFormBtn = document.getElementById('toggleFormBtn');
+    const cancelFormBtn = document.getElementById('cancelFormBtn');
+    const addForm = document.getElementById('addForm');
+    const dynamicFields = document.getElementById('dynamicFields');
+    const reloadBtn = document.getElementById('reloadBtn');
+    const tableFilterInput = document.getElementById('tableFilterInput');
+    const schemaHint = document.getElementById('schemaHint');
+    const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const importCsvBtn = document.getElementById('importCsvBtn');
+    const importCsvInput = document.getElementById('importCsvInput');
+
+    const editModal = document.getElementById('editModal');
+    const editModalTitle = document.getElementById('editModalTitle');
+    const editModalAlert = document.getElementById('editModalAlert');
+    const editForm = document.getElementById('editForm');
+    const editFields = document.getElementById('editFields');
+    const closeEditModalBtn = document.getElementById('closeEditModalBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+    let authMode = 'login';
+    let suggestTimer = null;
+    let suggestItems = [];
+    let activeSuggestIdx = -1;
+
+    // Helpers
     function escapeHtml(val) {
       return String(val ?? '').replace(/[&<>"']/g, ch => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[ch]));
     }
-
-    const quickPayAlert = document.getElementById('quickPayAlert');
-
     function setAlert(type, msg) {
       alertBox.className = `alert ${type}`;
       alertBox.textContent = msg;
     }
-
     function setQuickPayAlert(type, msg) {
-      if (!quickPayAlert) return;
-      if (!msg) {
-        quickPayAlert.className = 'alert hidden';
-        quickPayAlert.textContent = '';
-        return;
-      }
+      if (!msg) { quickPayAlert.className = 'alert hidden'; quickPayAlert.textContent = ''; return; }
       quickPayAlert.className = `alert ${type}`;
       quickPayAlert.textContent = msg;
     }
-
     function normalizeWa(val) {
       let digits = String(val || '').replace(/\D/g, '');
       if (digits.startsWith('0')) digits = '62' + digits.slice(1);
       else if (digits.startsWith('8')) digits = '62' + digits;
       return digits;
     }
-
     function normalizeTimeHHMM(val) {
       const m = /^(\d{1,2}):(\d{2})/.exec(String(val || '').trim());
       if (!m) return String(val || '').trim();
-      const hh = parseInt(m[1], 10);
-      const mm = parseInt(m[2], 10);
+      const hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
       if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
       return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
     }
-
     function formatRibuan(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
       if (!digits) return '';
       return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
-
     function parseRibuanToNumber(val) {
       const digits = String(val ?? '').replace(/\D/g, '');
-      if (!digits) return NaN;
-      return Number(digits);
+      return digits ? Number(digits) : NaN;
     }
-
     function attachRibuanFormatter(inputEl) {
       if (!inputEl) return;
-      inputEl.addEventListener('input', () => {
-        inputEl.value = formatRibuan(inputEl.value);
-      });
-      if (inputEl.value) {
-        inputEl.value = formatRibuan(inputEl.value);
-      }
+      inputEl.addEventListener('input', () => { inputEl.value = formatRibuan(inputEl.value); });
+      if (inputEl.value) inputEl.value = formatRibuan(inputEl.value);
     }
-
     function syncMetodeSelectWithCustom(selectEl, customEl) {
       if (!selectEl || !customEl) return;
-      const toggleCustom = () => {
-        if (selectEl.value === '__LAINNYA__') {
-          customEl.classList.remove('hidden');
-          customEl.focus();
-        } else {
-          customEl.classList.add('hidden');
-          customEl.value = '';
-        }
-      };
-      selectEl.addEventListener('change', toggleCustom);
+      selectEl.addEventListener('change', () => {
+        if (selectEl.value === '__LAINNYA__') { customEl.classList.remove('hidden'); customEl.focus(); }
+        else { customEl.classList.add('hidden'); customEl.value = ''; }
+      });
       customEl.addEventListener('input', () => {
         const typed = customEl.value.trim();
         if (!typed) return;
@@ -1040,58 +1139,366 @@
         customOpt.textContent = typed;
       });
     }
-
     function parseNikInfo(rawNik) {
       const nik = String(rawNik || '').replace(/\D/g, '');
       if (nik.length !== 16) return null;
-
       let dd = parseInt(nik.slice(6, 8), 10);
       const mm = parseInt(nik.slice(8, 10), 10);
       const yy = parseInt(nik.slice(10, 12), 10);
-
       let jenisKelamin = 'L';
-      if (dd > 40) {
-        jenisKelamin = 'P';
-        dd -= 40;
-      }
-
+      if (dd > 40) { jenisKelamin = 'P'; dd -= 40; }
       if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
-
       const today = new Date();
-      const curYY = today.getFullYear() % 100;
-      const year = (yy <= curYY ? 2000 : 1900) + yy;
+      const year = (yy <= (today.getFullYear() % 100) ? 2000 : 1900) + yy;
       const dob = new Date(year, mm - 1, dd);
-
-      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) {
-        return null;
-      }
-
+      if (dob.getFullYear() !== year || dob.getMonth() !== (mm - 1) || dob.getDate() !== dd) return null;
       let usia = today.getFullYear() - year;
-      const mDiff = today.getMonth() - (mm - 1);
-      if (mDiff < 0 || (mDiff === 0 && today.getDate() < dd)) {
-        usia--;
-      }
-
-      if (usia < 0 || usia > 120) return null;
-      return { jenisKelamin, usia };
+      if (today.getMonth() < (mm - 1) || (today.getMonth() === (mm - 1) && today.getDate() < dd)) usia--;
+      return (usia >= 0 && usia <= 120) ? { jenisKelamin, usia } : null;
+    }
+    function toIsoDate(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      return '';
+    }
+    function withinDateRange(iso, dari, sampai) {
+      if (!dari && !sampai) return true;
+      if (!iso) return false;
+      if (dari && iso < dari) return false;
+      if (sampai && iso > sampai) return false;
+      return true;
+    }
+    function badgeStatus(st) {
+      const low = String(st || '').toLowerCase();
+      const cls = low === 'lunas' || low === 'aktif' ? 'lunas' : (low === 'batal' ? 'batal' : 'belum');
+      return `<span class="badge ${cls}">${escapeHtml(st || '-')}</span>`;
+    }
+    function renderPager(containerEl, state, onChange) {
+      const total = state.items.length;
+      if (!total) { containerEl.innerHTML = ''; return; }
+      const totalPages = Math.max(1, Math.ceil(total / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+      if (state.page < 1) state.page = 1;
+      const start = (state.page - 1) * state.size;
+      const end = Math.min(start + state.size, total);
+      containerEl.innerHTML = `
+        <div class="pager">
+          <div class="pager-left">
+            <span>Tampil</span>
+            <select data-pager-size>
+              ${PAGE_SIZES.map(n => `<option value="${n}" ${n === state.size ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+            <span>baris · Menampilkan <b>${start + 1}–${end}</b> dari <b>${total}</b> (Hal ${state.page}/${totalPages})</span>
+          </div>
+          <div class="pager-btns">
+            <button type="button" class="secondary btn-sm" data-pager-prev ${state.page <= 1 ? 'disabled' : ''}>‹ Prev</button>
+            <button type="button" class="secondary btn-sm" data-pager-next ${state.page >= totalPages ? 'disabled' : ''}>Next ›</button>
+          </div>
+        </div>
+      `;
+      containerEl.querySelector('[data-pager-size]').addEventListener('change', e => {
+        state.size = Number(e.target.value) || 10;
+        state.page = 1;
+        onChange();
+      });
+      containerEl.querySelector('[data-pager-prev]').addEventListener('click', () => {
+        if (state.page > 1) { state.page--; onChange(); }
+      });
+      containerEl.querySelector('[data-pager-next]').addEventListener('click', () => {
+        if (state.page < totalPages) { state.page++; onChange(); }
+      });
+    }
+    function formatPesanError(err, ctx = {}, prefix = 'Gagal') {
+      const raw = String((err && err.message) || err || '').trim();
+      const lower = raw.toLowerCase();
+      if (lower.includes('invalid login credentials')) return `${prefix}: Email atau password salah.`;
+      if (lower.includes('duplicate key') && lower.includes('nomor_wa')) return `${prefix}: Nomor WA sudah terdaftar (${ctx.nomor_wa || ''}).`;
+      if (lower.includes('duplicate key')) return `${prefix}: Data duplikat terdeteksi.`;
+      if (lower.includes('failed to fetch')) return `${prefix}: Koneksi jaringan terputus.`;
+      return `${prefix}: ${raw}`;
     }
 
+    attachRibuanFormatter(qpNominal);
+    syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
+
+    // Navigasi Tab
+    function aktifkanTab(tabName) {
+      currentTab = tabName;
+      navButtons.forEach(b => b.classList.toggle('active', b.dataset.table === tabName));
+      if (tabName === 'dashboard') {
+        dashboardSection.classList.remove('hidden');
+        crudSection.classList.add('hidden');
+        loadDashboardAll();
+      } else {
+        dashboardSection.classList.add('hidden');
+        crudSection.classList.remove('hidden');
+        currentTable = tabName;
+        updateSearchPanelForTable(tabName);
+        loadTableData(tabName);
+      }
+    }
+    navButtons.forEach(btn => btn.addEventListener('click', () => aktifkanTab(btn.dataset.table)));
+
+    // ================= DASHBOARD =================
+    async function loadDashboardAll() {
+      dashBody.innerHTML = `<tr><td colspan="6" class="empty">Mengambil data dari Supabase...</td></tr>`;
+      const [pelRes, webRes, trxRes, payRes] = await Promise.all([
+        db.from('pelanggan').select('*').order('id', { ascending: false }).limit(2000),
+        db.from('webinar').select('*').order('id', { ascending: false }).limit(1000),
+        db.from('transaksi').select('*').order('id', { ascending: false }).limit(2000),
+        db.from('pembayaran').select('*').order('id', { ascending: false }).limit(2000)
+      ]);
+      dashData.pelanggan = pelRes.data || [];
+      dashData.webinar = webRes.data || [];
+      dashData.transaksi = trxRes.data || [];
+      dashData.pembayaran = payRes.data || [];
+      populateDashBrands();
+      applyDashboardFilters();
+    }
+
+    function populateDashBrands() {
+      const cur = dBrand.value;
+      const defaults = ['Dokter Spesial', 'Dokter Dentist', 'Global Pain Academy', 'Klinik Ilmiah'];
+      const set = new Set(defaults);
+      dashData.webinar.forEach(w => { if (w.brand) set.add(String(w.brand).trim()); });
+      dBrand.innerHTML = `<option value="">Semua Brand</option>` +
+        Array.from(set).map(b => `<option value="${escapeHtml(b)}" ${cur === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
+    }
+
+    function applyDashboardFilters() {
+      const q = dSearch.value.trim().toLowerCase();
+      const brand = dBrand.value.trim().toLowerCase();
+      const status = dStatus.value.trim();
+      const jk = dJk.value.trim();
+      const dari = dTglDari.value;
+      const sampai = dTglSampai.value;
+      const dataset = dDataset.value;
+
+      const pelMap = new Map(dashData.pelanggan.map(p => [normalizeWa(p.nomor_wa), p]));
+      const webMap = new Map(dashData.webinar.map(w => [String(w.id), w]));
+
+      const enrichedTrx = dashData.transaksi.map(t => {
+        const wa = normalizeWa(t.nomor_wa);
+        const p = pelMap.get(wa) || {};
+        const w = webMap.get(String(t.webinar_id)) || {};
+        return {
+          ...t,
+          _nama: p.nama_lengkap_gelar || '-',
+          _jk: p.jenis_kelamin || '',
+          _kota: p.kota_domisili || '',
+          _brand: w.brand || '',
+          _judul: w.judul_panggilan || w.nama_webinar || (t.webinar_id ? `Webinar #${t.webinar_id}` : '-'),
+          _tglIso: toIsoDate(t.created_at)
+        };
+      });
+
+      const filteredTrx = enrichedTrx.filter(t => {
+        if (brand && String(t._brand).toLowerCase() !== brand) return false;
+        if (status && String(t.status || '') !== status) return false;
+        if (jk && String(t._jk || '') !== jk) return false;
+        if (!withinDateRange(t._tglIso, dari, sampai)) return false;
+        if (q) {
+          const hay = [t.id, t.nomor_wa, t._nama, t._brand, t._judul, t._kota, t.keterangan].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const filteredPel = dashData.pelanggan.filter(p => {
+        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
+        if (!withinDateRange(toIsoDate(p.created_at), dari, sampai)) return false;
+        if (q) {
+          const hay = [p.id, p.nomor_wa, p.nik, p.nama_lengkap_gelar, p.kota_domisili, p.asal_instansi, p.label_profesi].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const filteredPay = dashData.pembayaran.filter(pm => {
+        const wa = normalizeWa(pm.nomor_wa);
+        const p = pelMap.get(wa) || {};
+        if (jk && String(p.jenis_kelamin || '') !== jk) return false;
+        if (!withinDateRange(toIsoDate(pm.created_at), dari, sampai)) return false;
+        if (q) {
+          const hay = [pm.id, pm.nomor_wa, p.nama_lengkap_gelar, pm.metode_pembayaran, pm.status].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).map(pm => {
+        const p = pelMap.get(normalizeWa(pm.nomor_wa)) || {};
+        return { ...pm, _nama: p.nama_lengkap_gelar || '-', _tglIso: toIsoDate(pm.created_at) };
+      });
+
+      renderDashboardKPIs(filteredTrx);
+      if (dataset === 'pelanggan') dashPagerState.items = filteredPel;
+      else if (dataset === 'pembayaran') dashPagerState.items = filteredPay;
+      else dashPagerState.items = filteredTrx;
+      dashPagerState.page = 1;
+      renderDashboardTable();
+    }
+
+    function renderDashboardKPIs(filteredTrx) {
+      let totTagihan = 0, totTerbayar = 0, totSisa = 0, cLunas = 0, cBelum = 0, cAktif = 0;
+      filteredTrx.forEach(t => {
+        if (String(t.status || '').toLowerCase() === 'batal') return;
+        cAktif++;
+        totTagihan += Number(t.total_tagihan || 0);
+        totTerbayar += Number(t.terbayar || 0);
+        totSisa += Number(t.sisa || 0);
+        if (String(t.status || '').toLowerCase() === 'lunas') cLunas++;
+        else cBelum++;
+      });
+
+      statTagihan.textContent = `Rp ${formatRibuan(totTagihan) || '0'}`;
+      statTagihanSub.textContent = `${cAktif} transaksi aktif`;
+      statTerbayar.textContent = `Rp ${formatRibuan(totTerbayar) || '0'}`;
+      statTerbayarSub.textContent = `${cLunas} transaksi lunas`;
+      statSisa.textContent = `Rp ${formatRibuan(totSisa) || '0'}`;
+      statSisaSub.textContent = `${cBelum} belum lunas`;
+      statCount.textContent = `${dashData.pelanggan.length} / ${dashData.webinar.length}`;
+      statCountSub.textContent = `Total ${dashData.pembayaran.length} baris pembayaran`;
+
+      const metric = dashMetric.value;
+      const mode = dashChartMode.value;
+      const targetPct = Math.max(1, Number(dashTargetPct.value || 100));
+
+      let rawPct = 100, label = 'Terbayar vs Tagihan';
+      let sub = `Rp ${formatRibuan(totTerbayar) || '0'} dari Rp ${formatRibuan(totTagihan) || '0'}`;
+      if (metric === 'trx') {
+        rawPct = cAktif > 0 ? Math.round((cLunas / cAktif) * 100) : 100;
+        label = 'Transaksi Lunas vs Aktif';
+        sub = `${cLunas} Lunas dari ${cAktif} Transaksi Aktif`;
+      } else if (metric === 'custom_pct') {
+        const base = totTagihan > 0 ? (totTerbayar / totTagihan) * 100 : 100;
+        rawPct = Math.round((base / targetPct) * 100);
+        label = `Capaian Target (${targetPct}%)`;
+        sub = `Realisasi ${Math.round(base)}% dari target ${targetPct}%`;
+      } else {
+        rawPct = totTagihan > 0 ? Math.round((totTerbayar / totTagihan) * 100) : 100;
+      }
+
+      const clamped = Math.max(0, Math.min(100, rawPct));
+      const r = 34, circ = 2 * Math.PI * r, offset = circ - (clamped / 100) * circ;
+      const barHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:600;">${escapeHtml(label)} <small style="color:#6b7280;font-weight:400;">(${escapeHtml(sub)})</small></span>
+          <span class="dash-pct">${rawPct}%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${clamped}%"></div></div>
+      `;
+      const donutHtml = `
+        <div class="donut-row">
+          <svg width="86" height="86" viewBox="0 0 86 86">
+            <circle cx="43" cy="43" r="${r}" fill="none" stroke="#e5e7eb" stroke-width="9"></circle>
+            <circle cx="43" cy="43" r="${r}" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round"
+              stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 43 43)"></circle>
+            <text x="43" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${rawPct}%</text>
+          </svg>
+          <div>
+            <div style="font-size:14px;font-weight:700;">${escapeHtml(label)}</div>
+            <div style="font-size:13px;color:#6b7280;">${escapeHtml(sub)}</div>
+            <div style="font-size:12px;color:#047857;margin-top:4px;">Lunas: <b>${cLunas}</b> · Belum Lunas: <b>${cBelum}</b></div>
+          </div>
+        </div>
+      `;
+      dashProgMount.innerHTML = mode === 'donut' ? donutHtml : (mode === 'both' ? donutHtml + barHtml : barHtml);
+    }
+
+    function renderDashboardTable() {
+      const dataset = dDataset.value;
+      const items = dashPagerState.items;
+      if (!items.length) {
+        dashHead.innerHTML = `<tr><th>Info</th></tr>`;
+        dashBody.innerHTML = `<tr><td class="empty">Tidak ada data yang cocok dengan filter dashboard.</td></tr>`;
+        dashPager.innerHTML = '';
+        return;
+      }
+      const start = (dashPagerState.page - 1) * dashPagerState.size;
+      const rows = items.slice(start, start + dashPagerState.size);
+
+      if (dataset === 'pelanggan') {
+        dashHead.innerHTML = `<tr><th>Nama</th><th>No. WA</th><th>JK / Usia</th><th>Kota</th><th>Instansi</th><th>Profesi</th></tr>`;
+        dashBody.innerHTML = rows.map(p => `
+          <tr>
+            <td><strong>${escapeHtml(p.nama_lengkap_gelar || '-')}</strong></td>
+            <td>${escapeHtml(p.nomor_wa || '-')}</td>
+            <td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td>
+            <td>${escapeHtml(p.kota_domisili || '-')}</td>
+            <td>${escapeHtml(p.asal_instansi || '-')}</td>
+            <td>${escapeHtml(p.label_profesi || '-')}</td>
+          </tr>
+        `).join('');
+      } else if (dataset === 'pembayaran') {
+        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>No. WA</th><th>Nominal</th><th>Metode</th><th>Status</th></tr>`;
+        dashBody.innerHTML = rows.map(pm => `
+          <tr>
+            <td><strong>#${escapeHtml(pm.id)}</strong><br><small style="color:#6b7280">${escapeHtml(pm._tglIso || '-')}</small></td>
+            <td>${escapeHtml(pm._nama)}</td>
+            <td>${escapeHtml(pm.nomor_wa || '-')}</td>
+            <td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td>
+            <td>${escapeHtml(pm.metode_pembayaran || '-')}</td>
+            <td>${badgeStatus(pm.status || 'Aktif')}</td>
+          </tr>
+        `).join('');
+      } else {
+        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>Kegiatan</th><th>Tagihan</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr>`;
+        dashBody.innerHTML = rows.map(t => `
+          <tr>
+            <td><strong>#${escapeHtml(t.id)}</strong><br><small style="color:#6b7280">${escapeHtml(t._tglIso || '-')}</small></td>
+            <td><strong>${escapeHtml(t._nama)}</strong><br><small style="color:#6b7280">${escapeHtml(t.nomor_wa || '-')}</small></td>
+            <td>${escapeHtml(t._judul)}<br><small style="color:#6b7280">${escapeHtml(t._brand || '')}</small></td>
+            <td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td>
+            <td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td>
+            <td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td>
+            <td>${badgeStatus(t.status)}</td>
+          </tr>
+        `).join('');
+      }
+      renderPager(dashPager, dashPagerState, renderDashboardTable);
+    }
+
+    function exportDashboardCsv() {
+      const items = dashPagerState.items;
+      if (!items.length) return alert('Tidak ada data terfilter untuk diekspor.');
+      const dataset = dDataset.value;
+      const clean = v => {
+        const s = String(v ?? '');
+        return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      let headers, lines;
+      if (dataset === 'pelanggan') {
+        headers = ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi'];
+      } else if (dataset === 'pembayaran') {
+        headers = ['id', '_tglIso', 'nomor_wa', '_nama', 'nominal', 'metode_pembayaran', 'status'];
+      } else {
+        headers = ['id', '_tglIso', 'nomor_wa', '_nama', '_brand', '_judul', 'total_tagihan', 'terbayar', 'sisa', 'status', 'keterangan'];
+      }
+      lines = [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))];
+      triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\n') + '\n');
+    }
+
+    [dashMetric, dashChartMode, dashTargetPct, dBrand, dStatus, dJk, dTglDari, dTglSampai, dDataset].forEach(el => {
+      el.addEventListener('change', applyDashboardFilters);
+    });
+    dSearch.addEventListener('input', applyDashboardFilters);
+    dashTargetPct.addEventListener('input', applyDashboardFilters);
+    refreshDashBtn.addEventListener('click', loadDashboardAll);
+    exportDashCsvBtn.addEventListener('click', exportDashboardCsv);
+    resetDashFilterBtn.addEventListener('click', () => {
+      dSearch.value = ''; dBrand.value = ''; dStatus.value = ''; dJk.value = '';
+      dTglDari.value = ''; dTglSampai.value = ''; dDataset.value = 'transaksi';
+      dashMetric.value = 'nominal'; dashChartMode.value = 'bar'; dashTargetPct.value = '100';
+      applyDashboardFilters();
+    });
+
+    // ================= QUICK PAY & SEARCH =================
     function hideSuggestions() {
       searchSuggestList.classList.remove('show');
       searchSuggestList.innerHTML = '';
       suggestItems = [];
       activeSuggestIdx = -1;
     }
-
-    function updateActiveSuggest() {
-      const items = searchSuggestList.querySelectorAll('.suggest-item');
-      items.forEach((el, idx) => {
-        const isActive = idx === activeSuggestIdx;
-        el.classList.toggle('active', isActive);
-        if (isActive) el.scrollIntoView({ block: 'nearest' });
-      });
-    }
-
     function pilihPelangganUntukBayar(p) {
       hideSuggestions();
       searchPelangganInput.value = p.nama_lengkap_gelar || p.nomor_wa || '';
@@ -1100,7 +1507,7 @@
       searchResultBox.innerHTML = `
         <div class="pelanggan-info">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-            <strong>Pelanggan ditemukan (tidak perlu input ulang pelanggan):</strong>
+            <strong>Pelanggan ditemukan:</strong>
             <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
           </div>
           <div class="pelanggan-meta">
@@ -1108,591 +1515,129 @@
             <div><strong>No. WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
             <div><strong>NIK:</strong> ${escapeHtml(p.nik || '-')}</div>
             <div><strong>Profesi:</strong> ${escapeHtml(p.label_profesi || '-')}</div>
-            <div><strong>Instansi:</strong> ${escapeHtml(p.asal_instansi || '-')}</div>
-            <div><strong>Domisili:</strong> ${escapeHtml(p.kota_domisili || '-')}</div>
           </div>
         </div>
       `;
-      const editBtn = document.getElementById('editPelangganQuickBtn');
-      if (editBtn) {
-        editBtn.addEventListener('click', () => {
-          openEditModal('pelanggan', p);
-        });
-      }
+      document.getElementById('editPelangganQuickBtn').addEventListener('click', () => openEditModal('pelanggan', p));
     }
-
-    const SEARCH_CONFIG = {
-      pelanggan: {
-        title: 'Cari Pelanggan & Input Pembayaran Cepat',
-        placeholder: 'Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email...',
-        btnLabel: 'Cari Pelanggan',
-        columns: ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran']
-      },
-      webinar: {
-        title: 'Cari Data Webinar',
-        placeholder: 'Cari webinar berdasarkan Kode, Brand, Nama Webinar, atau Judul Panggilan...',
-        btnLabel: 'Cari Webinar',
-        columns: ['kode_webinar', 'brand', 'nama_webinar', 'judul_panggilan', 'tanggal_event']
-      },
-      transaksi: {
-        title: 'Cari Data Transaksi',
-        placeholder: 'Cari transaksi berdasarkan Kode Transaksi, Nomor WA, Status, atau Keterangan...',
-        btnLabel: 'Cari Transaksi',
-        columns: ['kode_transaksi', 'nomor_wa', 'status', 'keterangan']
-      },
-      pembayaran: {
-        title: 'Cari Data Pembayaran',
-        placeholder: 'Cari pembayaran berdasarkan Kode Bayar, Nomor WA, Metode, atau Status...',
-        btnLabel: 'Cari Pembayaran',
-        columns: ['kode_bayar', 'nomor_wa', 'metode_pembayaran', 'status']
-      }
-    };
-
     function updateSearchPanelForTable(tableName) {
       const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
-      if (quickSearchTitle) quickSearchTitle.textContent = cfg.title;
-      if (searchPelangganInput) {
-        searchPelangganInput.placeholder = cfg.placeholder;
-        searchPelangganInput.value = '';
-      }
-      if (searchPelangganBtn) searchPelangganBtn.textContent = cfg.btnLabel;
+      quickSearchTitle.textContent = cfg.title;
+      searchPelangganInput.placeholder = cfg.placeholder;
+      searchPelangganInput.value = '';
+      searchPelangganBtn.textContent = cfg.btnLabel;
       hideSuggestions();
       searchResultBox.innerHTML = '';
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
     }
-
     async function cariPelanggan() {
       const raw = searchPelangganInput.value.trim();
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
-      qpNomorWa.value = '';
-
       if (!raw) {
         searchResultBox.innerHTML = '';
-        if (currentTable !== 'pelanggan' && tableFilterInput) {
-          tableFilterInput.value = '';
-          applyTableFilter();
-        }
+        if (currentTable !== 'pelanggan') { tableFilterInput.value = ''; applyTableFilter(); }
         return;
       }
-
-      // Jika bukan tab pelanggan, pencarian menyesuaikan tabel aktif
       if (currentTable !== 'pelanggan') {
-        const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.webinar;
-        const safeRaw = raw.replace(/[%_,]/g, '');
-        const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
-        const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
-        if (currentTable !== 'webinar' && waNorm && waNorm !== safeRaw) {
-          filters.push(`nomor_wa.ilike.*${waNorm}*`);
-        }
-
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data di tabel <strong>${escapeHtml(currentTable)}</strong>...</div>`;
-        const { data, error } = await db
-          .from(currentTable)
-          .select('*')
-          .or(filters.join(','))
-          .order('id', { ascending: true })
-          .limit(200);
-
-        if (error) {
-          searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, `Gagal mencari data ${currentTable}`))}</div>`;
-          return;
-        }
-
-        const matches = data || [];
-        if (matches.length === 0) {
-          searchResultBox.innerHTML = `<div class="pelanggan-info warn">Tidak ada data di tabel <strong>${escapeHtml(currentTable)}</strong> yang cocok dengan "<strong>${escapeHtml(raw)}</strong>".</div>`;
-          renderRowsTable(currentTable, []);
-          return;
-        }
-
-        if (tableFilterInput) tableFilterInput.value = raw;
-        renderRowsTable(currentTable, matches);
-        searchResultBox.innerHTML = `<div class="pelanggan-info">Ditemukan <strong>${matches.length}</strong> baris di tabel <strong>${escapeHtml(currentTable)}</strong> untuk kata kunci "<strong>${escapeHtml(raw)}</strong>".</div>`;
-        setAlert('success', `Menampilkan ${matches.length} hasil pencarian pada tabel "${currentTable}".`);
+        tableFilterInput.value = raw;
+        applyTableFilter();
         return;
       }
-
-      searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data pelanggan...</div>`;
-      const waNorm = normalizeWa(raw);
+      const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
       const safeRaw = raw.replace(/[%_,]/g, '');
-      const safeWa = waNorm.replace(/[%_,]/g, '');
-
       const filters = [
         `nama_lengkap_gelar.ilike.*${safeRaw}*`,
         `nomor_wa.ilike.*${safeRaw}*`,
         `nik.ilike.*${safeRaw}*`,
         `email_plataran.ilike.*${safeRaw}*`
       ];
-      if (safeWa && safeWa !== safeRaw) {
-        filters.push(`nomor_wa.ilike.*${safeWa}*`);
-      }
-
-      const { data, error } = await db
-        .from('pelanggan')
-        .select('*')
-        .or(filters.join(','))
-        .limit(10);
-
+      if (waNorm && waNorm !== safeRaw) filters.push(`nomor_wa.ilike.*${waNorm}*`);
+      const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(10);
       if (error) {
-        searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, 'Gagal mencari pelanggan'))}</div>`;
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">${escapeHtml(formatPesanError(error, {}, 'Gagal mencari'))}</div>`;
         return;
       }
-
       const matches = data || [];
-      if (matches.length === 0) {
-        searchResultBox.innerHTML = `
-          <div class="pelanggan-info warn">
-            Pelanggan dengan kata kunci "<strong>${escapeHtml(raw)}</strong>" tidak ditemukan di tabel pelanggan.
-          </div>
-        `;
+      if (!matches.length) {
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Pelanggan "${escapeHtml(raw)}" tidak ditemukan.</div>`;
         return;
       }
-
-      if (matches.length === 1) {
-        pilihPelangganUntukBayar(matches[0]);
-        return;
-      }
-
-      searchResultBox.innerHTML = `
-        <div class="pelanggan-info">
-          <strong>Ditemukan ${matches.length} pelanggan. Pilih salah satu untuk input pembayaran:</strong>
-          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
-            ${matches.map((m, idx) => `
-              <button type="button" class="secondary" data-pick-idx="${idx}">
-                ${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `;
-
+      if (matches.length === 1) { pilihPelangganUntukBayar(matches[0]); return; }
+      searchResultBox.innerHTML = `<div class="pelanggan-info"><strong>Ditemukan ${matches.length} pelanggan:</strong>
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
+          ${matches.map((m, idx) => `<button type="button" class="secondary btn-sm" data-pick-idx="${idx}">${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})</button>`).join('')}
+        </div></div>`;
       searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = matches[Number(btn.dataset.pickIdx)];
-          pilihPelangganUntukBayar(item);
-        });
+        btn.addEventListener('click', () => pilihPelangganUntukBayar(matches[Number(btn.dataset.pickIdx)]));
       });
     }
 
-    function renderFormForTable(tableName, existingRows = []) {
-      dynamicFields.innerHTML = '';
-      const schema = TABLE_SCHEMAS[tableName];
-
-      if (schema && Array.isArray(schema.fields)) {
-        currentColumns = schema.fields.map(f => f.name);
-        schema.fields.forEach(field => {
-          const wrapper = document.createElement('div');
-          const reqMark = field.required ? ' <span class="req">*</span>' : '';
-          const reqAttr = field.required ? 'required' : '';
-          const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue !== undefined ? field.defaultValue : '');
-
-          if (field.type === 'select') {
-            const optsHtml = (field.options || [])
-              .map(opt => {
-                const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
-                return `<option value="${escapeHtml(opt.value)}" ${selected}>${escapeHtml(opt.label)}</option>`;
-              })
-              .join('');
-            wrapper.innerHTML = `
-              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
-              <select id="field_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" ${reqAttr}>
-                ${optsHtml}
-              </select>
-            `;
-          } else {
-            wrapper.innerHTML = `
-              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
-              <input
-                id="field_${escapeHtml(field.name)}"
-                name="${escapeHtml(field.name)}"
-                type="${escapeHtml(field.type || 'text')}"
-                value="${escapeHtml(initVal)}"
-                placeholder="${escapeHtml(field.placeholder || '')}"
-                ${reqAttr}
-              />
-            `;
-          }
-          dynamicFields.appendChild(wrapper);
-        });
-        schemaHint.textContent = `Form input tabel "${tableName}" sudah disesuaikan dengan kolom asli (${schema.fields.length} kolom input).`;
-        schema.fields.forEach(f => {
-          const el = document.getElementById(`field_${f.name}`);
-          if (!el) return;
-          if (f.type === 'number' && (f.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(f.name))) {
-            el.type = 'text';
-            el.setAttribute('inputmode', 'numeric');
-            attachRibuanFormatter(el);
-          }
-          if (f.name === 'metode_pembayaran' && el.tagName === 'SELECT') {
-            const customInput = document.createElement('input');
-            customInput.type = 'text';
-            customInput.id = `field_${f.name}_custom`;
-            customInput.className = 'hidden';
-            customInput.style.marginTop = '6px';
-            customInput.placeholder = 'Ketik metode pembayaran baru...';
-            el.parentElement.appendChild(customInput);
-            syncMetodeSelectWithCustom(el, customInput);
-          }
-          if (f.name === 'dicatat_oleh') {
-            el.value = currentUserEmail;
-            el.readOnly = true;
-          }
-        });
-
-        if (tableName === 'pelanggan') {
-          const nikInput = document.getElementById('field_nik');
-          const jkInput = document.getElementById('field_jenis_kelamin');
-          const usiaInput = document.getElementById('field_usia');
-          if (nikInput) {
-            nikInput.addEventListener('input', () => {
-              const info = parseNikInfo(nikInput.value);
-              if (info) {
-                if (jkInput) jkInput.value = info.jenisKelamin;
-                if (usiaInput) usiaInput.value = info.usia;
-              }
-            });
-          }
-        }
-        return;
-      }
-
-      let cols = [];
-      if (existingRows && existingRows.length > 0) {
-        cols = Object.keys(existingRows[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
-      }
-
-      currentColumns = cols;
-      cols.forEach(col => {
-        const wrapper = document.createElement('div');
-        wrapper.innerHTML = `
-          <label for="field_${escapeHtml(col)}">${escapeHtml(col)}</label>
-          <input id="field_${escapeHtml(col)}" name="${escapeHtml(col)}" type="text" placeholder="Isi ${escapeHtml(col)}" />
-        `;
-        dynamicFields.appendChild(wrapper);
-      });
-      schemaHint.textContent = '';
-    }
-
-    function renderRowsTable(tableName, rows) {
-      if (!rows || rows.length === 0) {
-        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)} (atau tidak cocok dengan filter).</td></tr>`;
-        return;
-      }
-
-      const headers = Object.keys(rows[0]);
-      dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
-      dataBody.innerHTML = rows.map((row, rowIdx) => `
-        <tr>
-          <td>
-            <div class="row-actions">
-              <button type="button" class="btn-sm btn-edit" data-edit-idx="${rowIdx}">Edit</button>
-              <button type="button" class="btn-sm btn-del" data-del-idx="${rowIdx}">Hapus</button>
-            </div>
-          </td>
-          ${headers.map(h => {
-            const val = row[h];
-            let text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
-            if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && text !== '') {
-              const formattedNum = formatRibuan(text);
-              if (formattedNum !== '') text = formattedNum;
-            }
-            return `<td>${escapeHtml(text)}</td>`;
-          }).join('')}
-        </tr>
-      `).join('');
-
-      dataBody.querySelectorAll('[data-edit-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.dataset.editIdx);
-          if (rows[idx]) openEditModal(tableName, rows[idx]);
-        });
-      });
-
-      dataBody.querySelectorAll('[data-del-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.dataset.delIdx);
-          if (rows[idx]) deleteRowRecord(tableName, rows[idx]);
-        });
-      });
-    }
-
-    function applyTableFilter() {
-      const q = String(tableFilterInput ? tableFilterInput.value : '').trim().toLowerCase();
-      if (!q) {
-        renderRowsTable(currentTable, currentRowsCache);
-        return;
-      }
-      const filtered = currentRowsCache.filter(row =>
-        Object.values(row).some(v =>
-          String(v !== null && typeof v === 'object' ? JSON.stringify(v) : (v ?? ''))
-            .toLowerCase()
-            .includes(q)
-        )
-      );
-      renderRowsTable(currentTable, filtered);
-    }
-
-    async function loadTableData(tableName) {
-      currentTable = tableName;
-      if (tableFilterInput) tableFilterInput.value = '';
-      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
-      tableTitle.textContent = `Data ${label}`;
-      addForm.classList.remove('show');
-      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
-      dataHead.innerHTML = '';
-      dataBody.innerHTML = `<tr><td colspan="5" class="empty">Memuat...</td></tr>`;
-
-      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(200);
-
-      if (error) {
-        setAlert('error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
-        dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
-        renderFormForTable(tableName, []);
-        return;
-      }
-
-      const rows = data || [];
-      currentRowsCache = rows;
-      renderFormForTable(tableName, rows);
-
-      if (rows.length === 0) {
-        setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
-        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)}.</td></tr>`;
-        return;
-      }
-
-      renderRowsTable(tableName, rows);
-      setAlert('success', `Menampilkan ${rows.length} baris dari tabel "${tableName}".`);
-    }
-
-    function setEditModalAlert(type, msg) {
-      if (!editModalAlert) return;
-      if (!msg) {
-        editModalAlert.className = 'alert hidden';
-        editModalAlert.textContent = '';
-        return;
-      }
-      editModalAlert.className = `alert ${type}`;
-      editModalAlert.textContent = msg;
-    }
-
-    function closeEditModal() {
-      editingRowData = null;
-      setEditModalAlert('', '');
-      editModal.classList.add('hidden');
-      editFields.innerHTML = '';
-    }
-
-    function openEditModal(tableName, row) {
-      editingRowData = row;
-      setEditModalAlert('', '');
-      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
-      editModalTitle.textContent = `Edit ${label} (ID: ${row.id ?? '-'})`;
-      editFields.innerHTML = '';
-
-      const schema = TABLE_SCHEMAS[tableName];
-      const editableCols = (schema && Array.isArray(schema.fields))
-        ? schema.fields.map(f => ({
-            name: f.name,
-            label: f.label,
-            type: f.type,
-            options: f.options || [],
-            required: false
-          }))
-        : Object.keys(row)
-            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
-            .map(k => ({ name: k, label: k, type: 'text', required: false }));
-
-      editableCols.forEach(field => {
-        const wrapper = document.createElement('div');
-        const rawVal = row[field.name];
-        const initVal = (rawVal !== null && typeof rawVal === 'object') ? JSON.stringify(rawVal) : (rawVal ?? '');
-
-        if (field.type === 'select') {
-          const opts = [...(field.options || [])];
-          if (initVal !== '' && !opts.some(o => o.value === String(initVal))) {
-            opts.unshift({ value: String(initVal), label: String(initVal) });
-          }
-          const optsHtml = opts
-            .map(opt => `<option value="${escapeHtml(opt.value)}" ${String(initVal) === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`)
-            .join('');
-          wrapper.innerHTML = `
-            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
-            <select id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}">${optsHtml}</select>
-          `;
-        } else {
-          const isCurr = field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name));
-          const displayVal = isCurr && initVal !== '' ? formatRibuan(initVal) : initVal;
-          wrapper.innerHTML = `
-            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
-            <input
-              id="edit_${escapeHtml(field.name)}"
-              name="${escapeHtml(field.name)}"
-              type="${isCurr ? 'text' : escapeHtml(field.type || 'text')}"
-              ${isCurr ? 'inputmode="numeric"' : ''}
-              value="${escapeHtml(displayVal)}"
-            />
-          `;
-        }
-        editFields.appendChild(wrapper);
-
-        if (field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name))) {
-          attachRibuanFormatter(document.getElementById(`edit_${field.name}`));
-        }
-      });
-
-      editModal.classList.remove('hidden');
-    }
-
-    async function deleteRowRecord(tableName, row) {
-      if (row.id === undefined || row.id === null) {
-        setAlert('error', 'Baris ini tidak memiliki kolom ID unik untuk dihapus.');
-        return;
-      }
-      const infoText = row.nama_lengkap_gelar || row.nama_webinar || row.nomor_wa || `ID ${row.id}`;
-
-      // Cek relasi sebelum menghapus pelanggan: tidak boleh dihapus jika sudah ada transaksi atau pembayaran
-      if (tableName === 'pelanggan' && row.nomor_wa) {
-        setAlert('info', `Memeriksa riwayat transaksi & pembayaran untuk "${infoText}"...`);
-        const waNorm = normalizeWa(row.nomor_wa);
-        const [trxRes, payRes] = await Promise.all([
-          db.from('transaksi').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm),
-          db.from('pembayaran').select('id', { count: 'exact', head: true }).eq('nomor_wa', waNorm)
-        ]);
-        const jmlTrx = trxRes.count || 0;
-        const jmlPay = payRes.count || 0;
-        if (jmlTrx > 0 || jmlPay > 0) {
-          const warnMsg = `Tidak dapat menghapus pelanggan "${infoText}" (${waNorm}) karena sudah memiliki ${jmlTrx} transaksi dan ${jmlPay} pembayaran terkait.`;
-          setAlert('error', warnMsg);
-          window.alert(warnMsg);
+    searchPelangganBtn.addEventListener('click', cariPelanggan);
+    toggleQuickPayBtn.addEventListener('click', () => {
+      quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none';
+    });
+    resetSearchBtn.addEventListener('click', () => {
+      searchPelangganInput.value = ''; hideSuggestions(); searchResultBox.innerHTML = '';
+      setQuickPayAlert('', ''); quickPayForm.classList.remove('show'); quickPayForm.reset();
+      tableFilterInput.value = ''; applyTableFilter();
+    });
+    bukaTabPembayaranBtn.addEventListener('click', () => aktifkanTab('pembayaran'));
+    searchPelangganInput.addEventListener('input', () => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(async () => {
+        const q = searchPelangganInput.value.trim();
+        if (q.length < 2) { hideSuggestions(); return; }
+        const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
+        const safeRaw = q.replace(/[%_,]/g, '');
+        const filters = cfg.columns.map(c => `${c}.ilike.*${safeRaw}*`);
+        const { data } = await db.from(currentTable).select('*').or(filters.join(',')).limit(6);
+        suggestItems = data || [];
+        if (!suggestItems.length) {
+          searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada data cocok</div>`;
+          searchSuggestList.classList.add('show');
           return;
         }
-      }
+        searchSuggestList.innerHTML = suggestItems.map((r, i) => `
+          <div class="suggest-item" data-s-idx="${i}">
+            <span class="suggest-name">${escapeHtml(r.nama_lengkap_gelar || r.nama_webinar || r.nomor_wa || '#' + r.id)}</span>
+            <span class="suggest-meta">${escapeHtml(r.nomor_wa || r.brand || r.status || '')}</span>
+          </div>
+        `).join('');
+        searchSuggestList.classList.add('show');
+        searchSuggestList.querySelectorAll('[data-s-idx]').forEach(el => {
+          el.addEventListener('mousedown', ev => {
+            ev.preventDefault();
+            const item = suggestItems[Number(el.dataset.sIdx)];
+            if (currentTable === 'pelanggan') pilihPelangganUntukBayar(item);
+            else {
+              hideSuggestions();
+              searchPelangganInput.value = item.nama_webinar || item.nomor_wa || '';
+              tableFilterInput.value = searchPelangganInput.value;
+              applyTableFilter();
+            }
+          });
+        });
+      }, 250);
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('.search-autocomplete')) hideSuggestions(); });
 
-      const ok = window.confirm(`Yakin ingin menghapus data "${infoText}" (ID: ${row.id}) dari tabel "${tableName}"?`);
-      if (!ok) return;
+    quickPayForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
+      if (buildErr) { setQuickPayAlert('error', buildErr); return; }
+      const { error } = await db.from('pembayaran').insert([payload]);
+      if (error) { setQuickPayAlert('error', formatPesanError(error, payload, 'Gagal menyimpan')); return; }
+      quickPayForm.reset();
+      qpNominal.value = '0';
+      qpDicatatOleh.value = currentUserEmail;
+      quickPayForm.classList.remove('show');
+      setQuickPayAlert('success', `Pembayaran untuk ${payload.nomor_wa} berhasil disimpan.`);
+      aktifkanTab('pembayaran');
+    });
 
-      setAlert('info', `Menghapus data ID ${row.id} dari tabel "${tableName}"...`);
-      const { error } = await db.from(tableName).delete().eq('id', row.id);
-      if (error) {
-        setAlert('error', formatPesanError(error, row, 'Gagal menghapus data'));
-        return;
-      }
-      await loadTableData(tableName);
-      setAlert('success', `Data ID ${row.id} berhasil dihapus dari tabel "${tableName}".`);
-    }
-
-    function aktifkanTab(tableName) {
-      currentTable = tableName;
-      navButtons.forEach(b => {
-        b.classList.toggle('active', b.dataset.table === tableName);
-      });
-      updateSearchPanelForTable(tableName);
-      loadTableData(tableName);
-    }
-
-    async function getNextGapId(tableName) {
-      const { data, error } = await db
-        .from(tableName)
-        .select('id')
-        .order('id', { ascending: true });
-
-      if (error || !Array.isArray(data)) {
-        return null;
-      }
-
-      const usedIds = new Set(
-        data
-          .map(r => Number(r.id))
-          .filter(n => Number.isInteger(n) && n >= 1)
-      );
-
-      let candidate = 1;
-      while (usedIds.has(candidate)) {
-        candidate++;
-      }
-      return candidate;
-    }
-
-    function formatPesanError(err, contextPayload = {}, prefix = 'Gagal menyimpan data') {
-      const rawMsg = String((err && err.message) || err || '').trim();
-      const lower = rawMsg.toLowerCase();
-      const waInfo = contextPayload && contextPayload.nomor_wa
-        ? ` (Nomor WA: ${contextPayload.nomor_wa})`
-        : '';
-
-      // Error Autentikasi (Login / Daftar / Reset Password)
-      if (lower.includes('email rate limit exceeded')) {
-        return `${prefix}: Batas pengiriman email tercapai (maksimal 2 email per jam di Supabase bawaan). Tunggu beberapa saat atau gunakan Custom SMTP.`;
-      }
-      if (lower.includes('invalid login credentials')) {
-        return `${prefix}: Email atau password salah. Silakan periksa kembali.`;
-      }
-      if (lower.includes('email not confirmed')) {
-        return `${prefix}: Email Anda belum dikonfirmasi. Silakan cek kotak masuk atau folder spam email Anda.`;
-      }
-      if (lower.includes('user already registered') || lower.includes('already been registered')) {
-        return `${prefix}: Email ini sudah terdaftar. Silakan langsung login atau gunakan fitur Lupa Password.`;
-      }
-      if (lower.includes('password should be at least')) {
-        return `${prefix}: Password terlalu pendek (minimal 6 karakter).`;
-      }
-      if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
-        return `${prefix}: Format email tidak valid.`;
-      }
-      if (lower.includes('jwt expired') || lower.includes('session not found') || lower.includes('invalid jwt')) {
-        return `${prefix}: Sesi login Anda sudah habis. Silakan login ulang.`;
-      }
-
-      // Error Database Supabase (Unique / Foreign Key / Not Null / Syntax / RLS)
-      if (rawMsg.includes('pelanggan_nomor_wa_key') || (lower.includes('duplicate key') && lower.includes('nomor_wa'))) {
-        return `${prefix}: Nomor WA tersebut sudah terdaftar di data pelanggan${waInfo}. Setiap nomor WA tidak boleh sama.`;
-      }
-      if (lower.includes('duplicate key') || lower.includes('unique constraint')) {
-        return `${prefix}: Data duplikat terdeteksi (ada nilai unik yang sudah pernah dipakai)${waInfo}.`;
-      }
-      if (lower.includes('violates foreign key constraint')) {
-        return `${prefix}: Data referensi tidak ditemukan atau tidak valid (cek relasi data seperti Nomor WA atau ID terkait)${waInfo}.`;
-      }
-      if (lower.includes('null value in column') || lower.includes('violates not-null constraint')) {
-        const colMatch = /column "([^"]+)"/.exec(rawMsg);
-        const colName = colMatch ? ` "${colMatch[1]}"` : '';
-        return `${prefix}: Kolom wajib${colName} belum diisi.`;
-      }
-      if (lower.includes('invalid input syntax for type integer') || lower.includes('invalid input syntax for type numeric') || lower.includes('invalid input syntax for type bigint')) {
-        return `${prefix}: Ada kolom angka yang diisi bukan angka valid.`;
-      }
-      if (lower.includes('invalid input syntax for type time')) {
-        return `${prefix}: Format jam bayar tidak valid (gunakan format JJ:MM).`;
-      }
-      if (lower.includes('invalid input syntax for type date') || lower.includes('invalid input syntax for type timestamp')) {
-        return `${prefix}: Format tanggal atau waktu tidak valid.`;
-      }
-      if (lower.includes('row-level security policy') || lower.includes('permission denied')) {
-        return `${prefix}: Akses ditolak oleh aturan keamanan database (RLS). Pastikan akun Anda sudah login dan memiliki izin.`;
-      }
-      if (lower.includes('does not exist')) {
-        return `${prefix}: Tabel atau kolom yang diakses tidak ditemukan di database.`;
-      }
-
-      // Error Jaringan / Server
-      if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('network request failed')) {
-        return `${prefix}: Koneksi jaringan terputus atau gagal terhubung ke server.`;
-      }
-      if (lower.includes('timeout') || lower.includes('timed out')) {
-        return `${prefix}: Waktu permintaan habis (server terlalu lama merespons). Silakan coba lagi.`;
-      }
-      if (lower.includes('too many requests')) {
-        return `${prefix}: Terlalu banyak permintaan dalam waktu singkat. Silakan tunggu sebentar lalu coba lagi.`;
-      }
-
-      return `${prefix}: Terjadi kendala pada sistem (${rawMsg}).`;
-    }
-
+    // ================= TABEL UTAMA CRUD =================
     function buildPayload(formEl, fields) {
       const formData = new FormData(formEl);
       const payload = {};
@@ -1700,917 +1645,290 @@
         const rawVal = formData.get(field.name);
         if (rawVal === null || String(rawVal).trim() === '') continue;
         let trimmed = String(rawVal).trim();
-
-        if (field.name === 'nomor_wa') {
-          trimmed = normalizeWa(trimmed);
-        } else if (field.name === 'nik') {
-          trimmed = trimmed.replace(/\D/g, '');
-        } else if (field.name === 'jam_bayar') {
-          trimmed = normalizeTimeHHMM(trimmed);
-        }
-
+        if (field.name === 'nomor_wa') trimmed = normalizeWa(trimmed);
+        else if (field.name === 'nik') trimmed = trimmed.replace(/\D/g, '');
+        else if (field.name === 'jam_bayar') trimmed = normalizeTimeHHMM(trimmed);
         if (field.name === 'metode_pembayaran' && trimmed === '__LAINNYA__') {
-          const customEl = formEl.id === 'quickPayForm'
-            ? document.getElementById('qp_metode_custom')
-            : document.getElementById(`field_${field.name}_custom`);
-          const customVal = customEl ? customEl.value.trim() : '';
-          if (!customVal) {
-            return { error: 'Silakan ketik nama metode pembayaran baru terlebih dahulu.' };
-          }
-          payload[field.name] = customVal;
+          const customEl = formEl.id === 'quickPayForm' ? qpMetodeCustom : document.getElementById(`field_${field.name}_custom`);
+          const cVal = customEl ? customEl.value.trim() : '';
+          if (!cVal) return { error: 'Ketik metode pembayaran baru terlebih dahulu.' };
+          payload[field.name] = cVal;
           continue;
         }
-
-        const isCurrencyOrNumber = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
-        if (isCurrencyOrNumber) {
+        const isNum = field.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(field.name);
+        if (isNum) {
           const num = parseRibuanToNumber(trimmed);
-          if (Number.isNaN(num)) {
-            return { error: `Kolom "${field.label}" harus berupa angka.` };
-          }
+          if (Number.isNaN(num)) return { error: `Kolom "${field.label}" harus berupa angka.` };
           payload[field.name] = num;
         } else {
           payload[field.name] = trimmed;
         }
       }
-      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) {
-        payload.dicatat_oleh = currentUserEmail;
-      }
+      if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) payload.dicatat_oleh = currentUserEmail;
       return { payload };
     }
 
-    toggleQuickPayBtn.addEventListener('click', () => {
-      const hidden = quickPayBody.style.display === 'none';
-      quickPayBody.style.display = hidden ? 'block' : 'none';
-    });
-
-    searchPelangganBtn.addEventListener('click', cariPelanggan);
-    searchPelangganInput.addEventListener('keydown', (e) => {
-      const isOpen = searchSuggestList.classList.contains('show') && suggestItems.length > 0;
-      if (e.key === 'ArrowDown' && isOpen) {
-        e.preventDefault();
-        activeSuggestIdx = (activeSuggestIdx + 1) % suggestItems.length;
-        updateActiveSuggest();
-        return;
-      }
-      if (e.key === 'ArrowUp' && isOpen) {
-        e.preventDefault();
-        activeSuggestIdx = activeSuggestIdx <= 0 ? suggestItems.length - 1 : activeSuggestIdx - 1;
-        updateActiveSuggest();
-        return;
-      }
-      if (e.key === 'Escape') {
-        hideSuggestions();
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        if (isOpen && activeSuggestIdx >= 0 && suggestItems[activeSuggestIdx]) {
-          pilihPelangganUntukBayar(suggestItems[activeSuggestIdx]);
+    function renderFormForTable(tableName) {
+      dynamicFields.innerHTML = '';
+      const schema = TABLE_SCHEMAS[tableName];
+      if (!schema) return;
+      schema.fields.forEach(field => {
+        const wrap = document.createElement('div');
+        const reqMark = field.required ? ' <span class="req">*</span>' : '';
+        const reqAttr = field.required ? 'required' : '';
+        const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue ?? '');
+        if (field.type === 'select') {
+          wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
+            <select id="field_${field.name}" name="${field.name}" ${reqAttr}>
+              ${(field.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(initVal) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+            </select>`;
         } else {
-          hideSuggestions();
-          cariPelanggan();
+          const isCurr = ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name);
+          wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
+            <input id="field_${field.name}" name="${field.name}" type="${isCurr ? 'text' : field.type}" ${isCurr ? 'inputmode="numeric"' : ''} value="${escapeHtml(initVal)}" placeholder="${escapeHtml(field.placeholder || '')}" ${reqAttr} />`;
         }
-      }
-    });
-
-    async function fetchSuggestions(raw) {
-      const q = String(raw || '').trim();
-      if (q.length < 2) {
-        hideSuggestions();
-        return;
-      }
-
-      const cfg = SEARCH_CONFIG[currentTable] || SEARCH_CONFIG.pelanggan;
-      const waNorm = normalizeWa(q);
-      const safeRaw = q.replace(/[%_,]/g, '');
-      const safeWa = waNorm.replace(/[%_,]/g, '');
-
-      const filters = cfg.columns.map(col => `${col}.ilike.*${safeRaw}*`);
-      if (currentTable !== 'webinar' && safeWa && safeWa !== safeRaw) {
-        filters.push(`nomor_wa.ilike.*${safeWa}*`);
-      }
-
-      const { data, error } = await db
-        .from(currentTable)
-        .select('*')
-        .or(filters.join(','))
-        .limit(8);
-
-      if (error) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">${escapeHtml(formatPesanError(error, {}, 'Gagal memuat rekomendasi'))}</div>`;
-        searchSuggestList.classList.add('show');
-        return;
-      }
-
-      suggestItems = data || [];
-      activeSuggestIdx = -1;
-      if (suggestItems.length === 0) {
-        searchSuggestList.innerHTML = `<div class="suggest-empty">Tidak ada data di tabel "${escapeHtml(currentTable)}" yang cocok dengan "${escapeHtml(q)}"</div>`;
-        searchSuggestList.classList.add('show');
-        return;
-      }
-
-      searchSuggestList.innerHTML = suggestItems.map((row, idx) => {
-        if (currentTable === 'pelanggan') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.nama_lengkap_gelar || '-')}</span>
-              <span class="suggest-meta">${escapeHtml(row.nomor_wa || '-')} • ${escapeHtml(row.label_profesi || '-')} • ${escapeHtml(row.kota_domisili || '-')}</span>
-            </div>
-          `;
-        } else if (currentTable === 'webinar') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.nama_webinar || row.kode_webinar || '-')}</span>
-              <span class="suggest-meta">${escapeHtml(row.kode_webinar || '-')} • ${escapeHtml(row.brand || '-')} • ${escapeHtml(row.tanggal_event || '-')}</span>
-            </div>
-          `;
-        } else if (currentTable === 'transaksi') {
-          return `
-            <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-              <span class="suggest-name">${escapeHtml(row.kode_transaksi || 'TRX')} (${escapeHtml(row.nomor_wa || '-')})</span>
-              <span class="suggest-meta">Status: ${escapeHtml(row.status || '-')} • Tagihan: ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</span>
-            </div>
-          `;
-        }
-        return `
-          <div class="suggest-item" role="option" data-suggest-idx="${idx}">
-            <span class="suggest-name">${escapeHtml(row.kode_bayar || 'PAY')} (${escapeHtml(row.nomor_wa || '-')})</span>
-            <span class="suggest-meta">Nominal: ${escapeHtml(formatRibuan(row.nominal || 0) || '0')} • ${escapeHtml(row.metode_pembayaran || '-')} • ${escapeHtml(row.status || '-')}</span>
-          </div>
-        `;
-      }).join('');
-      searchSuggestList.classList.add('show');
-
-      searchSuggestList.querySelectorAll('[data-suggest-idx]').forEach(el => {
-        el.addEventListener('mousedown', (ev) => {
-          ev.preventDefault();
-          const item = suggestItems[Number(el.dataset.suggestIdx)];
-          if (!item) return;
-          if (currentTable === 'pelanggan') {
-            pilihPelangganUntukBayar(item);
-          } else {
-            hideSuggestions();
-            const pickVal = item.nama_webinar || item.kode_transaksi || item.kode_bayar || item.nomor_wa || '';
-            searchPelangganInput.value = pickVal;
-            if (tableFilterInput) tableFilterInput.value = pickVal;
-            renderRowsTable(currentTable, [item]);
-            searchResultBox.innerHTML = `<div class="pelanggan-info">Menampilkan data terpilih dari tabel <strong>${escapeHtml(currentTable)}</strong> (ID: ${escapeHtml(item.id ?? '-')}).</div>`;
+        dynamicFields.appendChild(wrap);
+        const el = document.getElementById(`field_${field.name}`);
+        if (['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name)) attachRibuanFormatter(el);
+        if (field.name === 'dicatat_oleh') { el.value = currentUserEmail; el.readOnly = true; }
+      });
+      if (tableName === 'pelanggan') {
+        const nikEl = document.getElementById('field_nik');
+        if (nikEl) nikEl.addEventListener('input', () => {
+          const info = parseNikInfo(nikEl.value);
+          if (info) {
+            document.getElementById('field_jenis_kelamin').value = info.jenisKelamin;
+            document.getElementById('field_usia').value = info.usia;
           }
         });
-      });
+      }
+      schemaHint.textContent = `Form tabel "${tableName}" siap digunakan (${schema.fields.length} kolom).`;
     }
 
-    searchPelangganInput.addEventListener('input', () => {
-      clearTimeout(suggestTimer);
-      const val = searchPelangganInput.value;
-      suggestTimer = setTimeout(() => fetchSuggestions(val), 250);
-    });
-
-    searchPelangganInput.addEventListener('focus', () => {
-      if (searchPelangganInput.value.trim().length >= 2 && suggestItems.length > 0) {
-        searchSuggestList.classList.add('show');
-      }
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.search-autocomplete')) {
-        searchSuggestList.classList.remove('show');
-      }
-    });
-
-    resetSearchBtn.addEventListener('click', () => {
-      searchPelangganInput.value = '';
-      hideSuggestions();
-      searchResultBox.innerHTML = '';
-      setQuickPayAlert('', '');
-      quickPayForm.classList.remove('show');
-      quickPayForm.reset();
-      if (tableFilterInput) tableFilterInput.value = '';
-      renderRowsTable(currentTable, currentRowsCache);
-    });
-
-    bukaTabPembayaranBtn.addEventListener('click', () => {
-      aktifkanTab('pembayaran');
-    });
-
-    quickPayForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setQuickPayAlert('', '');
-      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
-      if (buildErr) {
-        setQuickPayAlert('error', buildErr);
-        setAlert('error', buildErr);
-        return;
-      }
-
-      if (!payload.nomor_wa) {
-        const msg = 'Nomor WA pelanggan belum terisi. Cari pelanggan terlebih dahulu.';
-        setQuickPayAlert('error', msg);
-        setAlert('error', msg);
-        return;
-      }
-
-      setQuickPayAlert('info', 'Menyimpan pembayaran ke Supabase...');
-      setAlert('info', 'Menyimpan pembayaran ke Supabase...');
-      const nextPayId = await getNextGapId('pembayaran');
-      if (nextPayId !== null && payload.id === undefined) {
-        payload.id = nextPayId;
-      }
-      let { error } = await db.from('pembayaran').insert([payload]);
-      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
-        const retryId = await getNextGapId('pembayaran');
-        if (retryId !== null) {
-          payload.id = retryId;
-          ({ error } = await db.from('pembayaran').insert([payload]));
-        }
-      }
-
-      if (error) {
-        const errMsg = formatPesanError(error, payload, 'Gagal menyimpan pembayaran');
-        setQuickPayAlert('error', errMsg);
-        setAlert('error', errMsg);
-        return;
-      }
-
-      quickPayForm.reset();
-      if (qpNominal) qpNominal.value = '0';
-      if (qpMetodeCustom) {
-        qpMetodeCustom.value = '';
-        qpMetodeCustom.classList.add('hidden');
-      }
-      if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
-      quickPayForm.classList.remove('show');
-      setQuickPayAlert('success', `Pembayaran untuk nomor WA ${payload.nomor_wa} berhasil disimpan ke tabel pembayaran.`);
-      searchResultBox.innerHTML = `
-        <div class="pelanggan-info">
-          Pembayaran untuk nomor WA <strong>${escapeHtml(payload.nomor_wa)}</strong> berhasil disimpan ke tabel <strong>pembayaran</strong>.
-        </div>
-      `;
-      aktifkanTab('pembayaran');
-      setAlert('success', `Pembayaran baru berhasil ditambahkan untuk ${payload.nomor_wa}.`);
-    });
-
-    navButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        aktifkanTab(btn.dataset.table);
-      });
-    });
-
-    toggleFormBtn.addEventListener('click', () => {
-      addForm.classList.toggle('show');
-    });
-
-    cancelFormBtn.addEventListener('click', () => {
+    async function loadTableData(tableName) {
+      currentTable = tableName;
+      tableFilterInput.value = '';
+      tableTitle.textContent = `Data ${TABLE_SCHEMAS[tableName]?.label || tableName}`;
       addForm.classList.remove('show');
-      addForm.reset();
-    });
-
-    reloadBtn.addEventListener('click', () => {
-      loadTableData(currentTable);
-    });
-
-    if (tableFilterInput) {
-      tableFilterInput.addEventListener('input', applyTableFilter);
+      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: false }).limit(1000);
+      if (error) {
+        setAlert('error', formatPesanError(error, {}, `Gagal memuat "${tableName}"`));
+        dataBody.innerHTML = `<tr><td class="empty">Terjadi kesalahan.</td></tr>`;
+        return;
+      }
+      currentRowsCache = data || [];
+      tablePagerState.items = currentRowsCache;
+      tablePagerState.page = 1;
+      renderFormForTable(tableName);
+      renderRowsTablePaged();
+      setAlert('success', `Menampilkan ${currentRowsCache.length} total baris dari tabel "${tableName}".`);
     }
 
+    function applyTableFilter() {
+      const q = tableFilterInput.value.trim().toLowerCase();
+      tablePagerState.items = !q ? currentRowsCache : currentRowsCache.filter(row =>
+        Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q))
+      );
+      tablePagerState.page = 1;
+      renderRowsTablePaged();
+    }
+
+    function renderRowsTablePaged() {
+      const items = tablePagerState.items;
+      if (!items.length) {
+        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
+        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(currentTable)}.</td></tr>`;
+        tablePager.innerHTML = '';
+        return;
+      }
+      const start = (tablePagerState.page - 1) * tablePagerState.size;
+      const rows = items.slice(start, start + tablePagerState.size);
+      const headers = Object.keys(rows[0]);
+      dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+      dataBody.innerHTML = rows.map((row, idx) => `
+        <tr>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button>
+              <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
+            </div>
+          </td>
+          ${headers.map(h => {
+            let val = row[h];
+            if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(h) && val !== null && val !== '') val = formatRibuan(val);
+            if (h === 'status') return `<td>${badgeStatus(val)}</td>`;
+            return `<td>${escapeHtml(val ?? '')}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+      dataBody.querySelectorAll('[data-edit-i]').forEach(btn => btn.addEventListener('click', () => openEditModal(currentTable, rows[Number(btn.dataset.editI)])));
+      dataBody.querySelectorAll('[data-del-i]').forEach(btn => btn.addEventListener('click', () => deleteRowRecord(currentTable, rows[Number(btn.dataset.delI)])));
+      renderPager(tablePager, tablePagerState, renderRowsTablePaged);
+    }
+
+    function openEditModal(tableName, row) {
+      editingRowData = row;
+      editModalAlert.classList.add('hidden');
+      editModalTitle.textContent = `Edit ${TABLE_SCHEMAS[tableName]?.label || tableName} (ID: ${row.id})`;
+      editFields.innerHTML = '';
+      (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
+        const wrap = document.createElement('div');
+        const val = row[f.name] ?? '';
+        if (f.type === 'select') {
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
+            <select id="edit_${f.name}" name="${f.name}">
+              ${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+            </select>`;
+        } else {
+          const isCurr = ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
+            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" />`;
+        }
+        editFields.appendChild(wrap);
+        if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
+      });
+      editModal.classList.remove('hidden');
+    }
+
+    function closeEditModal() { editModal.classList.add('hidden'); editingRowData = null; }
     closeEditModalBtn.addEventListener('click', closeEditModal);
     cancelEditBtn.addEventListener('click', closeEditModal);
-    editModal.addEventListener('click', (e) => {
-      if (e.target === editModal) closeEditModal();
-    });
 
-    editForm.addEventListener('submit', async (e) => {
+    editForm.addEventListener('submit', async e => {
       e.preventDefault();
-      if (!editingRowData || editingRowData.id === undefined || editingRowData.id === null) {
-        setEditModalAlert('error', 'Data yang diedit tidak memiliki ID valid.');
-        return;
-      }
-
-      const schema = TABLE_SCHEMAS[currentTable];
-      const fields = (schema && Array.isArray(schema.fields))
-        ? schema.fields
-        : Object.keys(editingRowData)
-            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
-            .map(k => ({ name: k, label: k, type: 'text' }));
-
-      const formData = new FormData(editForm);
-      const updatePayload = {};
-      for (const f of fields) {
-        const raw = formData.get(f.name);
-        if (raw === null) continue;
-        let val = String(raw).trim();
-        if (f.name === 'nomor_wa') val = normalizeWa(val);
-        else if (f.name === 'nik') val = val.replace(/\D/g, '');
-        else if (f.name === 'jam_bayar' && val !== '') val = normalizeTimeHHMM(val);
-
-        const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
-        if (isNum) {
-          if (val === '') {
-            updatePayload[f.name] = null;
-          } else {
-            const num = parseRibuanToNumber(val);
-            if (Number.isNaN(num)) {
-              setEditModalAlert('error', `Kolom "${f.label}" harus berupa angka.`);
-              return;
-            }
-            updatePayload[f.name] = num;
-          }
-        } else {
-          updatePayload[f.name] = val === '' ? null : val;
-        }
-      }
-
-      if (currentTable === 'transaksi') {
-        const tot = Number(updatePayload.total_tagihan ?? editingRowData.total_tagihan ?? 0);
-        const byr = Number(updatePayload.terbayar ?? editingRowData.terbayar ?? 0);
-        const ket = String(updatePayload.keterangan ?? editingRowData.keterangan ?? '').toLowerCase();
-        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
-        updatePayload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
-        if (updatePayload.status !== 'Batal') {
-          updatePayload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
-        }
-      }
-
-      updatePayload.updated_at = new Date().toISOString();
-      setEditModalAlert('info', 'Menyimpan perubahan ke Supabase...');
-      const { error } = await db
-        .from(currentTable)
-        .update(updatePayload)
-        .eq('id', editingRowData.id);
-
-      if (error) {
-        setEditModalAlert('error', formatPesanError(error, updatePayload, 'Gagal memperbarui data'));
-        return;
-      }
-
-      const editedId = editingRowData.id;
-      const editedTable = currentTable;
-      closeEditModal();
-      await loadTableData(editedTable);
-      setAlert('success', `Data ID ${editedId} pada tabel "${editedTable}" berhasil diperbarui.`);
-      if (editedTable === 'pelanggan' && searchPelangganInput.value.trim()) {
-        const { data: refreshed } = await db.from('pelanggan').select('*').eq('id', editedId).maybeSingle();
-        if (refreshed && searchResultBox.innerHTML.trim()) {
-          pilihPelangganUntukBayar(refreshed);
-        }
-      }
-    });
-
-    function setAuthMode(mode, msg, alertType = 'error') {
-          authMode = mode;
-          tabLoginBtn.classList.toggle('active', mode === 'login');
-          tabRegisterBtn.classList.toggle('active', mode === 'register');
-          tabForgotBtn.classList.toggle('active', mode === 'forgot');
-
-          if (mode === 'login') {
-            authTitle.textContent = 'Login Sistem Data Event';
-            authSubtitle.textContent = 'Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.';
-            passwordFieldGroup.classList.remove('hidden');
-            loginPassword.required = true;
-            loginPassword.autocomplete = 'current-password';
-            loginSubmitBtn.textContent = 'Masuk';
-            authHelperText.innerHTML = 'Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>';
-          } else if (mode === 'register') {
-            authTitle.textContent = 'Daftar Akun Baru';
-            authSubtitle.textContent = 'Buat akun baru untuk mengakses sistem data event.';
-            passwordFieldGroup.classList.remove('hidden');
-            loginPassword.required = true;
-            loginPassword.autocomplete = 'new-password';
-            loginSubmitBtn.textContent = 'Daftar Akun';
-            authHelperText.innerHTML = 'Sudah punya akun? <button id="goLoginLink" class="link-btn" type="button">Login di sini</button>';
-          } else {
-            authTitle.textContent = 'Lupa Password';
-            authSubtitle.textContent = 'Masukkan email akun untuk menerima tautan reset password.';
-            passwordFieldGroup.classList.add('hidden');
-            loginPassword.required = false;
-            loginPassword.value = '';
-            loginSubmitBtn.textContent = 'Kirim Link Reset';
-            authHelperText.innerHTML = 'Kembali ke <button id="goLoginLink" class="link-btn" type="button">Halaman Login</button>';
-          }
-
-          const goForgotLink = document.getElementById('goForgotLink');
-          const goLoginLink = document.getElementById('goLoginLink');
-          if (goForgotLink) goForgotLink.addEventListener('click', () => setAuthMode('forgot', ''));
-          if (goLoginLink) goLoginLink.addEventListener('click', () => setAuthMode('login', ''));
-
-          if (msg) {
-            loginAlert.className = 'alert ' + alertType;
-            loginAlert.textContent = msg;
-            loginAlert.classList.remove('hidden');
-          } else {
-            loginAlert.classList.add('hidden');
-          }
-        }
-
-        tabLoginBtn.addEventListener('click', () => setAuthMode('login', ''));
-        tabRegisterBtn.addEventListener('click', () => setAuthMode('register', ''));
-        tabForgotBtn.addEventListener('click', () => setAuthMode('forgot', ''));
-
-        function showLogin(msg, alertType = 'error') {
-          appView.classList.add('hidden');
-          loginView.classList.remove('hidden');
-          setAuthMode(authMode, msg, alertType);
-        }
-
-        async function showApp(session) {
-          let email = (session && session.user && session.user.email) ? session.user.email : '';
-          if (!email) {
-            const { data } = await db.auth.getUser();
-            email = (data && data.user && data.user.email) ? data.user.email : 'system';
-          }
-          currentUserEmail = email;
-          userEmailPill.textContent = currentUserEmail;
-          if (qpDicatatOleh) qpDicatatOleh.value = currentUserEmail;
-          loginView.classList.add('hidden');
-          appView.classList.remove('hidden');
-          loadTableData(currentTable);
-        }
-
-        loginForm.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          loginAlert.classList.add('hidden');
-          const emailVal = loginEmail.value.trim();
-          const passVal = loginPassword.value;
-
-          if (authMode === 'forgot') {
-            loginSubmitBtn.disabled = true;
-            loginSubmitBtn.textContent = 'Mengirim...';
-            const { error } = await db.auth.resetPasswordForEmail(emailVal, {
-              redirectTo: window.location.origin + window.location.pathname
-            });
-            loginSubmitBtn.disabled = false;
-            loginSubmitBtn.textContent = 'Kirim Link Reset';
-            if (error) {
-              showLogin(formatPesanError(error, {}, 'Gagal mengirim link reset'), 'error');
-            } else {
-              showLogin('Link reset password telah dikirim ke ' + emailVal + '. Cek kotak masuk atau folder spam.', 'success');
-            }
-            return;
-          }
-
-          if (authMode === 'register') {
-            loginSubmitBtn.disabled = true;
-            loginSubmitBtn.textContent = 'Mendaftarkan...';
-            const { data, error } = await db.auth.signUp({
-              email: emailVal,
-              password: passVal
-            });
-            loginSubmitBtn.disabled = false;
-            loginSubmitBtn.textContent = 'Daftar Akun';
-
-            if (error) {
-              showLogin(formatPesanError(error, {}, 'Pendaftaran gagal'), 'error');
-              return;
-            }
-
-            loginPassword.value = '';
-            if (data && data.session) {
-              showApp(data.session);
-            } else {
-              setAuthMode('login', 'Akun berhasil didaftarkan. Jika konfirmasi email aktif, silakan cek email lalu login.', 'success');
-            }
-            return;
-          }
-
-          loginSubmitBtn.disabled = true;
-          loginSubmitBtn.textContent = 'Memeriksa...';
-
-          const { data, error } = await db.auth.signInWithPassword({
-            email: emailVal,
-            password: passVal
-          });
-
-          loginSubmitBtn.disabled = false;
-          loginSubmitBtn.textContent = 'Masuk';
-
-          if (error) {
-            showLogin(formatPesanError(error, {}, 'Login gagal'), 'error');
-            return;
-          }
-
-          loginPassword.value = '';
-          showApp(data.session);
-        });
-
-        logoutBtn.addEventListener('click', async () => {
-          await db.auth.signOut();
-          showLogin('');
-        });
-
-        async function initAuth() {
-          const { data: { session } } = await db.auth.getSession();
-          if (session) {
-            showApp(session);
-          } else {
-            showLogin('');
-          }
-        }
-
-        initAuth();
-
-
-    addForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const schema = TABLE_SCHEMAS[currentTable];
-      if (!schema || !Array.isArray(schema.fields)) return;
-
-      const { payload, error: buildErr } = buildPayload(addForm, schema.fields);
-      if (buildErr) {
-        setAlert('error', buildErr);
-        return;
-      }
-
-      if (Object.keys(payload).length === 0) {
-        setAlert('error', 'Isi minimal satu kolom terlebih dahulu.');
-        return;
-      }
-
+      if (!editingRowData) return;
+      const { payload, error: bErr } = buildPayload(editForm, TABLE_SCHEMAS[currentTable].fields);
+      if (bErr) { editModalAlert.className = 'alert error'; editModalAlert.textContent = bErr; editModalAlert.classList.remove('hidden'); return; }
       if (currentTable === 'transaksi') {
         const tot = Number(payload.total_tagihan || 0);
         const byr = Number(payload.terbayar || 0);
-        const ket = String(payload.keterangan || '').toLowerCase();
-        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
-        payload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
-        if (payload.status !== 'Batal') {
-          payload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
-        }
+        const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
+        payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+        if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
       }
-
-      setAlert('info', 'Menyimpan data ke Supabase...');
-      const nextGapId = await getNextGapId(currentTable);
-      if (nextGapId !== null && payload.id === undefined) {
-        payload.id = nextGapId;
-      }
-      let { error } = await db.from(currentTable).insert([payload]);
-      if (error && String(error.message || '').toLowerCase().includes('duplicate key') && payload.id !== undefined) {
-        const retryId = await getNextGapId(currentTable);
-        if (retryId !== null) {
-          payload.id = retryId;
-          ({ error } = await db.from(currentTable).insert([payload]));
-        }
-      }
-
-      if (error) {
-        setAlert('error', formatPesanError(error, payload));
-        return;
-      }
-
-      addForm.reset();
-      addForm.classList.remove('show');
-      await loadTableData(currentTable);
-      setAlert('success', `Data baru berhasil ditambahkan ke tabel "${currentTable}".`);
+      const { error } = await db.from(currentTable).update(payload).eq('id', editingRowData.id);
+      if (error) { editModalAlert.className = 'alert error'; editModalAlert.textContent = formatPesanError(error, payload); editModalAlert.classList.remove('hidden'); return; }
+      closeEditModal();
+      loadTableData(currentTable);
     });
 
-    const refreshDashBtn = document.getElementById('refreshDashBtn');
-    const toggleDashBtn = document.getElementById('toggleDashBtn');
-    const dashboardBody = document.getElementById('dashboardBody');
-    const statPelanggan = document.getElementById('statPelanggan');
-    const statPelangganSub = document.getElementById('statPelangganSub');
-    const statWebinar = document.getElementById('statWebinar');
-    const statWebinarSub = document.getElementById('statWebinarSub');
-    const statTransaksi = document.getElementById('statTransaksi');
-    const statTransaksiSub = document.getElementById('statTransaksiSub');
-    const statPembayaran = document.getElementById('statPembayaran');
-    const statPembayaranSub = document.getElementById('statPembayaranSub');
-
-    const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
-    const exportCsvBtn = document.getElementById('exportCsvBtn');
-    const importCsvBtn = document.getElementById('importCsvBtn');
-    const importCsvInput = document.getElementById('importCsvInput');
-
-    async function loadDashboardStats() {
-      try {
-        const [pelRes, webRes, trxRes, payRes] = await Promise.all([
-          db.from('pelanggan').select('*').limit(1000),
-          db.from('webinar').select('*').limit(1000),
-          db.from('transaksi').select('*').limit(1000),
-          db.from('pembayaran').select('*').limit(1000)
-        ]);
-
-        const pelRows = pelRes.data || [];
-        const webRows = webRes.data || [];
-        const trxRows = trxRes.data || [];
-        const payRows = payRes.data || [];
-
-        const profesiMap = {};
-        pelRows.forEach(p => {
-          const prof = p.label_profesi || 'Lainnya';
-          profesiMap[prof] = (profesiMap[prof] || 0) + 1;
-        });
-        const topProf = Object.entries(profesiMap).sort((a, b) => b[1] - a[1])[0];
-        if (statPelanggan) statPelanggan.textContent = String(pelRows.length);
-        if (statPelangganSub) {
-          statPelangganSub.textContent = topProf
-            ? `Terbanyak: ${topProf[0]} (${topProf[1]})`
-            : 'Belum ada data pelanggan';
-        }
-
-        const brandMap = {};
-        webRows.forEach(w => {
-          const br = w.brand || 'Tanpa Brand';
-          brandMap[br] = (brandMap[br] || 0) + 1;
-        });
-        if (statWebinar) statWebinar.textContent = String(webRows.length);
-        if (statWebinarSub) {
-          const brandSummary = Object.entries(brandMap).map(([k, v]) => `${k}: ${v}`).join(' • ');
-          statWebinarSub.textContent = brandSummary || 'Belum ada webinar';
-        }
-
-        let totalTagihan = 0;
-        let totalSisa = 0;
-        let lunasCount = 0;
-        trxRows.forEach(t => {
-          totalTagihan += Number(t.total_tagihan || 0);
-          totalSisa += Number(t.sisa || 0);
-          if (String(t.status || '').toLowerCase() === 'lunas') lunasCount++;
-        });
-        if (statTransaksi) statTransaksi.textContent = `${trxRows.length} Trx`;
-        if (statTransaksiSub) {
-          statTransaksiSub.textContent = `Tagihan: Rp ${formatRibuan(totalTagihan) || '0'} • Sisa: Rp ${formatRibuan(totalSisa) || '0'} • Lunas: ${lunasCount}`;
-        }
-
-        let aktifNominal = 0;
-        let aktifCount = 0;
-        payRows.forEach(pm => {
-          if (String(pm.status || 'Aktif').toLowerCase() !== 'batal') {
-            aktifNominal += Number(pm.nominal || 0);
-            aktifCount++;
-          }
-        });
-        if (statPembayaran) statPembayaran.textContent = `Rp ${formatRibuan(aktifNominal) || '0'}`;
-        if (statPembayaranSub) {
-          statPembayaranSub.textContent = `${aktifCount} pembayaran aktif dari ${payRows.length} total baris`;
-        }
-      } catch (_) {
-        // Abaikan jika dashboard gagal dihitung sebagian
-      }
+    async function deleteRowRecord(tableName, row) {
+      if (!window.confirm(`Yakin ingin menghapus data ID ${row.id} dari tabel "${tableName}"?`)) return;
+      const { error } = await db.from(tableName).delete().eq('id', row.id);
+      if (error) return setAlert('error', formatPesanError(error, row, 'Gagal menghapus'));
+      loadTableData(tableName);
     }
 
-    function getTabTemplateColumns(tableName) {
-      const schema = TABLE_SCHEMAS[tableName];
-      if (schema && Array.isArray(schema.fields)) {
-        return schema.fields.map(f => f.name);
+    addForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const { payload, error: bErr } = buildPayload(addForm, TABLE_SCHEMAS[currentTable].fields);
+      if (bErr) return setAlert('error', bErr);
+      if (currentTable === 'transaksi') {
+        const tot = Number(payload.total_tagihan || 0);
+        const byr = Number(payload.terbayar || 0);
+        const isFree = tot === 0 && String(payload.keterangan || '').toLowerCase().includes('free skp');
+        payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
+        if (payload.status !== 'Batal') payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
       }
-      if (currentRowsCache && currentRowsCache.length > 0) {
-        return Object.keys(currentRowsCache[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
-      }
-      return [];
-    }
+      const { error } = await db.from(currentTable).insert([payload]);
+      if (error) return setAlert('error', formatPesanError(error, payload, 'Gagal menambah'));
+      addForm.reset(); addForm.classList.remove('show');
+      loadTableData(currentTable);
+    });
 
-    function getSampleRowForTable(tableName) {
-      if (tableName === 'pelanggan') {
-        return {
-          nomor_wa: '6281234567890',
-          nik: '3507231108000001',
-          nama_lengkap_gelar: 'dr. Contoh Nama, Sp.PD',
-          nama_di_plataran: 'dr. Contoh Nama, Sp.PD',
-          email_plataran: 'contoh@email.com',
-          jenis_kelamin: 'L',
-          usia: '30',
-          kota_domisili: 'Malang',
-          asal_instansi: 'RSUD Kota Batu',
-          label_profesi: 'Dokter Spesialis',
-          jurusan_bidang_ilmu: 'Penyakit Dalam',
-          lead_source: 'WhatsApp',
-          dicatat_oleh: currentUserEmail
-        };
-      }
-      if (tableName === 'webinar') {
-        return {
-          brand: 'Dokter Spesial',
-          nama_webinar: 'Contoh Webinar Medis 2026',
-          tanggal_event: '2026-12-25',
-          judul_panggilan: 'Webinar Batch 1'
-        };
-      }
-      if (tableName === 'transaksi') {
-        return {
-          nomor_wa: '6281234567890',
-          webinar_id: '1',
-          total_tagihan: '150000',
-          terbayar: '0',
-          sisa: '150000',
-          status: 'Belum Lunas',
-          keterangan: 'Pendaftaran peserta',
-          dicatat_oleh: currentUserEmail
-        };
-      }
-      return {
-        nomor_wa: '6281234567890',
-        jam_bayar: '09:30',
-        nominal: '150000',
-        metode_pembayaran: 'QRIS',
-        status: 'Aktif',
-        dicatat_oleh: currentUserEmail
-      };
-    }
+    toggleFormBtn.addEventListener('click', () => addForm.classList.toggle('show'));
+    cancelFormBtn.addEventListener('click', () => { addForm.classList.remove('show'); addForm.reset(); });
+    reloadBtn.addEventListener('click', () => loadTableData(currentTable));
+    tableFilterInput.addEventListener('input', applyTableFilter);
 
-    function escapeCsvCell(val) {
-      const s = String(val === null || val === undefined ? '' : (typeof val === 'object' ? JSON.stringify(val) : val));
-      if (/[",\n\r;]/.test(s)) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }
-
+    // ================= CSV EXPORT / IMPORT =================
     function triggerCsvDownload(filename, csvText) {
       const blob = new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
-
-    function downloadTemplateCsv() {
-      const cols = getTabTemplateColumns(currentTable);
-      if (!cols.length) {
-        setAlert('error', `Template kolom untuk tabel "${currentTable}" tidak ditemukan.`);
-        return;
-      }
-      const sample = getSampleRowForTable(currentTable);
-      const headerLine = cols.map(escapeCsvCell).join(',');
-      const sampleLine = cols.map(c => escapeCsvCell(sample[c] ?? '')).join(',');
-      triggerCsvDownload(`template_${currentTable}.csv`, `${headerLine}\n${sampleLine}\n`);
-      setAlert('success', `Template CSV untuk tabel "${currentTable}" berhasil diunduh.`);
-    }
-
-    function exportCurrentTableCsv() {
-      const rows = currentRowsCache || [];
-      if (!rows.length) {
-        setAlert('error', `Tidak ada data pada tabel "${currentTable}" untuk diekspor.`);
-        return;
-      }
-      const headers = Object.keys(rows[0]);
-      const lines = [
-        headers.map(escapeCsvCell).join(','),
-        ...rows.map(r => headers.map(h => escapeCsvCell(r[h])).join(','))
-      ];
-      const stamp = new Date().toISOString().slice(0, 10);
-      triggerCsvDownload(`export_${currentTable}_${stamp}.csv`, lines.join('\n') + '\n');
-      setAlert('success', `Berhasil mengekspor ${rows.length} baris dari tabel "${currentTable}" ke CSV.`);
-    }
-
-    function parseCsvText(text) {
-      const rows = [];
-      let cur = [];
-      let field = '';
-      let inQuotes = false;
-      const srcText = String(text || '').replace(/^\uFEFF/, '');
-
-      const firstLine = srcText.split(/\r?\n/)[0] || '';
-      const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
-
-      for (let i = 0; i < srcText.length; i++) {
-        const ch = srcText[i];
-        const next = srcText[i + 1];
-        if (inQuotes) {
-          if (ch === '"' && next === '"') {
-            field += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            field += ch;
-          }
-        } else {
-          if (ch === '"') {
-            inQuotes = true;
-          } else if (ch === delim) {
-            cur.push(field);
-            field = '';
-          } else if (ch === '\r' && next === '\n') {
-            cur.push(field);
-            rows.push(cur);
-            cur = [];
-            field = '';
-            i++;
-          } else if (ch === '\n' || ch === '\r') {
-            cur.push(field);
-            rows.push(cur);
-            cur = [];
-            field = '';
-          } else {
-            field += ch;
-          }
-        }
-      }
-      if (field.length > 0 || cur.length > 0) {
-        cur.push(field);
-        rows.push(cur);
-      }
-      return rows.filter(r => r.some(cell => String(cell || '').trim() !== ''));
-    }
-
-    async function handleImportCsvFile(file) {
+    downloadTemplateBtn.addEventListener('click', () => {
+      const cols = TABLE_SCHEMAS[currentTable].fields.map(f => f.name);
+      triggerCsvDownload(`template_${currentTable}.csv`, cols.join(',') + '\n');
+    });
+    exportCsvBtn.addEventListener('click', () => {
+      if (!currentRowsCache.length) return setAlert('error', 'Tidak ada data untuk diekspor.');
+      const headers = Object.keys(currentRowsCache[0]);
+      const clean = v => { const s = String(v ?? ''); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      triggerCsvDownload(`export_${currentTable}.csv`, [headers.join(','), ...currentRowsCache.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
+    });
+    importCsvBtn.addEventListener('click', () => { importCsvInput.value = ''; importCsvInput.click(); });
+    importCsvInput.addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
-      setAlert('info', `Membaca file "${file.name}" untuk diimpor ke tabel "${currentTable}"...`);
-      const rawText = await file.text();
-      const parsed = parseCsvText(rawText);
-      if (parsed.length < 2) {
-        setAlert('error', 'File CSV kosong atau tidak memiliki baris data di bawah header.');
-        return;
-      }
-
-      const rawHeaders = parsed[0].map(h => String(h || '').trim());
-      const schema = TABLE_SCHEMAS[currentTable];
-      const allowedFields = schema && Array.isArray(schema.fields)
-        ? schema.fields
-        : rawHeaders.filter(h => !['id', 'created_at', 'updated_at'].includes(h)).map(h => ({ name: h, label: h, type: 'text' }));
-      const fieldMap = new Map(allowedFields.map(f => [f.name, f]));
-
-      const payloads = [];
-      for (let rIdx = 1; rIdx < parsed.length; rIdx++) {
-        const line = parsed[rIdx];
+      const lines = (await file.text()).replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return setAlert('error', 'File CSV kosong.');
+      const delim = lines[0].includes(';') ? ';' : ',';
+      const headers = lines[0].split(delim).map(h => h.replace(/^"|"$/g, '').trim());
+      const allowed = new Set(TABLE_SCHEMAS[currentTable].fields.map(f => f.name));
+      const payloads = lines.slice(1).map(line => {
+        const vals = line.split(delim).map(v => v.replace(/^"|"$/g, '').trim());
         const obj = {};
-        rawHeaders.forEach((colName, cIdx) => {
-          if (!fieldMap.has(colName)) return;
-          const f = fieldMap.get(colName);
-          let val = String(line[cIdx] ?? '').trim();
-          if (val === '') return;
-
-          if (f.name === 'nomor_wa') {
-            val = normalizeWa(val);
-          } else if (f.name === 'nik') {
-            val = val.replace(/\D/g, '');
-          } else if (f.name === 'jam_bayar') {
-            val = normalizeTimeHHMM(val);
-          }
-
-          const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa', 'webinar_id', 'usia'].includes(f.name);
-          if (isNum) {
-            const num = parseRibuanToNumber(val);
-            if (!Number.isNaN(num)) obj[f.name] = num;
-          } else {
-            obj[f.name] = val;
-          }
-        });
-
-        if (Object.keys(obj).length === 0) continue;
-        if (fieldMap.has('dicatat_oleh') && !obj.dicatat_oleh && currentUserEmail) {
-          obj.dicatat_oleh = currentUserEmail;
-        }
-        if (currentTable === 'transaksi') {
-          const tot = Number(obj.total_tagihan || 0);
-          const byr = Number(obj.terbayar || 0);
-          const ket = String(obj.keterangan || '').toLowerCase();
-          const isFreeSkp = (tot === 0 && ket.includes('free skp'));
-          obj.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
-          if (obj.status !== 'Batal') {
-            obj.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
-          }
-        }
-        payloads.push(obj);
-      }
-
-      if (payloads.length === 0) {
-        setAlert('error', 'Tidak ada baris valid yang sesuai dengan kolom tabel "' + currentTable + '".');
-        return;
-      }
-
-      setAlert('info', `Mengimpor ${payloads.length} baris ke tabel "${currentTable}"...`);
+        headers.forEach((h, i) => { if (allowed.has(h) && vals[i]) obj[h] = vals[i]; });
+        return obj;
+      }).filter(o => Object.keys(o).length > 0);
+      if (!payloads.length) return setAlert('error', 'Tidak ada baris valid.');
       const { error } = await db.from(currentTable).insert(payloads);
-      if (error) {
-        setAlert('error', formatPesanError(error, payloads[0], 'Gagal mengimpor data CSV'));
-        return;
+      if (error) return setAlert('error', formatPesanError(error, payloads[0], 'Gagal impor'));
+      loadTableData(currentTable);
+    });
+
+    // ================= AUTH =================
+    function setAuthMode(mode, msg, type = 'error') {
+      authMode = mode;
+      tabLoginBtn.classList.toggle('active', mode === 'login');
+      tabRegisterBtn.classList.toggle('active', mode === 'register');
+      tabForgotBtn.classList.toggle('active', mode === 'forgot');
+      passwordFieldGroup.classList.toggle('hidden', mode === 'forgot');
+      loginPassword.required = mode !== 'forgot';
+      authTitle.textContent = mode === 'login' ? 'Login Sistem Data Event' : (mode === 'register' ? 'Daftar Akun Baru' : 'Lupa Password');
+      loginSubmitBtn.textContent = mode === 'login' ? 'Masuk' : (mode === 'register' ? 'Daftar Akun' : 'Kirim Link Reset');
+      if (msg) { loginAlert.className = `alert ${type}`; loginAlert.textContent = msg; loginAlert.classList.remove('hidden'); }
+      else loginAlert.classList.add('hidden');
+    }
+    tabLoginBtn.addEventListener('click', () => setAuthMode('login'));
+    tabRegisterBtn.addEventListener('click', () => setAuthMode('register'));
+    tabForgotBtn.addEventListener('click', () => setAuthMode('forgot'));
+
+    async function showApp(session) {
+      currentUserEmail = session?.user?.email || 'system';
+      userEmailPill.textContent = currentUserEmail;
+      qpDicatatOleh.value = currentUserEmail;
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
+      aktifkanTab('dashboard');
+    }
+    loginForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const email = loginEmail.value.trim(), password = loginPassword.value;
+      if (authMode === 'forgot') {
+        const { error } = await db.auth.resetPasswordForEmail(email);
+        setAuthMode('forgot', error ? formatPesanError(error) : 'Link reset terkirim.', error ? 'error' : 'success');
+      } else if (authMode === 'register') {
+        const { data, error } = await db.auth.signUp({ email, password });
+        if (error) return setAuthMode('register', formatPesanError(error));
+        if (data?.session) showApp(data.session);
+        else setAuthMode('login', 'Akun terdaftar. Silakan cek email lalu login.', 'success');
+      } else {
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+        if (error) return setAuthMode('login', formatPesanError(error));
+        showApp(data.session);
       }
-
-      await loadTableData(currentTable);
-      await loadDashboardStats();
-      setAlert('success', `Berhasil mengimpor ${payloads.length} baris ke tabel "${currentTable}".`);
-    }
-
-    if (refreshDashBtn) refreshDashBtn.addEventListener('click', loadDashboardStats);
-    if (toggleDashBtn && dashboardBody) {
-      toggleDashBtn.addEventListener('click', () => {
-        const isHidden = dashboardBody.style.display === 'none';
-        dashboardBody.style.display = isHidden ? 'block' : 'none';
-      });
-    }
-    if (downloadTemplateBtn) downloadTemplateBtn.addEventListener('click', downloadTemplateCsv);
-    if (exportCsvBtn) exportCsvBtn.addEventListener('click', exportCurrentTableCsv);
-    if (importCsvBtn && importCsvInput) {
-      importCsvBtn.addEventListener('click', () => {
-        importCsvInput.value = '';
-        importCsvInput.click();
-      });
-      importCsvInput.addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (file) handleImportCsvFile(file);
-      });
-    }
-
-    const _origLoadTableData = loadTableData;
-    loadTableData = async function(tableName) {
-      await _origLoadTableData(tableName);
-      loadDashboardStats();
-    };
-
-    loadTableData(currentTable);
+    });
+    logoutBtn.addEventListener('click', async () => { await db.auth.signOut(); appView.classList.add('hidden'); loginView.classList.remove('hidden'); });
+    (async () => {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) showApp(session);
+    })();
   </script>
 </body>
 </html>
