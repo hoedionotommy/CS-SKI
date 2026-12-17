@@ -387,6 +387,63 @@
       text-decoration: underline;
     }
     .hidden { display: none !important; }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-edit {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      font-weight: 600;
+    }
+    .btn-edit:hover { background: #dbeafe; }
+    .btn-del {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      font-weight: 600;
+    }
+    .btn-del:hover { background: #fee2e2; }
+    .row-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 60;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+      border: 1px solid #e5e7eb;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 17px;
+      color: #111827;
+    }
   </style>
 </head>
 <body>
@@ -525,6 +582,12 @@
       <div class="toolbar">
         <h2 id="tableTitle">Data Pelanggan</h2>
         <div class="actions">
+          <input
+            id="tableFilterInput"
+            type="text"
+            placeholder="Filter data di tabel ini..."
+            style="width:220px;"
+          />
           <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
           <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
         </div>
@@ -549,6 +612,24 @@
       <p class="hint-note" id="schemaHint"></p>
     </section>
   </main>
+
+  <!-- Modal Edit Data -->
+  <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Edit Data</h3>
+        <button id="closeEditModalBtn" class="secondary btn-sm" type="button">Tutup</button>
+      </div>
+      <div id="editModalAlert" class="alert hidden"></div>
+      <form id="editForm">
+        <div id="editFields" class="form-grid"></div>
+        <div class="actions">
+          <button type="submit" class="primary">Update Data</button>
+          <button type="button" id="cancelEditBtn" class="secondary">Batal</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   </div>
 
@@ -708,6 +789,8 @@
     let currentTable = 'pelanggan';
     let currentColumns = [];
     let currentUserEmail = 'system';
+    let currentRowsCache = [];
+    let editingRowData = null;
 
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
@@ -738,7 +821,15 @@
     const addForm = document.getElementById('addForm');
     const dynamicFields = document.getElementById('dynamicFields');
     const reloadBtn = document.getElementById('reloadBtn');
+    const tableFilterInput = document.getElementById('tableFilterInput');
     const schemaHint = document.getElementById('schemaHint');
+    const editModal = document.getElementById('editModal');
+    const editModalTitle = document.getElementById('editModalTitle');
+    const editModalAlert = document.getElementById('editModalAlert');
+    const editForm = document.getElementById('editForm');
+    const editFields = document.getElementById('editFields');
+    const closeEditModalBtn = document.getElementById('closeEditModalBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
 
     const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const quickPayBody = document.getElementById('quickPayBody');
@@ -1094,38 +1185,23 @@
       schemaHint.textContent = '';
     }
 
-    async function loadTableData(tableName) {
-      currentTable = tableName;
-      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
-      tableTitle.textContent = `Data ${label}`;
-      addForm.classList.remove('show');
-      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
-      dataHead.innerHTML = '';
-      dataBody.innerHTML = `<tr><td colspan="5" class="empty">Memuat...</td></tr>`;
-
-      const { data, error } = await db.from(tableName).select('*').limit(100);
-
-      if (error) {
-        setAlert('error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
-        dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
-        renderFormForTable(tableName, []);
-        return;
-      }
-
-      const rows = data || [];
-      renderFormForTable(tableName, rows);
-
-      if (rows.length === 0) {
-        setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
+    function renderRowsTable(tableName, rows) {
+      if (!rows || rows.length === 0) {
         dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)}.</td></tr>`;
+        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)} (atau tidak cocok dengan filter).</td></tr>`;
         return;
       }
 
       const headers = Object.keys(rows[0]);
-      dataHead.innerHTML = `<tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
-      dataBody.innerHTML = rows.map(row => `
+      dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+      dataBody.innerHTML = rows.map((row, rowIdx) => `
         <tr>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="btn-sm btn-edit" data-edit-idx="${rowIdx}">Edit</button>
+              <button type="button" class="btn-sm btn-del" data-del-idx="${rowIdx}">Hapus</button>
+            </div>
+          </td>
           ${headers.map(h => {
             const val = row[h];
             let text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
@@ -1138,7 +1214,167 @@
         </tr>
       `).join('');
 
+      dataBody.querySelectorAll('[data-edit-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.editIdx);
+          if (rows[idx]) openEditModal(tableName, rows[idx]);
+        });
+      });
+
+      dataBody.querySelectorAll('[data-del-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.delIdx);
+          if (rows[idx]) deleteRowRecord(tableName, rows[idx]);
+        });
+      });
+    }
+
+    function applyTableFilter() {
+      const q = String(tableFilterInput ? tableFilterInput.value : '').trim().toLowerCase();
+      if (!q) {
+        renderRowsTable(currentTable, currentRowsCache);
+        return;
+      }
+      const filtered = currentRowsCache.filter(row =>
+        Object.values(row).some(v =>
+          String(v !== null && typeof v === 'object' ? JSON.stringify(v) : (v ?? ''))
+            .toLowerCase()
+            .includes(q)
+        )
+      );
+      renderRowsTable(currentTable, filtered);
+    }
+
+    async function loadTableData(tableName) {
+      currentTable = tableName;
+      if (tableFilterInput) tableFilterInput.value = '';
+      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
+      tableTitle.textContent = `Data ${label}`;
+      addForm.classList.remove('show');
+      setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
+      dataHead.innerHTML = '';
+      dataBody.innerHTML = `<tr><td colspan="5" class="empty">Memuat...</td></tr>`;
+
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(200);
+
+      if (error) {
+        setAlert('error', formatPesanError(error, {}, `Gagal memuat tabel "${tableName}"`));
+        dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
+        renderFormForTable(tableName, []);
+        return;
+      }
+
+      const rows = data || [];
+      currentRowsCache = rows;
+      renderFormForTable(tableName, rows);
+
+      if (rows.length === 0) {
+        setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
+        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
+        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)}.</td></tr>`;
+        return;
+      }
+
+      renderRowsTable(tableName, rows);
       setAlert('success', `Menampilkan ${rows.length} baris dari tabel "${tableName}".`);
+    }
+
+    function setEditModalAlert(type, msg) {
+      if (!editModalAlert) return;
+      if (!msg) {
+        editModalAlert.className = 'alert hidden';
+        editModalAlert.textContent = '';
+        return;
+      }
+      editModalAlert.className = `alert ${type}`;
+      editModalAlert.textContent = msg;
+    }
+
+    function closeEditModal() {
+      editingRowData = null;
+      setEditModalAlert('', '');
+      editModal.classList.add('hidden');
+      editFields.innerHTML = '';
+    }
+
+    function openEditModal(tableName, row) {
+      editingRowData = row;
+      setEditModalAlert('', '');
+      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
+      editModalTitle.textContent = `Edit ${label} (ID: ${row.id ?? '-'})`;
+      editFields.innerHTML = '';
+
+      const schema = TABLE_SCHEMAS[tableName];
+      const editableCols = (schema && Array.isArray(schema.fields))
+        ? schema.fields.map(f => ({
+            name: f.name,
+            label: f.label,
+            type: f.type,
+            options: f.options || [],
+            required: false
+          }))
+        : Object.keys(row)
+            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
+            .map(k => ({ name: k, label: k, type: 'text', required: false }));
+
+      editableCols.forEach(field => {
+        const wrapper = document.createElement('div');
+        const rawVal = row[field.name];
+        const initVal = (rawVal !== null && typeof rawVal === 'object') ? JSON.stringify(rawVal) : (rawVal ?? '');
+
+        if (field.type === 'select') {
+          const opts = [...(field.options || [])];
+          if (initVal !== '' && !opts.some(o => o.value === String(initVal))) {
+            opts.unshift({ value: String(initVal), label: String(initVal) });
+          }
+          const optsHtml = opts
+            .map(opt => `<option value="${escapeHtml(opt.value)}" ${String(initVal) === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`)
+            .join('');
+          wrapper.innerHTML = `
+            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
+            <select id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}">${optsHtml}</select>
+          `;
+        } else {
+          const isCurr = field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name));
+          const displayVal = isCurr && initVal !== '' ? formatRibuan(initVal) : initVal;
+          wrapper.innerHTML = `
+            <label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label>
+            <input
+              id="edit_${escapeHtml(field.name)}"
+              name="${escapeHtml(field.name)}"
+              type="${isCurr ? 'text' : escapeHtml(field.type || 'text')}"
+              ${isCurr ? 'inputmode="numeric"' : ''}
+              value="${escapeHtml(displayVal)}"
+            />
+          `;
+        }
+        editFields.appendChild(wrapper);
+
+        if (field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name))) {
+          attachRibuanFormatter(document.getElementById(`edit_${field.name}`));
+        }
+      });
+
+      editModal.classList.remove('hidden');
+    }
+
+    async function deleteRowRecord(tableName, row) {
+      if (row.id === undefined || row.id === null) {
+        setAlert('error', 'Baris ini tidak memiliki kolom ID unik untuk dihapus.');
+        return;
+      }
+      const infoText = row.nama_lengkap_gelar || row.nama_webinar || row.nomor_wa || `ID ${row.id}`;
+      const ok = window.confirm(`Yakin ingin menghapus data "${infoText}" (ID: ${row.id}) dari tabel "${tableName}"?`);
+      if (!ok) return;
+
+      setAlert('info', `Menghapus data ID ${row.id} dari tabel "${tableName}"...`);
+      const { error } = await db.from(tableName).delete().eq('id', row.id);
+      if (error) {
+        setAlert('error', formatPesanError(error, row, 'Gagal menghapus data'));
+        return;
+      }
+      await loadTableData(tableName);
+      setAlert('success', `Data ID ${row.id} berhasil dihapus dari tabel "${tableName}".`);
     }
 
     function aktifkanTab(tableName) {
@@ -1489,7 +1725,87 @@
     });
 
     reloadBtn.addEventListener('click', () => {
-      loadTableData(currentTable);
+      if (tableFilterInput) {
+      tableFilterInput.addEventListener('input', applyTableFilter);
+    }
+
+    closeEditModalBtn.addEventListener('click', closeEditModal);
+    cancelEditBtn.addEventListener('click', closeEditModal);
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!editingRowData || editingRowData.id === undefined || editingRowData.id === null) {
+        setEditModalAlert('error', 'Data yang diedit tidak memiliki ID valid.');
+        return;
+      }
+
+      const schema = TABLE_SCHEMAS[currentTable];
+      const fields = (schema && Array.isArray(schema.fields))
+        ? schema.fields
+        : Object.keys(editingRowData)
+            .filter(k => !['id', 'created_at', 'updated_at'].includes(k))
+            .map(k => ({ name: k, label: k, type: 'text' }));
+
+      const formData = new FormData(editForm);
+      const updatePayload = {};
+      for (const f of fields) {
+        const raw = formData.get(f.name);
+        if (raw === null) continue;
+        let val = String(raw).trim();
+        if (f.name === 'nomor_wa') val = normalizeWa(val);
+        else if (f.name === 'nik') val = val.replace(/\D/g, '');
+        else if (f.name === 'jam_bayar' && val !== '') val = normalizeTimeHHMM(val);
+
+        const isNum = f.type === 'number' || ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
+        if (isNum) {
+          if (val === '') {
+            updatePayload[f.name] = null;
+          } else {
+            const num = parseRibuanToNumber(val);
+            if (Number.isNaN(num)) {
+              setEditModalAlert('error', `Kolom "${f.label}" harus berupa angka.`);
+              return;
+            }
+            updatePayload[f.name] = num;
+          }
+        } else {
+          updatePayload[f.name] = val === '' ? null : val;
+        }
+      }
+
+      if (currentTable === 'transaksi') {
+        const tot = Number(updatePayload.total_tagihan ?? editingRowData.total_tagihan ?? 0);
+        const byr = Number(updatePayload.terbayar ?? editingRowData.terbayar ?? 0);
+        const ket = String(updatePayload.keterangan ?? editingRowData.keterangan ?? '').toLowerCase();
+        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
+        updatePayload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
+        if (updatePayload.status !== 'Batal') {
+          updatePayload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+        }
+      }
+
+      updatePayload.updated_at = new Date().toISOString();
+      setEditModalAlert('info', 'Menyimpan perubahan ke Supabase...');
+      const { error } = await db
+        .from(currentTable)
+        .update(updatePayload)
+        .eq('id', editingRowData.id);
+
+      if (error) {
+        setEditModalAlert('error', formatPesanError(error, updatePayload, 'Gagal memperbarui data'));
+        return;
+      }
+
+      const editedId = editingRowData.id;
+      closeEditModal();
+      await loadTableData(currentTable);
+      setAlert('success', `Data ID ${editedId} pada tabel "${currentTable}" berhasil diperbarui.`);
+    });
+
+    loadTableData(currentTable);
     });
 
     function setAuthMode(mode, msg, alertType = 'error') {
