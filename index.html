@@ -316,6 +316,12 @@
     .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .io-title { font-size: 12px; font-weight: 700; color: #374151; }
 
+    .new-webinar-box {
+      border: 1px dashed #059669; background: #f0fdf4; border-radius: 10px;
+      padding: 14px; margin-top: 10px;
+    }
+    .new-webinar-box h4 { margin: 0 0 10px; font-size: 13px; color: #047857; }
+    .new-webinar-box .form-grid { margin-bottom: 10px; }
     .page { display: none; }
     .page.active { display: block; }
 
@@ -516,6 +522,14 @@
               <div class="filter-chips" id="chips-pelanggan"></div>
               <div class="filter-info-row" id="info-pelanggan"></div>
 
+              <form id="addForm-pelanggan" class="form-box">
+                <div id="dynamicFields-pelanggan" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-pelanggan" class="secondary">Batal</button>
+                </div>
+              </form>
+
               <div class="io-bar">
                 <div class="io-group">
                   <span class="io-title">Ekspor / Impor Data:</span>
@@ -529,13 +543,6 @@
 
               <div id="alertBox-pelanggan" class="alert info">Memuat data...</div>
 
-              <form id="addForm-pelanggan" class="form-box">
-                <div id="dynamicFields-pelanggan" class="form-grid"></div>
-                <div class="actions">
-                  <button type="submit" class="primary">Simpan ke Supabase</button>
-                  <button type="button" id="cancelFormBtn-pelanggan" class="secondary">Batal</button>
-                </div>
-              </form>
 
               <div class="table-wrap">
                 <table>
@@ -580,6 +587,14 @@
               <div class="filter-chips" id="chips-webinar"></div>
               <div class="filter-info-row" id="info-webinar"></div>
 
+              <form id="addForm-webinar" class="form-box">
+                <div id="dynamicFields-webinar" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan ke Supabase</button>
+                  <button type="button" id="cancelFormBtn-webinar" class="secondary">Batal</button>
+                </div>
+              </form>
+
               <div class="io-bar">
                 <div class="io-group">
                   <span class="io-title">Ekspor / Impor Data:</span>
@@ -593,13 +608,6 @@
 
               <div id="alertBox-webinar" class="alert info">Memuat data...</div>
 
-              <form id="addForm-webinar" class="form-box">
-                <div id="dynamicFields-webinar" class="form-grid"></div>
-                <div class="actions">
-                  <button type="submit" class="primary">Simpan ke Supabase</button>
-                  <button type="button" id="cancelFormBtn-webinar" class="secondary">Batal</button>
-                </div>
-              </form>
 
               <div class="table-wrap">
                 <table>
@@ -645,6 +653,14 @@
               <div class="filter-chips" id="chips-tagihan"></div>
               <div class="filter-info-row" id="info-tagihan"></div>
 
+              <form id="addForm-tagihan" class="form-box">
+                <div id="dynamicFields-tagihan" class="form-grid"></div>
+                <div class="actions">
+                  <button type="submit" class="primary">Simpan Tagihan</button>
+                  <button type="button" id="cancelFormBtn-tagihan" class="secondary">Batal</button>
+                </div>
+              </form>
+
               <div class="io-bar">
                 <div class="io-group">
                   <span class="io-title">Ekspor / Impor Data:</span>
@@ -658,13 +674,6 @@
 
               <div id="alertBox-tagihan" class="alert info">Memuat data...</div>
 
-              <form id="addForm-tagihan" class="form-box">
-                <div id="dynamicFields-tagihan" class="form-grid"></div>
-                <div class="actions">
-                  <button type="submit" class="primary">Simpan Tagihan</button>
-                  <button type="button" id="cancelFormBtn-tagihan" class="secondary">Batal</button>
-                </div>
-              </form>
 
               <div class="table-wrap">
                 <table>
@@ -799,7 +808,7 @@
         tableName: 'transaksi',
         fields: [
           { name: 'nomor_wa', label: 'Pelanggan (Nomor WA)', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
-          { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: true, placeholder: 'ID angka webinar' },
+          { name: 'webinar_id', label: 'Webinar', type: 'webinar_select', required: true },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: true, defaultValue: '0', placeholder: 'contoh: 150000' },
           { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan (opsional)' },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
@@ -1603,6 +1612,85 @@
       });
     }
 
+    // ===== WEBINAR SELECT (pilih nama webinar / tambah baru dari form tagihan) =====
+    function webinarOptionsHtml(selectedId, withNew) {
+      let h = '<option value="">-- Pilih Webinar --</option>';
+      (rowsCache.webinar || []).forEach(w => {
+        const sel = String(w.id) === String(selectedId) ? 'selected' : '';
+        h += `<option value="${w.id}" ${sel}>${escapeHtml(w.nama_webinar || ('Webinar #' + w.id))}</option>`;
+      });
+      if (withNew) h += '<option value="__BARU__">+ Tambah webinar baru...</option>';
+      return h;
+    }
+    function setWebinarInfo(selId, infoId) {
+      const sel = document.getElementById(selId);
+      const info = document.getElementById(infoId);
+      if (!sel || !info) return;
+      const w = findWebinarById(sel.value);
+      if (!w) { info.classList.add('hidden'); info.innerHTML = ''; return; }
+      info.classList.remove('hidden');
+      info.innerHTML = `<strong>Brand:</strong> ${escapeHtml(w.brand || '-')} &nbsp;•&nbsp; <strong>Tanggal Mulai:</strong> ${escapeHtml(formatDateOnly(w.tanggal_mulai))} &nbsp;•&nbsp; <strong>Tanggal Selesai:</strong> ${escapeHtml(formatDateOnly(w.tanggal_selesai))}`;
+    }
+    function bindWebinarSelect(selId, infoId, boxId) {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      const box = boxId ? document.getElementById(boxId) : null;
+      sel.addEventListener('change', () => {
+        if (sel.value === '__BARU__') {
+          setWebinarInfo(selId, infoId);
+          if (box) box.classList.remove('hidden');
+        } else {
+          if (box) box.classList.add('hidden');
+          setWebinarInfo(selId, infoId);
+        }
+      });
+      setWebinarInfo(selId, infoId);
+    }
+    function resetWebinarUi() {
+      const info = document.getElementById('webinar-info-tagihan');
+      const box = document.getElementById('new-webinar-box');
+      if (info) { info.classList.add('hidden'); info.innerHTML = ''; }
+      if (box) box.classList.add('hidden');
+    }
+    function bindWebinarForm() {
+      bindWebinarSelect('field-tagihan-webinar_id', 'webinar-info-tagihan', 'new-webinar-box');
+      const box = document.getElementById('new-webinar-box');
+      if (!box) return;
+      document.getElementById('nw-save')?.addEventListener('click', saveNewWebinarInline);
+      document.getElementById('nw-cancel')?.addEventListener('click', () => {
+        box.classList.add('hidden');
+        const sel = document.getElementById('field-tagihan-webinar_id');
+        if (sel) sel.value = '';
+        setWebinarInfo('field-tagihan-webinar_id', 'webinar-info-tagihan');
+      });
+      // Enter di kolom webinar baru jangan submit form tagihan
+      box.querySelectorAll('input').forEach(inp => inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); saveNewWebinarInline(); }
+      }));
+    }
+    async function saveNewWebinarInline() {
+      const g = id => (document.getElementById(id)?.value || '').trim();
+      const alertEl = document.getElementById('nw-alert');
+      const showMsg = (type, msg) => { alertEl.className = `alert ${type}`; alertEl.textContent = msg; };
+      const payload = {
+        brand: g('nw-brand'), nama_webinar: g('nw-nama'),
+        tanggal_mulai: g('nw-mulai'), tanggal_selesai: g('nw-selesai'),
+        judul_panggilan: g('nw-judul')
+      };
+      if (Object.values(payload).some(v => !v)) { showMsg('error', 'Semua kolom webinar baru wajib diisi.'); return; }
+      if (payload.tanggal_selesai < payload.tanggal_mulai) { showMsg('error', 'Tanggal selesai tidak boleh sebelum tanggal mulai.'); return; }
+      showMsg('info', 'Menyimpan webinar...');
+      const { data, error } = await db.from('webinar').insert([payload]).select().single();
+      if (error) { showMsg('error', formatPesanError(error, payload, 'Gagal menyimpan webinar')); return; }
+      rowsCache.webinar = [...(rowsCache.webinar || []), data];
+      const sel = document.getElementById('field-tagihan-webinar_id');
+      if (sel) { sel.innerHTML = webinarOptionsHtml(data.id, true); sel.value = String(data.id); }
+      setWebinarInfo('field-tagihan-webinar_id', 'webinar-info-tagihan');
+      ['nw-brand', 'nw-nama', 'nw-mulai', 'nw-selesai', 'nw-judul'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      alertEl.className = 'alert hidden'; alertEl.textContent = '';
+      document.getElementById('new-webinar-box')?.classList.add('hidden');
+    }
+
     // ===== FORM DINAMIS =====
     function renderFormForTable(tableName) {
       const container = document.getElementById(`dynamicFields-${tableName}`);
@@ -1614,6 +1702,32 @@
         const reqMark = field.required ? ' <span class="req">*</span>' : '';
         const reqAttr = field.required ? 'required' : '';
         const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue !== undefined ? field.defaultValue : '');
+        if (field.type === 'webinar_select') {
+          wrapper.style.gridColumn = '1 / -1';
+          const brandOpts = (TABLE_SCHEMAS.webinar.fields[0].options || [])
+            .map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+          wrapper.innerHTML = `
+            <label for="field-tagihan-webinar_id">${escapeHtml(field.label)}${reqMark}</label>
+            <select id="field-tagihan-webinar_id" name="webinar_id" ${reqAttr}>${webinarOptionsHtml('', true)}</select>
+            <div id="webinar-info-tagihan" class="pelanggan-info hidden" style="margin:8px 0 0;"></div>
+            <div id="new-webinar-box" class="new-webinar-box hidden">
+              <h4>Tambah Webinar Baru</h4>
+              <div id="nw-alert" class="alert hidden"></div>
+              <div class="form-grid">
+                <div><label for="nw-brand">Brand <span class="req">*</span></label><select id="nw-brand">${brandOpts}</select></div>
+                <div><label for="nw-nama">Nama Webinar <span class="req">*</span></label><input id="nw-nama" type="text" placeholder="contoh: Update Nyeri Kronis 2026" /></div>
+                <div><label for="nw-judul">Judul Panggilan <span class="req">*</span></label><input id="nw-judul" type="text" placeholder="contoh: Nyeri Klinis" /></div>
+                <div><label for="nw-mulai">Tanggal Mulai <span class="req">*</span></label><input id="nw-mulai" type="date" /></div>
+                <div><label for="nw-selesai">Tanggal Selesai <span class="req">*</span></label><input id="nw-selesai" type="date" /></div>
+              </div>
+              <div class="actions">
+                <button type="button" id="nw-save" class="primary btn-sm">Simpan Webinar</button>
+                <button type="button" id="nw-cancel" class="secondary btn-sm">Batal</button>
+              </div>
+            </div>`;
+          container.appendChild(wrapper);
+          return;
+        }
         if (field.type === 'select') {
           const optsHtml = (field.options || []).map(opt => {
             const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
@@ -1639,6 +1753,7 @@
         }
         if (f.name === 'dicatat_oleh') { el.value = currentUserEmail; el.readOnly = true; }
       });
+      if (tableName === 'tagihan') bindWebinarForm();
       if (tableName === 'pelanggan') {
         const nikInput = document.getElementById(`field-pelanggan-nik`);
         const jkInput = document.getElementById(`field-pelanggan-jenis_kelamin`);
@@ -1710,7 +1825,10 @@
         const wrapper = document.createElement('div');
         const rawVal = row[field.name];
         const initVal = (rawVal !== null && typeof rawVal === 'object') ? JSON.stringify(rawVal) : (rawVal ?? '');
-        if (field.type === 'select') {
+        if (field.type === 'webinar_select') {
+          wrapper.style.gridColumn = '1 / -1';
+          wrapper.innerHTML = `<label for="edit_webinar_id">${escapeHtml(field.label)}</label><select id="edit_webinar_id" name="webinar_id">${webinarOptionsHtml(initVal, false)}</select><div id="edit-webinar-info" class="pelanggan-info hidden" style="margin:8px 0 0;"></div>`;
+        } else if (field.type === 'select') {
           const opts = [...(field.options || [])];
           if (initVal !== '' && !opts.some(o => o.value === String(initVal))) {
             opts.unshift({ value: String(initVal), label: String(initVal) });
@@ -1723,6 +1841,7 @@
           wrapper.innerHTML = `<label for="edit_${escapeHtml(field.name)}">${escapeHtml(field.label)}</label><input id="edit_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" type="${isCurr ? 'text' : escapeHtml(field.type || 'text')}" ${isCurr ? 'inputmode="numeric"' : ''} value="${escapeHtml(displayVal)}" />`;
         }
         editFields.appendChild(wrapper);
+        if (field.type === 'webinar_select') bindWebinarSelect('edit_webinar_id', 'edit-webinar-info', null);
         if (field.type === 'number' && (field.label.includes('(Rp)') || ['total_tagihan', 'nominal'].includes(field.name))) {
           attachRibuanFormatter(document.getElementById(`edit_${field.name}`));
         }
@@ -2067,6 +2186,7 @@
       if (toggleBtn && form) toggleBtn.addEventListener('click', () => form.classList.toggle('show'));
       if (cancelBtn && form) cancelBtn.addEventListener('click', () => {
         form.classList.remove('show'); form.reset();
+        if (tableName === 'tagihan') resetWebinarUi();
         // jangan buka otomatis lagi untuk kata kunci yang sama
         autoAdd[tableName].dismissed = keywordSearch[tableName] || '';
         autoAdd[tableName].open = false;
@@ -2075,6 +2195,10 @@
       if (form) form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const schema = TABLE_SCHEMAS[tableName];
+        if (tableName === 'tagihan') {
+          const wSel = document.getElementById('field-tagihan-webinar_id');
+          if (wSel && wSel.value === '__BARU__') { setAlert(tableName, 'error', 'Simpan webinar baru terlebih dahulu (tombol "Simpan Webinar"), atau pilih webinar yang sudah ada.'); return; }
+        }
         const { payload, error: buildErr } = buildPayload(form, schema.fields, tableName);
         if (buildErr) { setAlert(tableName, 'error', buildErr); return; }
         if (Object.keys(payload).length === 0) { setAlert(tableName, 'error', 'Isi minimal satu kolom.'); return; }
