@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Data Supabase</title>
+  <title>Sistem Data Event - Supabase</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -78,6 +78,60 @@
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
       margin-bottom: 20px;
     }
+    .quick-pay-card {
+      border-left: 4px solid #059669;
+    }
+    .quick-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .quick-header h2 {
+      margin: 0;
+      font-size: 17px;
+      color: #111827;
+    }
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .search-row input {
+      flex: 1;
+      min-width: 240px;
+    }
+    .pelanggan-info {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .pelanggan-info.warn {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+    .pelanggan-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pay-form-box {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 16px;
+      display: none;
+    }
+    .pay-form-box.show { display: block; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -205,7 +259,86 @@
   </header>
 
   <main class="container">
-    <div class="card">
+    <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
+    <section class="card quick-pay-card">
+      <div class="quick-header">
+        <h2>Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+        <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
+      </div>
+
+      <div id="quickPayBody">
+        <div class="search-row">
+          <input
+            id="searchPelangganInput"
+            type="text"
+            placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
+          />
+          <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
+          <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
+        </div>
+
+        <div id="searchResultBox"></div>
+
+        <form id="quickPayForm" class="pay-form-box">
+          <div class="form-grid">
+            <div>
+              <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
+              <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+            </div>
+            <div>
+              <label for="qp_kode_bayar">Kode Bayar</label>
+              <input id="qp_kode_bayar" name="kode_bayar" type="text" placeholder="contoh: PAY-001" />
+            </div>
+            <div>
+              <label for="qp_bayar_id">Bayar ID</label>
+              <input id="qp_bayar_id" name="bayar_id" type="text" placeholder="contoh: BYR-001" />
+            </div>
+            <div>
+              <label for="qp_transaksi_id">Transaksi ID</label>
+              <input id="qp_transaksi_id" name="transaksi_id" type="number" placeholder="ID angka transaksi" />
+            </div>
+            <div>
+              <label for="qp_jenis">Jenis</label>
+              <select id="qp_jenis" name="jenis">
+                <option value="DP">DP</option>
+                <option value="Cicilan">Cicilan</option>
+                <option value="Pelunasan">Pelunasan</option>
+              </select>
+            </div>
+            <div>
+              <label for="qp_jam_bayar">Jam Bayar</label>
+              <input id="qp_jam_bayar" name="jam_bayar" type="time" />
+            </div>
+            <div>
+              <label for="qp_nominal">Nominal (Rp)</label>
+              <input id="qp_nominal" name="nominal" type="number" value="0" min="0" placeholder="contoh: 150000" />
+            </div>
+            <div>
+              <label for="qp_metode_pembayaran">Metode Pembayaran</label>
+              <input id="qp_metode_pembayaran" name="metode_pembayaran" type="text" placeholder="contoh: QRIS / Transfer Bank" />
+            </div>
+            <div>
+              <label for="qp_status">Status</label>
+              <select id="qp_status" name="status">
+                <option value="Aktif">Aktif</option>
+                <option value="Batal">Batal</option>
+              </select>
+            </div>
+            <div>
+              <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" />
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary">Simpan Pembayaran</button>
+            <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Panel Tabel Utama -->
+    <section class="card">
       <div class="toolbar">
         <h2 id="tableTitle">Data Pelanggan</h2>
         <div class="actions">
@@ -231,7 +364,7 @@
         </table>
       </div>
       <p class="hint-note" id="schemaHint"></p>
-    </div>
+    </section>
   </main>
 
   <script>
@@ -243,7 +376,7 @@
       pelanggan: {
         label: 'Pelanggan',
         fields: [
-          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 081234567890' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
           { name: 'nik', label: 'NIK', type: 'text', required: false, placeholder: '16 digit NIK' },
           { name: 'nama_lengkap_gelar', label: 'Nama Lengkap & Gelar', type: 'text', required: true, placeholder: 'contoh: dr. Andi Wijaya, Sp.PD' },
           { name: 'nama_di_plataran', label: 'Nama di Plataran', type: 'text', required: false, placeholder: 'Nama sesuai akun Plataran Sehat' },
@@ -294,11 +427,11 @@
         label: 'Transaksi',
         fields: [
           { name: 'kode_transaksi', label: 'Kode Transaksi', type: 'text', required: false, placeholder: 'contoh: TRX-001' },
-          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 081234567890' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 6281234567890' },
           { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: false, placeholder: 'ID angka webinar' },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
           { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 0' },
-          { name: 'sisa', label: 'Sisa (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          { name: 'sisa', label: 'Sisa (Rp) - Otomatis', type: 'number', required: false, defaultValue: '0', placeholder: 'Dihitung otomatis' },
           {
             name: 'status',
             label: 'Status',
@@ -308,11 +441,10 @@
             options: [
               { value: 'Belum Lunas', label: 'Belum Lunas' },
               { value: 'Lunas', label: 'Lunas' },
-              { value: 'DP', label: 'DP' },
               { value: 'Batal', label: 'Batal' }
             ]
           },
-          { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan (opsional)' },
+          { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan / Free SKP (opsional)' },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       },
@@ -322,12 +454,33 @@
           { name: 'kode_bayar', label: 'Kode Bayar', type: 'text', required: false, placeholder: 'contoh: PAY-001' },
           { name: 'bayar_id', label: 'Bayar ID', type: 'text', required: false, placeholder: 'contoh: BYR-001' },
           { name: 'transaksi_id', label: 'Transaksi ID', type: 'number', required: false, placeholder: 'ID angka transaksi' },
-          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 081234567890' },
-          { name: 'jenis', label: 'Jenis', type: 'text', required: false, placeholder: 'contoh: DP / Pelunasan / Full' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 6281234567890' },
+          {
+            name: 'jenis',
+            label: 'Jenis',
+            type: 'select',
+            required: false,
+            defaultValue: 'DP',
+            options: [
+              { value: 'DP', label: 'DP' },
+              { value: 'Cicilan', label: 'Cicilan' },
+              { value: 'Pelunasan', label: 'Pelunasan' }
+            ]
+          },
           { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
           { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
           { name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'text', required: false, placeholder: 'contoh: QRIS / Transfer Bank' },
-          { name: 'status', label: 'Status', type: 'text', required: false, defaultValue: 'Aktif', placeholder: 'Aktif' },
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            required: false,
+            defaultValue: 'Aktif',
+            options: [
+              { value: 'Aktif', label: 'Aktif' },
+              { value: 'Batal', label: 'Batal' }
+            ]
+          },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
         ]
       }
@@ -348,9 +501,135 @@
     const reloadBtn = document.getElementById('reloadBtn');
     const schemaHint = document.getElementById('schemaHint');
 
+    const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
+    const quickPayBody = document.getElementById('quickPayBody');
+    const searchPelangganInput = document.getElementById('searchPelangganInput');
+    const searchPelangganBtn = document.getElementById('searchPelangganBtn');
+    const resetSearchBtn = document.getElementById('resetSearchBtn');
+    const searchResultBox = document.getElementById('searchResultBox');
+    const quickPayForm = document.getElementById('quickPayForm');
+    const qpNomorWa = document.getElementById('qp_nomor_wa');
+    const bukaTabPembayaranBtn = document.getElementById('bukaTabPembayaranBtn');
+
+    function escapeHtml(val) {
+      return String(val ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
     function setAlert(type, msg) {
       alertBox.className = `alert ${type}`;
       alertBox.textContent = msg;
+    }
+
+    function normalizeWa(val) {
+      let digits = String(val || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      else if (digits.startsWith('8')) digits = '62' + digits;
+      return digits;
+    }
+
+    function normalizeTimeHHMM(val) {
+      const m = /^(\d{1,2}):(\d{2})/.exec(String(val || '').trim());
+      if (!m) return String(val || '').trim();
+      const hh = parseInt(m[1], 10);
+      const mm = parseInt(m[2], 10);
+      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return String(val || '').trim();
+      return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+
+    function pilihPelangganUntukBayar(p) {
+      qpNomorWa.value = normalizeWa(p.nomor_wa || '');
+      quickPayForm.classList.add('show');
+      searchResultBox.innerHTML = `
+        <div class="pelanggan-info">
+          <strong>Pelanggan ditemukan (tidak perlu input ulang pelanggan):</strong>
+          <div class="pelanggan-meta">
+            <div><strong>Nama:</strong> ${escapeHtml(p.nama_lengkap_gelar || '-')}</div>
+            <div><strong>No. WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
+            <div><strong>NIK:</strong> ${escapeHtml(p.nik || '-')}</div>
+            <div><strong>Profesi:</strong> ${escapeHtml(p.label_profesi || '-')}</div>
+            <div><strong>Instansi:</strong> ${escapeHtml(p.asal_instansi || '-')}</div>
+            <div><strong>Domisili:</strong> ${escapeHtml(p.kota_domisili || '-')}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function cariPelanggan() {
+      const raw = searchPelangganInput.value.trim();
+      quickPayForm.classList.remove('show');
+      qpNomorWa.value = '';
+
+      if (!raw) {
+        searchResultBox.innerHTML = '';
+        return;
+      }
+
+      searchResultBox.innerHTML = `<div class="pelanggan-info warn">Mencari data pelanggan...</div>`;
+      const waNorm = normalizeWa(raw);
+      const safeRaw = raw.replace(/[%_,]/g, '');
+      const safeWa = waNorm.replace(/[%_,]/g, '');
+
+      const filters = [
+        `nama_lengkap_gelar.ilike.*${safeRaw}*`,
+        `nomor_wa.ilike.*${safeRaw}*`,
+        `nik.ilike.*${safeRaw}*`,
+        `email_plataran.ilike.*${safeRaw}*`
+      ];
+      if (safeWa && safeWa !== safeRaw) {
+        filters.push(`nomor_wa.ilike.*${safeWa}*`);
+      }
+
+      const { data, error } = await db
+        .from('pelanggan')
+        .select('*')
+        .or(filters.join(','))
+        .limit(10);
+
+      if (error) {
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn">Gagal mencari pelanggan: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      const matches = data || [];
+      if (matches.length === 0) {
+        searchResultBox.innerHTML = `
+          <div class="pelanggan-info warn">
+            Pelanggan dengan kata kunci "<strong>${escapeHtml(raw)}</strong>" tidak ditemukan di tabel pelanggan.
+          </div>
+        `;
+        return;
+      }
+
+      if (matches.length === 1) {
+        pilihPelangganUntukBayar(matches[0]);
+        return;
+      }
+
+      searchResultBox.innerHTML = `
+        <div class="pelanggan-info">
+          <strong>Ditemukan ${matches.length} pelanggan. Pilih salah satu untuk input pembayaran:</strong>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;">
+            ${matches.map((m, idx) => `
+              <button type="button" class="secondary" data-pick-idx="${idx}">
+                ${escapeHtml(m.nama_lengkap_gelar || '-')} (${escapeHtml(m.nomor_wa || '-')})
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      searchResultBox.querySelectorAll('[data-pick-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = matches[Number(btn.dataset.pickIdx)];
+          pilihPelangganUntukBayar(item);
+        });
+      });
     }
 
     function renderFormForTable(tableName, existingRows = []) {
@@ -369,24 +648,24 @@
             const optsHtml = (field.options || [])
               .map(opt => {
                 const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
-                return `<option value="${opt.value}" ${selected}>${opt.label}</option>`;
+                return `<option value="${escapeHtml(opt.value)}" ${selected}>${escapeHtml(opt.label)}</option>`;
               })
               .join('');
             wrapper.innerHTML = `
-              <label for="field_${field.name}">${field.label}${reqMark}</label>
-              <select id="field_${field.name}" name="${field.name}" ${reqAttr}>
+              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
+              <select id="field_${escapeHtml(field.name)}" name="${escapeHtml(field.name)}" ${reqAttr}>
                 ${optsHtml}
               </select>
             `;
           } else {
             wrapper.innerHTML = `
-              <label for="field_${field.name}">${field.label}${reqMark}</label>
+              <label for="field_${escapeHtml(field.name)}">${escapeHtml(field.label)}${reqMark}</label>
               <input
-                id="field_${field.name}"
-                name="${field.name}"
-                type="${field.type || 'text'}"
-                value="${initVal}"
-                placeholder="${field.placeholder || ''}"
+                id="field_${escapeHtml(field.name)}"
+                name="${escapeHtml(field.name)}"
+                type="${escapeHtml(field.type || 'text')}"
+                value="${escapeHtml(initVal)}"
+                placeholder="${escapeHtml(field.placeholder || '')}"
                 ${reqAttr}
               />
             `;
@@ -406,8 +685,8 @@
       cols.forEach(col => {
         const wrapper = document.createElement('div');
         wrapper.innerHTML = `
-          <label for="field_${col}">${col}</label>
-          <input id="field_${col}" name="${col}" type="text" placeholder="Isi ${col}" />
+          <label for="field_${escapeHtml(col)}">${escapeHtml(col)}</label>
+          <input id="field_${escapeHtml(col)}" name="${escapeHtml(col)}" type="text" placeholder="Isi ${escapeHtml(col)}" />
         `;
         dynamicFields.appendChild(wrapper);
       });
@@ -438,18 +717,18 @@
       if (rows.length === 0) {
         setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
         dataHead.innerHTML = `<tr><th>Info</th></tr>`;
-        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${tableName}.</td></tr>`;
+        dataBody.innerHTML = `<tr><td class="empty">Belum ada data pada tabel ${escapeHtml(tableName)}.</td></tr>`;
         return;
       }
 
       const headers = Object.keys(rows[0]);
-      dataHead.innerHTML = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+      dataHead.innerHTML = `<tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
       dataBody.innerHTML = rows.map(row => `
         <tr>
           ${headers.map(h => {
             const val = row[h];
             const text = (val !== null && typeof val === 'object') ? JSON.stringify(val) : (val ?? '');
-            return `<td>${String(text)}</td>`;
+            return `<td>${escapeHtml(text)}</td>`;
           }).join('')}
         </tr>
       `).join('');
@@ -457,11 +736,100 @@
       setAlert('success', `Menampilkan ${rows.length} baris dari tabel "${tableName}".`);
     }
 
+    function aktifkanTab(tableName) {
+      currentTable = tableName;
+      navButtons.forEach(b => {
+        b.classList.toggle('active', b.dataset.table === tableName);
+      });
+      loadTableData(tableName);
+    }
+
+    function buildPayload(formEl, fields) {
+      const formData = new FormData(formEl);
+      const payload = {};
+      for (const field of fields) {
+        const rawVal = formData.get(field.name);
+        if (rawVal === null || String(rawVal).trim() === '') continue;
+        let trimmed = String(rawVal).trim();
+
+        if (field.name === 'nomor_wa') {
+          trimmed = normalizeWa(trimmed);
+        } else if (field.name === 'jam_bayar') {
+          trimmed = normalizeTimeHHMM(trimmed);
+        }
+
+        if (field.type === 'number') {
+          const num = Number(trimmed);
+          if (Number.isNaN(num)) {
+            return { error: `Kolom "${field.label}" harus berupa angka.` };
+          }
+          payload[field.name] = num;
+        } else {
+          payload[field.name] = trimmed;
+        }
+      }
+      return { payload };
+    }
+
+    toggleQuickPayBtn.addEventListener('click', () => {
+      const hidden = quickPayBody.style.display === 'none';
+      quickPayBody.style.display = hidden ? 'block' : 'none';
+    });
+
+    searchPelangganBtn.addEventListener('click', cariPelanggan);
+    searchPelangganInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        cariPelanggan();
+      }
+    });
+
+    resetSearchBtn.addEventListener('click', () => {
+      searchPelangganInput.value = '';
+      searchResultBox.innerHTML = '';
+      quickPayForm.classList.remove('show');
+      quickPayForm.reset();
+    });
+
+    bukaTabPembayaranBtn.addEventListener('click', () => {
+      aktifkanTab('pembayaran');
+    });
+
+    quickPayForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { payload, error: buildErr } = buildPayload(quickPayForm, TABLE_SCHEMAS.pembayaran.fields);
+      if (buildErr) {
+        setAlert('error', buildErr);
+        return;
+      }
+
+      if (!payload.nomor_wa) {
+        setAlert('error', 'Nomor WA pelanggan belum terisi. Cari pelanggan terlebih dahulu.');
+        return;
+      }
+
+      setAlert('info', 'Menyimpan pembayaran ke Supabase...');
+      const { error } = await db.from('pembayaran').insert([payload]);
+
+      if (error) {
+        setAlert('error', `Gagal menyimpan pembayaran: ${error.message}`);
+        return;
+      }
+
+      quickPayForm.reset();
+      quickPayForm.classList.remove('show');
+      searchResultBox.innerHTML = `
+        <div class="pelanggan-info">
+          Pembayaran untuk nomor WA <strong>${escapeHtml(payload.nomor_wa)}</strong> berhasil disimpan ke tabel <strong>pembayaran</strong>.
+        </div>
+      `;
+      aktifkanTab('pembayaran');
+      setAlert('success', `Pembayaran baru berhasil ditambahkan untuk ${payload.nomor_wa}.`);
+    });
+
     navButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        navButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        loadTableData(btn.dataset.table);
+        aktifkanTab(btn.dataset.table);
       });
     });
 
@@ -480,32 +848,29 @@
 
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const formData = new FormData(addForm);
       const schema = TABLE_SCHEMAS[currentTable];
-      let payload = {};
+      if (!schema || !Array.isArray(schema.fields)) return;
 
-      if (schema && Array.isArray(schema.fields)) {
-        for (const field of schema.fields) {
-          const rawVal = formData.get(field.name);
-          if (rawVal === null || String(rawVal).trim() === '') continue;
-          const trimmed = String(rawVal).trim();
-
-          if (field.type === 'number') {
-            const num = Number(trimmed);
-            if (Number.isNaN(num)) {
-              setAlert('error', `Kolom "${field.label}" harus berupa angka.`);
-              return;
-            }
-            payload[field.name] = num;
-          } else {
-            payload[field.name] = trimmed;
-          }
-        }
+      const { payload, error: buildErr } = buildPayload(addForm, schema.fields);
+      if (buildErr) {
+        setAlert('error', buildErr);
+        return;
       }
 
       if (Object.keys(payload).length === 0) {
         setAlert('error', 'Isi minimal satu kolom terlebih dahulu.');
         return;
+      }
+
+      if (currentTable === 'transaksi') {
+        const tot = Number(payload.total_tagihan || 0);
+        const byr = Number(payload.terbayar || 0);
+        const ket = String(payload.keterangan || '').toLowerCase();
+        const isFreeSkp = (tot === 0 && ket.includes('free skp'));
+        payload.sisa = isFreeSkp ? 0 : Math.max(tot - byr, 0);
+        if (payload.status !== 'Batal') {
+          payload.status = (isFreeSkp || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+        }
       }
 
       setAlert('info', 'Menyimpan data ke Supabase...');
