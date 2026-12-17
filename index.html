@@ -49,6 +49,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
     }
     .nav-btn {
       background: #f3f4f6;
@@ -243,7 +244,6 @@
       color: #6b7280;
       margin-top: 10px;
     }
-
     .login-wrap {
       min-height: 100vh;
       display: flex;
@@ -295,165 +295,213 @@
       cursor: pointer;
     }
     .btn-logout:hover { background: #fecaca; }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .auth-tab {
+      background: transparent;
+      color: #4b5563;
+      border: none;
+      padding: 7px 6px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: #ffffff;
+      color: #047857;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .auth-helper {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #6b7280;
+      text-align: center;
+      line-height: 1.5;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #059669;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+    }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <!-- Layar Login -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
-      <h1>Login Sistem Data Event</h1>
-      <p class="sub">Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.</p>
+      <h1 id="authTitle">Login Sistem Data Event</h1>
+      <p id="authSubtitle" class="sub">Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tabLoginBtn" class="auth-tab active" type="button">Login</button>
+        <button id="tabRegisterBtn" class="auth-tab" type="button">Daftar Akun</button>
+        <button id="tabForgotBtn" class="auth-tab" type="button">Lupa Password</button>
+      </div>
+
       <div id="loginAlert" class="alert error hidden"></div>
+
       <form id="loginForm">
         <div class="login-field">
           <label for="loginEmail">Email</label>
           <input id="loginEmail" type="email" required placeholder="nama@email.com" autocomplete="email" />
         </div>
-        <div class="login-field">
+        <div id="passwordFieldGroup" class="login-field">
           <label for="loginPassword">Password</label>
           <input id="loginPassword" type="password" required placeholder="Masukkan password" autocomplete="current-password" />
         </div>
         <button id="loginSubmitBtn" type="submit" class="primary" style="width:100%;padding:11px;">Masuk</button>
       </form>
+
+      <div id="authHelperText" class="auth-helper">
+        Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>
+      </div>
     </div>
   </div>
 
-  <!-- Dashboard Utama (tampil setelah login) -->
   <div id="appView" class="hidden">
-  <header>
-    <div class="header-inner">
-      <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
-      <nav id="menuNav">
-        <button class="nav-btn active" data-table="pelanggan" type="button">Pelanggan</button>
-        <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
-        <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
-        <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
-        <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
-        <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
-      </nav>
-    </div>
-  </header>
-
-  <main class="container">
-    <!-- Panel Cepat: Cari Pelanggan -> Langsung Input Pembayaran -->
-    <section class="card quick-pay-card">
-      <div class="quick-header">
-        <h2>Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
-        <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
+    <header>
+      <div class="header-inner">
+        <h1 class="brand">Sistem Data Event <span>Supabase Terhubung</span></h1>
+        <nav id="menuNav">
+          <button class="nav-btn active" data-table="pelanggan" type="button">Pelanggan</button>
+          <button class="nav-btn" data-table="webinar" type="button">Webinar</button>
+          <button class="nav-btn" data-table="transaksi" type="button">Transaksi</button>
+          <button class="nav-btn" data-table="pembayaran" type="button">Pembayaran</button>
+          <span id="userEmailPill" class="user-pill" title="Akun aktif">-</span>
+          <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
+        </nav>
       </div>
+    </header>
 
-      <div id="quickPayBody">
-        <div class="search-row">
-          <input
-            id="searchPelangganInput"
-            type="text"
-            placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
-          />
-          <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
-          <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
+    <main class="container">
+      <section class="card quick-pay-card">
+        <div class="quick-header">
+          <h2>Cari Pelanggan &amp; Input Pembayaran Cepat</h2>
+          <button id="toggleQuickPayBtn" class="secondary" type="button">Sembunyikan / Tampilkan</button>
         </div>
 
-        <div id="searchResultBox"></div>
-
-        <form id="quickPayForm" class="pay-form-box">
-          <div class="form-grid">
-            <div>
-              <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
-              <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
-            </div>
-            <div>
-              <label for="qp_kode_bayar">Kode Bayar</label>
-              <input id="qp_kode_bayar" name="kode_bayar" type="text" placeholder="contoh: PAY-001" />
-            </div>
-            <div>
-              <label for="qp_bayar_id">Bayar ID</label>
-              <input id="qp_bayar_id" name="bayar_id" type="text" placeholder="contoh: BYR-001" />
-            </div>
-            <div>
-              <label for="qp_transaksi_id">Transaksi ID</label>
-              <input id="qp_transaksi_id" name="transaksi_id" type="number" placeholder="ID angka transaksi" />
-            </div>
-            <div>
-              <label for="qp_jenis">Jenis</label>
-              <select id="qp_jenis" name="jenis">
-                <option value="DP">DP</option>
-                <option value="Cicilan">Cicilan</option>
-                <option value="Pelunasan">Pelunasan</option>
-              </select>
-            </div>
-            <div>
-              <label for="qp_jam_bayar">Jam Bayar</label>
-              <input id="qp_jam_bayar" name="jam_bayar" type="time" />
-            </div>
-            <div>
-              <label for="qp_nominal">Nominal (Rp)</label>
-              <input id="qp_nominal" name="nominal" type="number" value="0" min="0" placeholder="contoh: 150000" />
-            </div>
-            <div>
-              <label for="qp_metode_pembayaran">Metode Pembayaran</label>
-              <select id="qp_metode_pembayaran" name="metode_pembayaran">
-                <option value="">-- Pilih Metode --</option>
-                <option value="QRIS">QRIS</option>
-                <option value="Transfer BCA">Transfer BCA</option>
-                <option value="Transfer Mandiri">Transfer Mandiri</option>
-                <option value="Transfer BRI">Transfer BRI</option>
-                <option value="Transfer BNI">Transfer BNI</option>
-                <option value="Transfer Bank Lain">Transfer Bank Lain</option>
-                <option value="E-Wallet">E-Wallet</option>
-                <option value="Tunai">Tunai</option>
-              </select>
-            </div>
-            <div>
-              <label for="qp_status">Status</label>
-              <select id="qp_status" name="status">
-                <option value="Aktif">Aktif</option>
-                <option value="Batal">Batal</option>
-              </select>
-            </div>
-            <div>
-              <label for="qp_dicatat_oleh">Dicatat Oleh</label>
-              <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" />
-            </div>
+        <div id="quickPayBody">
+          <div class="search-row">
+            <input
+              id="searchPelangganInput"
+              type="text"
+              placeholder="Cari pelanggan berdasarkan Nomor WA, Nama, NIK, atau Email..."
+            />
+            <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
+            <button id="resetSearchBtn" class="secondary" type="button">Reset</button>
           </div>
+
+          <div id="searchResultBox"></div>
+
+          <form id="quickPayForm" class="pay-form-box">
+            <div class="form-grid">
+              <div>
+                <label for="qp_nomor_wa">Nomor WA <span class="req">*</span></label>
+                <input id="qp_nomor_wa" name="nomor_wa" type="text" required readonly />
+              </div>
+              <div>
+                <label for="qp_kode_bayar">Kode Bayar</label>
+                <input id="qp_kode_bayar" name="kode_bayar" type="text" placeholder="contoh: PAY-001" />
+              </div>
+              <div>
+                <label for="qp_bayar_id">Bayar ID</label>
+                <input id="qp_bayar_id" name="bayar_id" type="text" placeholder="contoh: BYR-001" />
+              </div>
+              <div>
+                <label for="qp_transaksi_id">Transaksi ID</label>
+                <input id="qp_transaksi_id" name="transaksi_id" type="number" placeholder="ID angka transaksi" />
+              </div>
+              <div>
+                <label for="qp_jenis">Jenis</label>
+                <select id="qp_jenis" name="jenis">
+                  <option value="DP">DP</option>
+                  <option value="Cicilan">Cicilan</option>
+                  <option value="Pelunasan">Pelunasan</option>
+                </select>
+              </div>
+              <div>
+                <label for="qp_jam_bayar">Jam Bayar</label>
+                <input id="qp_jam_bayar" name="jam_bayar" type="time" />
+              </div>
+              <div>
+                <label for="qp_nominal">Nominal (Rp)</label>
+                <input id="qp_nominal" name="nominal" type="number" value="0" min="0" placeholder="contoh: 150000" />
+              </div>
+              <div>
+                <label for="qp_metode_pembayaran">Metode Pembayaran</label>
+                <select id="qp_metode_pembayaran" name="metode_pembayaran">
+                  <option value="">-- Pilih Metode --</option>
+                  <option value="QRIS">QRIS</option>
+                  <option value="Transfer BCA">Transfer BCA</option>
+                  <option value="Transfer Mandiri">Transfer Mandiri</option>
+                  <option value="Transfer BRI">Transfer BRI</option>
+                  <option value="Transfer BNI">Transfer BNI</option>
+                  <option value="Transfer Bank Lain">Transfer Bank Lain</option>
+                  <option value="E-Wallet">E-Wallet</option>
+                  <option value="Tunai">Tunai</option>
+                </select>
+              </div>
+              <div>
+                <label for="qp_status">Status</label>
+                <select id="qp_status" name="status">
+                  <option value="Aktif">Aktif</option>
+                  <option value="Batal">Batal</option>
+                </select>
+              </div>
+              <div>
+                <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+                <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" />
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="primary">Simpan Pembayaran</button>
+              <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <h2 id="tableTitle">Data Pelanggan</h2>
           <div class="actions">
-            <button type="submit" class="primary">Simpan Pembayaran</button>
-            <button type="button" id="bukaTabPembayaranBtn" class="secondary">Lihat Tabel Pembayaran</button>
+            <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
+            <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
+          </div>
+        </div>
+
+        <div id="alertBox" class="alert info">Memuat data...</div>
+
+        <form id="addForm" class="form-box">
+          <div id="dynamicFields" class="form-grid"></div>
+          <div class="actions">
+            <button type="submit" class="primary">Simpan ke Supabase</button>
+            <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
           </div>
         </form>
-      </div>
-    </section>
 
-    <!-- Panel Tabel Utama -->
-    <section class="card">
-      <div class="toolbar">
-        <h2 id="tableTitle">Data Pelanggan</h2>
-        <div class="actions">
-          <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
-          <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
+        <div class="table-wrap">
+          <table>
+            <thead id="dataHead"></thead>
+            <tbody id="dataBody"></tbody>
+          </table>
         </div>
-      </div>
-
-      <div id="alertBox" class="alert info">Memuat data...</div>
-
-      <form id="addForm" class="form-box">
-        <div id="dynamicFields" class="form-grid"></div>
-        <div class="actions">
-          <button type="submit" class="primary">Simpan ke Supabase</button>
-          <button type="button" id="cancelFormBtn" class="secondary">Batal</button>
-        </div>
-      </form>
-
-      <div class="table-wrap">
-        <table>
-          <thead id="dataHead"></thead>
-          <tbody id="dataBody"></tbody>
-        </table>
-      </div>
-      <p class="hint-note" id="schemaHint"></p>
-    </section>
-  </main>
-
+        <p class="hint-note" id="schemaHint"></p>
+      </section>
+    </main>
   </div>
 
   <script>
@@ -631,6 +679,13 @@
 
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
+    const authTitle = document.getElementById('authTitle');
+    const authSubtitle = document.getElementById('authSubtitle');
+    const tabLoginBtn = document.getElementById('tabLoginBtn');
+    const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+    const tabForgotBtn = document.getElementById('tabForgotBtn');
+    const passwordFieldGroup = document.getElementById('passwordFieldGroup');
+    const authHelperText = document.getElementById('authHelperText');
     const loginForm = document.getElementById('loginForm');
     const loginEmail = document.getElementById('loginEmail');
     const loginPassword = document.getElementById('loginPassword');
@@ -639,6 +694,7 @@
     const userEmailPill = document.getElementById('userEmailPill');
     const logoutBtn = document.getElementById('logoutBtn');
     const qpDicatatOleh = document.getElementById('qp_dicatat_oleh');
+    let authMode = 'login';
 
     const navButtons = document.querySelectorAll('.nav-btn');
     const tableTitle = document.getElementById('tableTitle');
@@ -1049,15 +1105,63 @@
     });
 
     reloadBtn.addEventListener('click', () => {
-      function showLogin(msg) {
-      appView.classList.add('hidden');
-      loginView.classList.remove('hidden');
+      loadTableData(currentTable);
+    });
+
+    function setAuthMode(mode, msg, alertType = 'error') {
+      authMode = mode;
+      tabLoginBtn.classList.toggle('active', mode === 'login');
+      tabRegisterBtn.classList.toggle('active', mode === 'register');
+      tabForgotBtn.classList.toggle('active', mode === 'forgot');
+
+      if (mode === 'login') {
+        authTitle.textContent = 'Login Sistem Data Event';
+        authSubtitle.textContent = 'Masuk menggunakan akun yang terdaftar untuk melihat dan menginput data.';
+        passwordFieldGroup.classList.remove('hidden');
+        loginPassword.required = true;
+        loginPassword.autocomplete = 'current-password';
+        loginSubmitBtn.textContent = 'Masuk';
+        authHelperText.innerHTML = 'Lupa password? <button id="goForgotLink" class="link-btn" type="button">Kirim link reset</button>';
+      } else if (mode === 'register') {
+        authTitle.textContent = 'Daftar Akun Baru';
+        authSubtitle.textContent = 'Buat akun baru untuk mengakses sistem data event.';
+        passwordFieldGroup.classList.remove('hidden');
+        loginPassword.required = true;
+        loginPassword.autocomplete = 'new-password';
+        loginSubmitBtn.textContent = 'Daftar Akun';
+        authHelperText.innerHTML = 'Sudah punya akun? <button id="goLoginLink" class="link-btn" type="button">Login di sini</button>';
+      } else {
+        authTitle.textContent = 'Lupa Password';
+        authSubtitle.textContent = 'Masukkan email akun untuk menerima tautan reset password.';
+        passwordFieldGroup.classList.add('hidden');
+        loginPassword.required = false;
+        loginPassword.value = '';
+        loginSubmitBtn.textContent = 'Kirim Link Reset';
+        authHelperText.innerHTML = 'Kembali ke <button id="goLoginLink" class="link-btn" type="button">Halaman Login</button>';
+      }
+
+      const goForgotLink = document.getElementById('goForgotLink');
+      const goLoginLink = document.getElementById('goLoginLink');
+      if (goForgotLink) goForgotLink.addEventListener('click', () => setAuthMode('forgot', ''));
+      if (goLoginLink) goLoginLink.addEventListener('click', () => setAuthMode('login', ''));
+
       if (msg) {
+        loginAlert.className = 'alert ' + alertType;
         loginAlert.textContent = msg;
         loginAlert.classList.remove('hidden');
       } else {
         loginAlert.classList.add('hidden');
       }
+    }
+
+    tabLoginBtn.addEventListener('click', () => setAuthMode('login', ''));
+    tabRegisterBtn.addEventListener('click', () => setAuthMode('register', ''));
+    tabForgotBtn.addEventListener('click', () => setAuthMode('forgot', ''));
+
+    function showLogin(msg, alertType = 'error') {
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      setAuthMode(authMode, msg, alertType);
     }
 
     function showApp(session) {
@@ -1072,19 +1176,62 @@
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       loginAlert.classList.add('hidden');
+      const emailVal = loginEmail.value.trim();
+      const passVal = loginPassword.value;
+
+      if (authMode === 'forgot') {
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = 'Mengirim...';
+        const { error } = await db.auth.resetPasswordForEmail(emailVal, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        loginSubmitBtn.disabled = false;
+        loginSubmitBtn.textContent = 'Kirim Link Reset';
+        if (error) {
+          showLogin('Gagal mengirim link reset: ' + error.message, 'error');
+        } else {
+          showLogin('Link reset password telah dikirim ke ' + emailVal + '. Cek kotak masuk atau folder spam.', 'success');
+        }
+        return;
+      }
+
+      if (authMode === 'register') {
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = 'Mendaftarkan...';
+        const { data, error } = await db.auth.signUp({
+          email: emailVal,
+          password: passVal
+        });
+        loginSubmitBtn.disabled = false;
+        loginSubmitBtn.textContent = 'Daftar Akun';
+
+        if (error) {
+          showLogin('Pendaftaran gagal: ' + error.message, 'error');
+          return;
+        }
+
+        loginPassword.value = '';
+        if (data && data.session) {
+          showApp(data.session);
+        } else {
+          setAuthMode('login', 'Akun berhasil didaftarkan. Jika konfirmasi email aktif, silakan cek email lalu login.', 'success');
+        }
+        return;
+      }
+
       loginSubmitBtn.disabled = true;
       loginSubmitBtn.textContent = 'Memeriksa...';
 
       const { data, error } = await db.auth.signInWithPassword({
-        email: loginEmail.value.trim(),
-        password: loginPassword.value
+        email: emailVal,
+        password: passVal
       });
 
       loginSubmitBtn.disabled = false;
       loginSubmitBtn.textContent = 'Masuk';
 
       if (error) {
-        showLogin('Login gagal: ' + error.message);
+        showLogin('Login gagal: ' + error.message, 'error');
         return;
       }
 
@@ -1107,7 +1254,6 @@
     }
 
     initAuth();
-    });
 
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1149,8 +1295,6 @@
       await loadTableData(currentTable);
       setAlert('success', `Data baru berhasil ditambahkan ke tabel "${currentTable}".`);
     });
-
-    loadTableData(currentTable);
   </script>
 </body>
 </html>
