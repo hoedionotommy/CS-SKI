@@ -21,7 +21,7 @@
       z-index: 10;
     }
     .header-inner {
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -60,16 +60,14 @@
       font-weight: 500;
       cursor: pointer;
     }
-    .nav-btn:hover {
-      background: #e5e7eb;
-    }
+    .nav-btn:hover { background: #e5e7eb; }
     .nav-btn.active {
       background: #059669;
       color: #ffffff;
       border-color: #059669;
     }
     .container {
-      max-width: 1100px;
+      max-width: 1140px;
       margin: 24px auto;
       padding: 0 20px;
     }
@@ -161,9 +159,9 @@
     .form-box.show { display: block; }
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     label {
       display: block;
@@ -172,7 +170,8 @@
       color: #374151;
       margin-bottom: 4px;
     }
-    input, textarea {
+    .req { color: #b91c1c; }
+    input, select {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid #d1d5db;
@@ -184,6 +183,11 @@
       text-align: center;
       padding: 24px;
       color: #6b7280;
+    }
+    .hint-note {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 10px;
     }
   </style>
 </head>
@@ -226,6 +230,7 @@
           <tbody id="dataBody"></tbody>
         </table>
       </div>
+      <p class="hint-note" id="schemaHint"></p>
     </div>
   </main>
 
@@ -233,6 +238,100 @@
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const TABLE_SCHEMAS = {
+      pelanggan: {
+        label: 'Pelanggan',
+        fields: [
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 081234567890' },
+          { name: 'nik', label: 'NIK', type: 'text', required: false, placeholder: '16 digit NIK' },
+          { name: 'nama_lengkap_gelar', label: 'Nama Lengkap & Gelar', type: 'text', required: true, placeholder: 'contoh: dr. Andi Wijaya, Sp.PD' },
+          { name: 'nama_di_plataran', label: 'Nama di Plataran', type: 'text', required: false, placeholder: 'Nama sesuai akun Plataran Sehat' },
+          { name: 'email_plataran', label: 'Email Plataran', type: 'email', required: false, placeholder: 'nama@email.com' },
+          {
+            name: 'jenis_kelamin',
+            label: 'Jenis Kelamin',
+            type: 'select',
+            required: false,
+            options: [
+              { value: '', label: '-- Pilih --' },
+              { value: 'L', label: 'L' },
+              { value: 'P', label: 'P' }
+            ]
+          },
+          { name: 'usia', label: 'Usia', type: 'number', required: false, placeholder: 'contoh: 32' },
+          { name: 'kota_domisili', label: 'Kota Domisili', type: 'text', required: true, placeholder: 'contoh: Malang' },
+          { name: 'asal_instansi', label: 'Asal Instansi', type: 'text', required: true, placeholder: 'contoh: RSUD Kota Batu' },
+          { name: 'label_profesi', label: 'Label Profesi', type: 'text', required: true, placeholder: 'contoh: Dokter Spesialis' },
+          { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'contoh: Kedokteran' },
+          { name: 'lead_source', label: 'Lead Source', type: 'text', required: true, placeholder: 'contoh: Instagram / WhatsApp' },
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
+        ]
+      },
+      webinar: {
+        label: 'Webinar',
+        fields: [
+          { name: 'kode_webinar', label: 'Kode Webinar', type: 'text', required: false, placeholder: 'contoh: WEB-001' },
+          {
+            name: 'brand',
+            label: 'Brand',
+            type: 'select',
+            required: false,
+            options: [
+              { value: '', label: '-- Pilih Brand --' },
+              { value: 'Dokter Spesial', label: 'Dokter Spesial' },
+              { value: 'Dokter Dentist', label: 'Dokter Dentist' },
+              { value: 'Global Pain Academy', label: 'Global Pain Academy' },
+              { value: 'Klinik Ilmiah', label: 'Klinik Ilmiah' }
+            ]
+          },
+          { name: 'nama_webinar', label: 'Nama Webinar', type: 'text', required: true, placeholder: 'contoh: Update Nyeri Kronis 2026' },
+          { name: 'tanggal_event', label: 'Tanggal Event', type: 'text', required: false, placeholder: 'contoh: 2026-12-20' },
+          { name: 'judul_panggilan', label: 'Judul Panggilan', type: 'text', required: false, placeholder: 'contoh: Nyeri Kronis Batch 1' }
+        ]
+      },
+      transaksi: {
+        label: 'Transaksi',
+        fields: [
+          { name: 'kode_transaksi', label: 'Kode Transaksi', type: 'text', required: false, placeholder: 'contoh: TRX-001' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: true, placeholder: 'contoh: 081234567890' },
+          { name: 'webinar_id', label: 'Webinar ID', type: 'number', required: false, placeholder: 'ID angka webinar' },
+          { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 0' },
+          { name: 'sisa', label: 'Sisa (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            required: false,
+            defaultValue: 'Belum Lunas',
+            options: [
+              { value: 'Belum Lunas', label: 'Belum Lunas' },
+              { value: 'Lunas', label: 'Lunas' },
+              { value: 'DP', label: 'DP' },
+              { value: 'Batal', label: 'Batal' }
+            ]
+          },
+          { name: 'keterangan', label: 'Keterangan', type: 'text', required: false, placeholder: 'Catatan tambahan (opsional)' },
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
+        ]
+      },
+      pembayaran: {
+        label: 'Pembayaran',
+        fields: [
+          { name: 'kode_bayar', label: 'Kode Bayar', type: 'text', required: false, placeholder: 'contoh: PAY-001' },
+          { name: 'bayar_id', label: 'Bayar ID', type: 'text', required: false, placeholder: 'contoh: BYR-001' },
+          { name: 'transaksi_id', label: 'Transaksi ID', type: 'number', required: false, placeholder: 'ID angka transaksi' },
+          { name: 'nomor_wa', label: 'Nomor WA', type: 'text', required: false, placeholder: 'contoh: 081234567890' },
+          { name: 'jenis', label: 'Jenis', type: 'text', required: false, placeholder: 'contoh: DP / Pelunasan / Full' },
+          { name: 'jam_bayar', label: 'Jam Bayar', type: 'time', required: false, placeholder: '' },
+          { name: 'nominal', label: 'Nominal (Rp)', type: 'number', required: false, defaultValue: '0', placeholder: 'contoh: 150000' },
+          { name: 'metode_pembayaran', label: 'Metode Pembayaran', type: 'text', required: false, placeholder: 'contoh: QRIS / Transfer Bank' },
+          { name: 'status', label: 'Status', type: 'text', required: false, defaultValue: 'Aktif', placeholder: 'Aktif' },
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', placeholder: 'system' }
+        ]
+      }
+    };
 
     let currentTable = 'pelanggan';
     let currentColumns = [];
@@ -247,45 +346,78 @@
     const addForm = document.getElementById('addForm');
     const dynamicFields = document.getElementById('dynamicFields');
     const reloadBtn = document.getElementById('reloadBtn');
+    const schemaHint = document.getElementById('schemaHint');
 
     function setAlert(type, msg) {
       alertBox.className = `alert ${type}`;
       alertBox.textContent = msg;
     }
 
-    function renderFormFields(rows) {
+    function renderFormForTable(tableName, existingRows = []) {
       dynamicFields.innerHTML = '';
-      let cols = [];
+      const schema = TABLE_SCHEMAS[tableName];
 
-      if (rows && rows.length > 0) {
-        cols = Object.keys(rows[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
+      if (schema && Array.isArray(schema.fields)) {
+        currentColumns = schema.fields.map(f => f.name);
+        schema.fields.forEach(field => {
+          const wrapper = document.createElement('div');
+          const reqMark = field.required ? ' <span class="req">*</span>' : '';
+          const reqAttr = field.required ? 'required' : '';
+          const initVal = field.defaultValue !== undefined ? field.defaultValue : '';
+
+          if (field.type === 'select') {
+            const optsHtml = (field.options || [])
+              .map(opt => {
+                const selected = (initVal !== '' && opt.value === initVal) ? 'selected' : '';
+                return `<option value="${opt.value}" ${selected}>${opt.label}</option>`;
+              })
+              .join('');
+            wrapper.innerHTML = `
+              <label for="field_${field.name}">${field.label}${reqMark}</label>
+              <select id="field_${field.name}" name="${field.name}" ${reqAttr}>
+                ${optsHtml}
+              </select>
+            `;
+          } else {
+            wrapper.innerHTML = `
+              <label for="field_${field.name}">${field.label}${reqMark}</label>
+              <input
+                id="field_${field.name}"
+                name="${field.name}"
+                type="${field.type || 'text'}"
+                value="${initVal}"
+                placeholder="${field.placeholder || ''}"
+                ${reqAttr}
+              />
+            `;
+          }
+          dynamicFields.appendChild(wrapper);
+        });
+        schemaHint.textContent = `Form input tabel "${tableName}" sudah disesuaikan dengan kolom asli (${schema.fields.length} kolom input).`;
+        return;
       }
 
-      if (cols.length === 0) {
-        dynamicFields.innerHTML = `
-          <div>
-            <label for="rawJsonInput">Data JSON (karena tabel masih kosong)</label>
-            <input id="rawJsonInput" name="__raw_json" type="text" placeholder='contoh: {"nama":"Budi"}' required />
-          </div>
-        `;
-        currentColumns = ['__raw_json'];
-        return;
+      let cols = [];
+      if (existingRows && existingRows.length > 0) {
+        cols = Object.keys(existingRows[0]).filter(k => !['id', 'created_at', 'updated_at'].includes(k));
       }
 
       currentColumns = cols;
       cols.forEach(col => {
-        const div = document.createElement('div');
-        div.innerHTML = `
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `
           <label for="field_${col}">${col}</label>
           <input id="field_${col}" name="${col}" type="text" placeholder="Isi ${col}" />
         `;
-        dynamicFields.appendChild(div);
+        dynamicFields.appendChild(wrapper);
       });
+      schemaHint.textContent = '';
     }
 
     async function loadTableData(tableName) {
       currentTable = tableName;
-      tableTitle.textContent = `Data ${tableName}`;
+      const label = TABLE_SCHEMAS[tableName]?.label || tableName;
+      tableTitle.textContent = `Data ${label}`;
       addForm.classList.remove('show');
       setAlert('info', `Mengambil data dari tabel "${tableName}"...`);
       dataHead.innerHTML = '';
@@ -296,11 +428,12 @@
       if (error) {
         setAlert('error', `Gagal memuat tabel "${tableName}": ${error.message}`);
         dataBody.innerHTML = `<tr><td colspan="5" class="empty">Terjadi kesalahan saat memuat data.</td></tr>`;
+        renderFormForTable(tableName, []);
         return;
       }
 
       const rows = data || [];
-      renderFormFields(rows);
+      renderFormForTable(tableName, rows);
 
       if (rows.length === 0) {
         setAlert('success', `Tabel "${tableName}" terhubung, tetapi belum ada data (0 baris). Klik "+ Tambah Data" untuk menambah baris.`);
@@ -348,22 +481,26 @@
     addForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const formData = new FormData(addForm);
+      const schema = TABLE_SCHEMAS[currentTable];
       let payload = {};
 
-      if (currentColumns.length === 1 && currentColumns[0] === '__raw_json') {
-        try {
-          payload = JSON.parse(formData.get('__raw_json'));
-        } catch {
-          setAlert('error', 'Format JSON tidak valid. Contoh: {"nama":"Budi"}');
-          return;
-        }
-      } else {
-        currentColumns.forEach(col => {
-          const val = formData.get(col);
-          if (val !== null && String(val).trim() !== '') {
-            payload[col] = String(val).trim();
+      if (schema && Array.isArray(schema.fields)) {
+        for (const field of schema.fields) {
+          const rawVal = formData.get(field.name);
+          if (rawVal === null || String(rawVal).trim() === '') continue;
+          const trimmed = String(rawVal).trim();
+
+          if (field.type === 'number') {
+            const num = Number(trimmed);
+            if (Number.isNaN(num)) {
+              setAlert('error', `Kolom "${field.label}" harus berupa angka.`);
+              return;
+            }
+            payload[field.name] = num;
+          } else {
+            payload[field.name] = trimmed;
           }
-        });
+        }
       }
 
       if (Object.keys(payload).length === 0) {
