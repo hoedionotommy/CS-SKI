@@ -483,6 +483,10 @@
                     </select>
                   </div>
                   <div>
+                    <label for="qp_lead_source">Lead Source <span class="req">*</span></label>
+                    <select id="qp_lead_source" name="lead_source" required></select>
+                  </div>
+                  <div>
                     <label for="qp_total_tagihan">Total Tagihan (Rp) <span class="req">*</span></label>
                     <input id="qp_total_tagihan" name="total_tagihan" type="text" inputmode="numeric" value="0" />
                   </div>
@@ -684,6 +688,11 @@
       'KI (Klinik Ilmiah)'
     ];
 
+    const LEAD_SOURCE_OPTIONS = [
+      { value: '', label: '-- Pilih Sumber --' },
+      ...['Iklan IG', 'Organik Konten', 'Blast', 'WhatsApp', 'Instagram', 'Facebook / Meta Ads', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'].map(v => ({ value: v, label: v }))
+    ];
+
     let kabKotaOptions = [];
     let kabKotaLoaded = false;
     async function loadIndonesiaKabKota() {
@@ -746,21 +755,6 @@
             ]
           },
           { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'Bidang ilmu' },
-          {
-            name: 'lead_source', label: 'Lead Source', type: 'select', required: true,
-            options: [
-              { value: '', label: '-- Pilih Sumber --' },
-              { value: 'Iklan IG', label: 'Iklan IG' },
-              { value: 'Organik Konten', label: 'Organik Konten' },
-              { value: 'Blast', label: 'Blast' },
-              { value: 'WhatsApp', label: 'WhatsApp' },
-              { value: 'Instagram', label: 'Instagram' },
-              { value: 'Facebook / Meta Ads', label: 'Facebook / Meta Ads' },
-              { value: 'TikTok', label: 'TikTok' },
-              { value: 'Rekomendasi / Alumni', label: 'Rekomendasi / Alumni' },
-              { value: 'Lainnya', label: 'Lainnya' }
-            ]
-          },
           { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       },
@@ -783,6 +777,7 @@
         fields: [
           { name: 'nomor_wa', label: 'No. HP / WA Pelanggan', type: 'text', required: true, placeholder: '6281234567890' },
           { name: 'webinar_id', label: 'Webinar (bisa dipindah ke webinar lain)', type: 'webinar_select', required: true },
+          { name: 'lead_source', label: 'Lead Source', type: 'select', required: true, options: LEAD_SOURCE_OPTIONS },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: true, defaultValue: '0' },
           { name: 'terbayar', label: 'Terbayar (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
           { name: 'sisa', label: 'Sisa (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
@@ -965,6 +960,8 @@
     const qpNomorWa = document.getElementById('qp_nomor_wa');
     const qpEmailPelanggan = document.getElementById('qp_email_pelanggan');
     const qpWebinarId = document.getElementById('qp_webinar_id');
+    const qpLeadSource = document.getElementById('qp_lead_source');
+    qpLeadSource.innerHTML = LEAD_SOURCE_OPTIONS.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
     const qpTotalTagihan = document.getElementById('qp_total_tagihan');
     const qpNominal = document.getElementById('qp_nominal');
     const qpJenis = document.getElementById('qp_jenis');
@@ -1631,6 +1628,7 @@
           ${renderColHeader('ID / Tgl', '_tglIso', st)}
           ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
           ${renderColHeader('Webinar', '_nama_webinar', st)}
+          ${renderColHeader('Lead Source', 'lead_source', st)}
           ${renderColHeader('Tagihan', 'total_tagihan', st)}
           ${renderColHeader('Terbayar', 'terbayar', st)}
           ${renderColHeader('Sisa', 'sisa', st)}
@@ -1640,6 +1638,7 @@
           <td><strong>#${escapeHtml(t.id)}</strong><span class="cell-sub">${escapeHtml(t._tglIso || '-')}</span></td>
           ${renderMergedCustomerCell(t)}
           ${renderWebinarCell(t)}
+          <td>${escapeHtml(t.lead_source || '-')}</td>
           <td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td>
           <td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td>
           <td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td>
@@ -1673,7 +1672,7 @@
         ? ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'email_plataran', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi']
         : (dataset === 'pembayaran'
           ? ['id', 'transaksi_id', '_tglIso', '_nama_pelanggan', '_nik_pelanggan', 'nomor_wa', '_email_pelanggan', 'jenis', 'nominal', 'metode_pembayaran', 'status']
-          : ['id', '_tglIso', '_nama_pelanggan', '_nik_pelanggan', 'nomor_wa', '_email_pelanggan', '_nama_webinar', '_judul_panggilan', 'total_tagihan', 'terbayar', 'sisa', 'status']);
+          : ['id', '_tglIso', '_nama_pelanggan', '_nik_pelanggan', 'nomor_wa', '_email_pelanggan', '_nama_webinar', '_judul_panggilan', 'lead_source', 'total_tagihan', 'terbayar', 'sisa', 'status']);
       triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
     }
 
@@ -1952,9 +1951,11 @@
         if (!metode) { setQuickPayAlert('error', 'Ketik metode pembayaran terlebih dahulu.'); return; }
       }
       const ket = qpKeterangan.value.trim();
+      const leadSource = qpLeadSource.value;
 
       if (!/^628\d{7,12}$/.test(wa)) { setQuickPayAlert('error', 'No. HP / WA tidak valid.'); return; }
       if (!webId) { setQuickPayAlert('error', 'Pilih webinar terlebih dahulu.'); return; }
+      if (!leadSource) { setQuickPayAlert('error', 'Pilih lead source terlebih dahulu.'); return; }
       if (nominalBayar > totalTagihan && totalTagihan > 0) {
         setQuickPayAlert('error', 'Nominal pembayaran melebihi total tagihan.');
         return;
@@ -1971,6 +1972,7 @@
         id: trxId,
         nomor_wa: wa,
         webinar_id: webId,
+        lead_source: leadSource,
         total_tagihan: totalTagihan,
         terbayar: nominalBayar > 0 ? nominalBayar : 0,
         sisa: sisaAwal,
@@ -2185,7 +2187,6 @@
           ${renderColHeader('Kota / Kab', 'kota_domisili', st)}
           ${renderColHeader('Instansi', 'asal_instansi', st)}
           ${renderColHeader('Profesi', 'label_profesi', st)}
-          ${renderColHeader('Lead Source', 'lead_source', st)}
         </tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `
           <tr>
@@ -2199,7 +2200,6 @@
             <td>${escapeHtml(row.kota_domisili || '-')}</td>
             <td>${escapeHtml(row.asal_instansi || '-')}</td>
             <td>${escapeHtml(row.label_profesi || '-')}</td>
-            <td>${escapeHtml(row.lead_source || '-')}</td>
           </tr>`).join('');
       } else if (currentTable === 'transaksi') {
         dataHead.innerHTML = `<tr>
@@ -2207,6 +2207,7 @@
           ${renderColHeader('ID', 'id', st)}
           ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
           ${renderColHeader('Webinar', '_nama_webinar', st)}
+          ${renderColHeader('Lead Source', 'lead_source', st)}
           ${renderColHeader('Total Tagihan', 'total_tagihan', st)}
           ${renderColHeader('Terbayar', 'terbayar', st)}
           ${renderColHeader('Sisa', 'sisa', st)}
@@ -2222,6 +2223,7 @@
             <td>${escapeHtml(row.id)}</td>
             ${renderMergedCustomerCell(row)}
             ${renderWebinarCell(row)}
+            <td>${escapeHtml(row.lead_source || '-')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td>
