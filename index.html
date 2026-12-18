@@ -72,7 +72,7 @@
     }
     .mobile-brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .mobile-brand-left svg { height: 34px; width: auto; flex-shrink: 0; }
-    .container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
     @media (max-width: 860px) {
       .sidebar { transform: translateX(-100%); box-shadow: 0 12px 30px rgba(0,0,0,0.16); }
       .sidebar.open { transform: translateX(0); }
@@ -119,7 +119,9 @@
     .pay-form-box.show { display: block; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .toolbar h2 { margin: 0; font-size: 18px; }
-    .header-search-wrap { flex: 1; min-width: 240px; max-width: 420px; }
+    .search-combo { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 260px; max-width: 480px; }
+    .search-combo select { width: auto; min-width: 130px; flex-shrink: 0; }
+    .search-combo input { flex: 1; min-width: 140px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button.primary { background: var(--brand); color: #ffffff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.primary:hover { background: var(--brand-dark); }
@@ -129,11 +131,45 @@
     .alert.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .alert.success { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #a7f3d0; }
     .alert.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+
+    /* Table & Sheet-style Column Menu */
+    .table-wrap { overflow-x: auto; overflow-y: visible; border: 1px solid #e5e7eb; border-radius: 8px; min-height: 220px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
-    th { background: #f9fafb; color: #374151; font-weight: 600; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: middle; }
+    th { background: #f9fafb; color: #374151; font-weight: 600; white-space: nowrap; position: relative; }
+    td { white-space: nowrap; }
+    td.col-pelanggan-cell { white-space: normal; min-width: 220px; }
+    .cust-main-name { font-weight: 700; color: #111827; font-size: 13.5px; display: block; }
+    .cust-sub-lines { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: 11px; line-height: 1.35; color: #6b7280; }
     .cell-sub { display: block; font-size: 11.5px; color: #6b7280; margin-top: 2px; }
+
+    .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+    .col-menu-btn {
+      background: transparent; border: 1px solid transparent; border-radius: 4px;
+      padding: 1px 4px; font-size: 11px; color: #6b7280; cursor: pointer; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .col-menu-btn:hover, .col-menu-btn.has-filter { background: #e5e7eb; color: #047857; border-color: #a7f3d0; }
+
+    .col-dropdown-menu {
+      position: fixed; width: 240px; background: #ffffff; border: 1px solid #d1d5db;
+      border-radius: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); z-index: 80;
+      padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none;
+    }
+    .col-dropdown-menu.show { display: block; }
+    .col-menu-item {
+      width: 100%; background: transparent; border: none; padding: 8px 14px;
+      text-align: left; font-size: 12.5px; color: #1f2937; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .col-menu-item:hover { background: #f3f4f6; }
+    .col-menu-item.active-sort { background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
+    .col-menu-sep { height: 1px; background: #e5e7eb; margin: 4px 0; }
+    .col-filter-box { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .col-filter-box label { font-size: 11px; color: #4b5563; margin: 0; }
+    .col-filter-box input { padding: 6px 8px; font-size: 12px; }
+    .col-filter-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 2px; }
+
     .form-box { border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 10px; padding: 16px; margin-bottom: 16px; display: none; }
     .form-box.show { display: block; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -211,6 +247,21 @@
       <circle cx="276" cy="34" r="3" fill="#1d4ed8" />
     </svg>
   </template>
+
+  <!-- Shared Sheet-style Column Menu -->
+  <div id="colDropdownMenu" class="col-dropdown-menu" role="menu">
+    <button type="button" class="col-menu-item" id="colMenuSortAsc">Sortir A–Z / Terkecil</button>
+    <button type="button" class="col-menu-item" id="colMenuSortDesc">Sortir Z–A / Terbesar</button>
+    <div class="col-menu-sep"></div>
+    <div class="col-filter-box">
+      <label for="colMenuFilterInput">Saring Data Kolom</label>
+      <input type="text" id="colMenuFilterInput" placeholder="Ketik nilai filter..." />
+      <div class="col-filter-actions">
+        <button type="button" class="secondary btn-sm" id="colMenuClearBtn">Bersihkan</button>
+        <button type="button" class="primary btn-sm" id="colMenuApplyBtn">Terapkan</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Login View -->
   <div id="loginView" class="login-wrap">
@@ -316,8 +367,18 @@
           <div class="card">
             <div class="toolbar">
               <h2>Data Dashboard</h2>
-              <div class="header-search-wrap">
-                <input id="dSearch" type="text" placeholder="Search nama, no. HP, email, webinar, status..." />
+              <div class="search-combo">
+                <select id="dSearchField" aria-label="Cari berdasarkan">
+                  <option value="all">Semua Kolom</option>
+                  <option value="nama">Nama</option>
+                  <option value="nik">NIK</option>
+                  <option value="wa">No. HP / WA</option>
+                  <option value="email">Email</option>
+                  <option value="webinar">Nama Webinar</option>
+                  <option value="panggilan">Judul Panggilan</option>
+                  <option value="status">Status</option>
+                </select>
+                <input id="dSearch" type="text" placeholder="Ketik kata kunci pencarian..." />
               </div>
               <div class="actions">
                 <select id="dDataset" style="width:auto;">
@@ -438,8 +499,18 @@
           <section class="card">
             <div class="toolbar">
               <h2 id="tableTitle">Data Pelanggan</h2>
-              <div class="header-search-wrap">
-                <input id="tableFilterInput" type="text" placeholder="Search data di tabel ini..." />
+              <div class="search-combo">
+                <select id="tableSearchField" aria-label="Cari berdasarkan">
+                  <option value="all">Semua Kolom</option>
+                  <option value="nama">Nama</option>
+                  <option value="nik">NIK</option>
+                  <option value="wa">No. HP / WA</option>
+                  <option value="email">Email</option>
+                  <option value="webinar">Nama Webinar</option>
+                  <option value="panggilan">Judul Panggilan</option>
+                  <option value="status">Status</option>
+                </select>
+                <input id="tableFilterInput" type="text" placeholder="Ketik kata kunci pencarian..." />
               </div>
               <div class="actions">
                 <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
@@ -751,6 +822,26 @@
     const dashPagerState = { items: [], page: 1, size: 10 };
     let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
 
+    // Per-column sort & filter state per view context
+    const viewColState = {
+      dash_transaksi: { sortKey: null, sortDir: 'asc', filters: {} },
+      dash_pelanggan: { sortKey: null, sortDir: 'asc', filters: {} },
+      dash_pembayaran: { sortKey: null, sortDir: 'asc', filters: {} },
+      tbl_pelanggan: { sortKey: null, sortDir: 'asc', filters: {} },
+      tbl_webinar: { sortKey: null, sortDir: 'asc', filters: {} },
+      tbl_transaksi: { sortKey: null, sortDir: 'asc', filters: {} },
+      tbl_pembayaran: { sortKey: null, sortDir: 'asc', filters: {} }
+    };
+
+    let activeColMenuContext = null;
+
+    const colDropdownMenu = document.getElementById('colDropdownMenu');
+    const colMenuSortAsc = document.getElementById('colMenuSortAsc');
+    const colMenuSortDesc = document.getElementById('colMenuSortDesc');
+    const colMenuFilterInput = document.getElementById('colMenuFilterInput');
+    const colMenuClearBtn = document.getElementById('colMenuClearBtn');
+    const colMenuApplyBtn = document.getElementById('colMenuApplyBtn');
+
     const sidebar = document.getElementById('sidebar');
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const loginView = document.getElementById('loginView');
@@ -784,6 +875,7 @@
     const statSisaSub = document.getElementById('statSisaSub');
     const statCount = document.getElementById('statCount');
     const statCountSub = document.getElementById('statCountSub');
+    const dSearchField = document.getElementById('dSearchField');
     const dSearch = document.getElementById('dSearch');
     const dDataset = document.getElementById('dDataset');
     const exportDashCsvBtn = document.getElementById('exportDashCsvBtn');
@@ -828,6 +920,7 @@
     const addForm = document.getElementById('addForm');
     const dynamicFields = document.getElementById('dynamicFields');
     const reloadBtn = document.getElementById('reloadBtn');
+    const tableSearchField = document.getElementById('tableSearchField');
     const tableFilterInput = document.getElementById('tableFilterInput');
     const downloadTemplateBtn = document.getElementById('downloadTemplateBtn');
     const exportCsvBtn = document.getElementById('exportCsvBtn');
@@ -960,6 +1053,20 @@
       return `<span class="badge ${cls}">${escapeHtml(st || '-')}</span>`;
     }
 
+    function renderMergedCustomerCell(row) {
+      const nama = row._nama_pelanggan || row.nama_lengkap_gelar || '-';
+      const nik = row._nik_pelanggan || row.nik || '-';
+      const wa = row.nomor_wa || '-';
+      const email = row._email_pelanggan || row.email_plataran || '-';
+      return `<td class="col-pelanggan-cell">
+        <span class="cust-main-name">${escapeHtml(nama)}</span>
+        <span class="cust-sub-lines">
+          <span>NIK: ${escapeHtml(nik)} · WA: ${escapeHtml(wa)}</span>
+          <span>Email: ${escapeHtml(email)}</span>
+        </span>
+      </td>`;
+    }
+
     function getPelangganByWa(wa) {
       return pelangganMapByWa.get(normalizeWa(wa)) || null;
     }
@@ -971,7 +1078,7 @@
 
     async function refreshLookupMaps() {
       const [pelRes, webRes] = await Promise.all([
-        db.from('pelanggan').select('id, nomor_wa, nama_lengkap_gelar, email_plataran, kota_domisili, label_profesi, asal_instansi').limit(2000),
+        db.from('pelanggan').select('id, nomor_wa, nik, nama_lengkap_gelar, email_plataran, kota_domisili, label_profesi, asal_instansi').limit(2000),
         db.from('webinar').select('id, brand, nama_webinar, judul_panggilan').order('id', { ascending: true }).limit(1000)
       ]);
       const pMap = new Map();
@@ -993,6 +1100,149 @@
           return `<option value="${escapeHtml(w.id)}">${escapeHtml(nama)} (${escapeHtml(panggilan)})</option>`;
         }).join('');
     }
+
+    // Search field matching helper
+    function matchesSearchByField(row, fieldKey, queryLower) {
+      if (!queryLower) return true;
+      const nama = String(row._nama_pelanggan || row.nama_lengkap_gelar || '').toLowerCase();
+      const nik = String(row._nik_pelanggan || row.nik || '').toLowerCase();
+      const wa = String(row.nomor_wa || '').toLowerCase();
+      const email = String(row._email_pelanggan || row.email_plataran || '').toLowerCase();
+      const webinar = String(row._nama_webinar || row.nama_webinar || '').toLowerCase();
+      const panggilan = String(row._judul_panggilan || row.judul_panggilan || '').toLowerCase();
+      const status = String(row.status || '').toLowerCase();
+
+      switch (fieldKey) {
+        case 'nama': return nama.includes(queryLower);
+        case 'nik': return nik.includes(queryLower);
+        case 'wa': return wa.includes(queryLower) || normalizeWa(queryLower).includes(wa);
+        case 'email': return email.includes(queryLower);
+        case 'webinar': return webinar.includes(queryLower);
+        case 'panggilan': return panggilan.includes(queryLower);
+        case 'status': return status.includes(queryLower);
+        default:
+          return Object.values(row).some(v => String(v ?? '').toLowerCase().includes(queryLower));
+      }
+    }
+
+    // Per-column sort & filter application
+    function applyColSortAndFilter(rows, stateObj) {
+      let out = [...rows];
+      const filters = stateObj.filters || {};
+      const activeFilterKeys = Object.keys(filters).filter(k => String(filters[k] || '').trim() !== '');
+      if (activeFilterKeys.length) {
+        out = out.filter(r => activeFilterKeys.every(colKey => {
+          const fVal = String(filters[colKey]).trim().toLowerCase();
+          const cellVal = String(r[colKey] ?? '').toLowerCase();
+          return cellVal.includes(fVal);
+        }));
+      }
+      if (stateObj.sortKey) {
+        const key = stateObj.sortKey;
+        const dir = stateObj.sortDir === 'desc' ? -1 : 1;
+        out.sort((a, b) => {
+          const va = a[key];
+          const vb = b[key];
+          const na = Number(va);
+          const nb = Number(vb);
+          if (va !== null && va !== '' && vb !== null && vb !== '' && !Number.isNaN(na) && !Number.isNaN(nb)) {
+            return (na - nb) * dir;
+          }
+          return String(va ?? '').localeCompare(String(vb ?? ''), 'id', { sensitivity: 'base' }) * dir;
+        });
+      }
+      return out;
+    }
+
+    function renderColHeader(label, colKey, stateObj) {
+      const hasFilter = Boolean(stateObj.filters && String(stateObj.filters[colKey] || '').trim() !== '');
+      const isSorted = stateObj.sortKey === colKey;
+      const indicator = isSorted ? (stateObj.sortDir === 'asc' ? '▲' : '▼') : '▾';
+      return `<th>
+        <span class="th-inner">
+          <span>${escapeHtml(label)}</span>
+          <button type="button" class="col-menu-btn ${hasFilter || isSorted ? 'has-filter' : ''}" data-col-key="${escapeHtml(colKey)}" title="Opsi kolom: Sortir &amp; Filter">${indicator}</button>
+        </span>
+      </th>`;
+    }
+
+    function closeColMenu() {
+      colDropdownMenu.classList.remove('show');
+      activeColMenuContext = null;
+    }
+
+    function openColMenu(btnEl, viewKey, colKey, onRefresh) {
+      const stateObj = viewColState[viewKey];
+      if (!stateObj) return;
+      activeColMenuContext = { viewKey, colKey, onRefresh };
+      colMenuSortAsc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'asc');
+      colMenuSortDesc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'desc');
+      colMenuFilterInput.value = (stateObj.filters && stateObj.filters[colKey]) || '';
+
+      const rect = btnEl.getBoundingClientRect();
+      const menuW = 240;
+      const left = Math.min(window.innerWidth - menuW - 12, Math.max(12, rect.left));
+      const top = Math.min(window.innerHeight - 210, rect.bottom + 4);
+      colDropdownMenu.style.left = `${left}px`;
+      colDropdownMenu.style.top = `${top}px`;
+      colDropdownMenu.classList.add('show');
+      colMenuFilterInput.focus();
+    }
+
+    colMenuSortAsc.addEventListener('click', () => {
+      if (!activeColMenuContext) return;
+      const st = viewColState[activeColMenuContext.viewKey];
+      st.sortKey = activeColMenuContext.colKey;
+      st.sortDir = 'asc';
+      const cb = activeColMenuContext.onRefresh;
+      closeColMenu();
+      cb();
+    });
+
+    colMenuSortDesc.addEventListener('click', () => {
+      if (!activeColMenuContext) return;
+      const st = viewColState[activeColMenuContext.viewKey];
+      st.sortKey = activeColMenuContext.colKey;
+      st.sortDir = 'desc';
+      const cb = activeColMenuContext.onRefresh;
+      closeColMenu();
+      cb();
+    });
+
+    colMenuApplyBtn.addEventListener('click', () => {
+      if (!activeColMenuContext) return;
+      const st = viewColState[activeColMenuContext.viewKey];
+      st.filters = st.filters || {};
+      const val = colMenuFilterInput.value.trim();
+      if (val) st.filters[activeColMenuContext.colKey] = val;
+      else delete st.filters[activeColMenuContext.colKey];
+      const cb = activeColMenuContext.onRefresh;
+      closeColMenu();
+      cb();
+    });
+
+    colMenuClearBtn.addEventListener('click', () => {
+      if (!activeColMenuContext) return;
+      const st = viewColState[activeColMenuContext.viewKey];
+      if (st.filters) delete st.filters[activeColMenuContext.colKey];
+      if (st.sortKey === activeColMenuContext.colKey) st.sortKey = null;
+      const cb = activeColMenuContext.onRefresh;
+      closeColMenu();
+      cb();
+    });
+
+    colMenuFilterInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); colMenuApplyBtn.click(); }
+    });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) {
+        closeColMenu();
+      }
+      if (!e.target.closest('.search-autocomplete')) {
+        hideSuggestions();
+      }
+    });
 
     function renderPager(containerEl, state, onChange) {
       const total = state.items.length;
@@ -1039,6 +1289,7 @@
 
     async function aktifkanTab(tabName) {
       currentTab = tabName;
+      closeColMenu();
       sidebar.classList.remove('open');
       navButtons.forEach(b => b.classList.toggle('active', b.dataset.table === tabName));
       if (tabName === 'dashboard') {
@@ -1075,6 +1326,8 @@
     navButtons.forEach(btn => btn.addEventListener('click', () => aktifkanTab(btn.dataset.table)));
 
     // ================= DASHBOARD =================
+    let dashRawCache = { transaksi: [], pelanggan: [], pembayaran: [] };
+
     async function loadDashboardAll() {
       dashBody.innerHTML = `<tr><td colspan="9" class="empty">Memuat data...</td></tr>`;
       const [pelRes, webRes, trxRes, payRes] = await Promise.all([
@@ -1090,57 +1343,55 @@
       pelangganMapByWa = new Map(dashData.pelanggan.map(p => [normalizeWa(p.nomor_wa), p]));
       webinarListCache = dashData.webinar;
       webinarMapById = new Map(dashData.webinar.map(w => [String(w.id), w]));
-      applyDashboardFilters();
-    }
-
-    function applyDashboardFilters() {
-      const q = dSearch.value.trim().toLowerCase();
-      const dataset = dDataset.value;
 
       const pelMap = new Map(dashData.pelanggan.map(p => [normalizeWa(p.nomor_wa), p]));
       const webMap = new Map(dashData.webinar.map(w => [String(w.id), w]));
 
-      const enrichedTrx = dashData.transaksi.map(t => {
+      dashRawCache.transaksi = dashData.transaksi.map(t => {
         const p = pelMap.get(normalizeWa(t.nomor_wa)) || {};
         const w = webMap.get(String(t.webinar_id)) || {};
         return {
           ...t,
-          _nama: p.nama_lengkap_gelar || '-',
-          _email: p.email_plataran || '-',
+          _nama_pelanggan: p.nama_lengkap_gelar || '-',
+          _nik_pelanggan: p.nik || '-',
+          _email_pelanggan: p.email_plataran || '-',
           _nama_webinar: w.nama_webinar || '-',
           _judul_panggilan: w.judul_panggilan || '-',
           _tglIso: toIsoDate(t.waktu_input || t.created_at)
         };
       });
 
-      const filteredTrx = enrichedTrx.filter(t => {
-        if (!q) return true;
-        return [t.id, t.kode_transaksi, t.nomor_wa, t._nama, t._email, t._nama_webinar, t._judul_panggilan, t.status, t.keterangan]
-          .join(' ').toLowerCase().includes(q);
-      });
+      dashRawCache.pelanggan = dashData.pelanggan.map(p => ({
+        ...p,
+        _nama_pelanggan: p.nama_lengkap_gelar || '-',
+        _nik_pelanggan: p.nik || '-',
+        _email_pelanggan: p.email_plataran || '-'
+      }));
 
-      const filteredPel = dashData.pelanggan.filter(p => {
-        if (!q) return true;
-        return [p.id, p.nomor_wa, p.nik, p.nama_lengkap_gelar, p.email_plataran, p.kota_domisili, p.asal_instansi, p.label_profesi]
-          .join(' ').toLowerCase().includes(q);
-      });
-
-      const filteredPay = dashData.pembayaran.map(pm => {
+      dashRawCache.pembayaran = dashData.pembayaran.map(pm => {
         const p = pelMap.get(normalizeWa(pm.nomor_wa)) || {};
         return {
           ...pm,
-          _nama: p.nama_lengkap_gelar || '-',
-          _email: p.email_plataran || '-',
+          _nama_pelanggan: p.nama_lengkap_gelar || '-',
+          _nik_pelanggan: p.nik || '-',
+          _email_pelanggan: p.email_plataran || '-',
           _tglIso: toIsoDate(pm.waktu_input || pm.created_at)
         };
-      }).filter(pm => {
-        if (!q) return true;
-        return [pm.id, pm.kode_bayar, pm.transaksi_id, pm.nomor_wa, pm._nama, pm._email, pm.jenis, pm.metode_pembayaran, pm.status]
-          .join(' ').toLowerCase().includes(q);
       });
 
-      renderDashboardKPIs(filteredTrx);
-      dashPagerState.items = dataset === 'pelanggan' ? filteredPel : (dataset === 'pembayaran' ? filteredPay : filteredTrx);
+      applyDashboardFilters();
+    }
+
+    function applyDashboardFilters() {
+      const q = dSearch.value.trim().toLowerCase();
+      const fieldKey = dSearchField.value;
+      const dataset = dDataset.value;
+      const viewKey = `dash_${dataset}`;
+
+      const baseList = (dashRawCache[dataset] || []).filter(r => matchesSearchByField(r, fieldKey, q));
+      renderDashboardKPIs(dataset === 'transaksi' ? baseList : dashRawCache.transaksi);
+
+      dashPagerState.items = applyColSortAndFilter(baseList, viewColState[viewKey]);
       dashPagerState.page = 1;
       renderDashboardTable();
     }
@@ -1203,7 +1454,11 @@
     }
 
     function renderDashboardTable() {
-      const dataset = dDataset.value, items = dashPagerState.items;
+      const dataset = dDataset.value;
+      const viewKey = `dash_${dataset}`;
+      const st = viewColState[viewKey];
+      const items = dashPagerState.items;
+
       if (!items.length) {
         dashHead.innerHTML = `<tr><th>Info</th></tr>`;
         dashBody.innerHTML = `<tr><td class="empty">Tidak ada data.</td></tr>`;
@@ -1212,16 +1467,75 @@
       }
       const start = (dashPagerState.page - 1) * dashPagerState.size;
       const rows = items.slice(start, start + dashPagerState.size);
+
       if (dataset === 'pelanggan') {
-        dashHead.innerHTML = `<tr><th>ID</th><th>Nama</th><th>No. HP / WA</th><th>Email</th><th>JK / Usia</th><th>Kota</th><th>Profesi</th></tr>`;
-        dashBody.innerHTML = rows.map(p => `<tr><td>${escapeHtml(p.id)}</td><td><strong>${escapeHtml(p.nama_lengkap_gelar || '-')}</strong></td><td>${escapeHtml(p.nomor_wa || '-')}</td><td>${escapeHtml(p.email_plataran || '-')}</td><td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td><td>${escapeHtml(p.kota_domisili || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
+        dashHead.innerHTML = `<tr>
+          ${renderColHeader('ID', 'id', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('JK / Usia', 'jenis_kelamin', st)}
+          ${renderColHeader('Kota', 'kota_domisili', st)}
+          ${renderColHeader('Profesi', 'label_profesi', st)}
+        </tr>`;
+        dashBody.innerHTML = rows.map(p => `<tr>
+          <td>${escapeHtml(p.id)}</td>
+          ${renderMergedCustomerCell(p)}
+          <td>${escapeHtml([p.jenis_kelamin, p.usia ? p.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td>
+          <td>${escapeHtml(p.kota_domisili || '-')}</td>
+          <td>${escapeHtml(p.label_profesi || '-')}</td>
+        </tr>`).join('');
       } else if (dataset === 'pembayaran') {
-        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>No. HP / WA</th><th>Email</th><th>Jenis</th><th>Nominal</th><th>Metode</th><th>Status</th></tr>`;
-        dashBody.innerHTML = rows.map(pm => `<tr><td><strong>#${escapeHtml(pm.id)}</strong><span class="cell-sub">${escapeHtml(pm._tglIso || '-')}</span></td><td><strong>${escapeHtml(pm._nama)}</strong></td><td>${escapeHtml(pm.nomor_wa || '-')}</td><td>${escapeHtml(pm._email)}</td><td>${escapeHtml(pm.jenis || '-')}</td><td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td><td>${escapeHtml(pm.metode_pembayaran || '-')}</td><td>${badgeStatus(pm.status || 'Aktif')}</td></tr>`).join('');
+        dashHead.innerHTML = `<tr>
+          ${renderColHeader('ID / Tgl', '_tglIso', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('Jenis', 'jenis', st)}
+          ${renderColHeader('Nominal', 'nominal', st)}
+          ${renderColHeader('Metode', 'metode_pembayaran', st)}
+          ${renderColHeader('Status', 'status', st)}
+        </tr>`;
+        dashBody.innerHTML = rows.map(pm => `<tr>
+          <td><strong>#${escapeHtml(pm.id)}</strong><span class="cell-sub">${escapeHtml(pm._tglIso || '-')}</span></td>
+          ${renderMergedCustomerCell(pm)}
+          <td>${escapeHtml(pm.jenis || '-')}</td>
+          <td>Rp ${escapeHtml(formatRibuan(pm.nominal || 0) || '0')}</td>
+          <td>${escapeHtml(pm.metode_pembayaran || '-')}</td>
+          <td>${badgeStatus(pm.status || 'Aktif')}</td>
+        </tr>`).join('');
       } else {
-        dashHead.innerHTML = `<tr><th>ID / Tgl</th><th>Pelanggan</th><th>No. HP / WA</th><th>Email</th><th>Nama Webinar</th><th>Judul Panggilan</th><th>Tagihan</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr>`;
-        dashBody.innerHTML = rows.map(t => `<tr><td><strong>#${escapeHtml(t.id)}</strong><span class="cell-sub">${escapeHtml(t._tglIso || '-')}</span></td><td><strong>${escapeHtml(t._nama)}</strong></td><td>${escapeHtml(t.nomor_wa || '-')}</td><td>${escapeHtml(t._email)}</td><td>${escapeHtml(t._nama_webinar)}</td><td>${escapeHtml(t._judul_panggilan)}</td><td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td><td>${badgeStatus(t.status)}</td></tr>`).join('');
+        dashHead.innerHTML = `<tr>
+          ${renderColHeader('ID / Tgl', '_tglIso', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('Nama Webinar', '_nama_webinar', st)}
+          ${renderColHeader('Judul Panggilan', '_judul_panggilan', st)}
+          ${renderColHeader('Tagihan', 'total_tagihan', st)}
+          ${renderColHeader('Terbayar', 'terbayar', st)}
+          ${renderColHeader('Sisa', 'sisa', st)}
+          ${renderColHeader('Status', 'status', st)}
+        </tr>`;
+        dashBody.innerHTML = rows.map(t => `<tr>
+          <td><strong>#${escapeHtml(t.id)}</strong><span class="cell-sub">${escapeHtml(t._tglIso || '-')}</span></td>
+          ${renderMergedCustomerCell(t)}
+          <td>${escapeHtml(t._nama_webinar)}</td>
+          <td>${escapeHtml(t._judul_panggilan)}</td>
+          <td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td>
+          <td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td>
+          <td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td>
+          <td>${badgeStatus(t.status)}</td>
+        </tr>`).join('');
       }
+
+      dashHead.querySelectorAll('.col-menu-btn').forEach(btn => {
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          openColMenu(btn, viewKey, btn.dataset.colKey, () => {
+            dashPagerState.items = applyColSortAndFilter(
+              (dashRawCache[dataset] || []).filter(r => matchesSearchByField(r, dSearchField.value, dSearch.value.trim().toLowerCase())),
+              st
+            );
+            renderDashboardTable();
+          });
+        });
+      });
+
       renderPager(dashPager, dashPagerState, renderDashboardTable);
     }
 
@@ -1233,12 +1547,12 @@
       const headers = dataset === 'pelanggan'
         ? ['id', 'nomor_wa', 'nik', 'nama_lengkap_gelar', 'email_plataran', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi']
         : (dataset === 'pembayaran'
-          ? ['id', 'transaksi_id', '_tglIso', '_nama', 'nomor_wa', '_email', 'jenis', 'nominal', 'metode_pembayaran', 'status']
-          : ['id', '_tglIso', '_nama', 'nomor_wa', '_email', '_nama_webinar', '_judul_panggilan', 'total_tagihan', 'terbayar', 'sisa', 'status']);
+          ? ['id', 'transaksi_id', '_tglIso', '_nama_pelanggan', '_nik_pelanggan', 'nomor_wa', '_email_pelanggan', 'jenis', 'nominal', 'metode_pembayaran', 'status']
+          : ['id', '_tglIso', '_nama_pelanggan', '_nik_pelanggan', 'nomor_wa', '_email_pelanggan', '_nama_webinar', '_judul_panggilan', 'total_tagihan', 'terbayar', 'sisa', 'status']);
       triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
     }
 
-    [dashMetric, dashChartMode, dashTargetPct, dDataset].forEach(el => el.addEventListener('change', applyDashboardFilters));
+    [dashMetric, dashChartMode, dashTargetPct, dDataset, dSearchField].forEach(el => el.addEventListener('change', applyDashboardFilters));
     dSearch.addEventListener('input', applyDashboardFilters);
     dashTargetPct.addEventListener('input', applyDashboardFilters);
     refreshDashBtn.addEventListener('click', loadDashboardAll);
@@ -1305,15 +1619,16 @@
           </div>
           <div class="pelanggan-meta">
             <div><strong>Nama:</strong> ${escapeHtml(p.nama_lengkap_gelar || '-')}</div>
+            <div><strong>NIK:</strong> ${escapeHtml(p.nik || '-')}</div>
             <div><strong>No. HP / WA:</strong> ${escapeHtml(p.nomor_wa || '-')}</div>
             <div><strong>Email:</strong> ${escapeHtml(p.email_plataran || '-')}</div>
-            <div><strong>Profesi / Kota:</strong> ${escapeHtml([p.label_profesi, p.kota_domisili].filter(Boolean).join(' · ') || '-')}</div>
           </div>
           ${belumLunasHtml}
         </div>`;
 
       document.getElementById('editPelangganQuickBtn').addEventListener('click', () => openEditModal('pelanggan', p));
       document.getElementById('filterTrxByWaBtn').addEventListener('click', () => {
+        tableSearchField.value = 'wa';
         tableFilterInput.value = qpNomorWa.value;
         applyTableFilter();
       });
@@ -1430,8 +1745,6 @@
         });
       }, 250);
     });
-
-    document.addEventListener('click', e => { if (!e.target.closest('.search-autocomplete')) hideSuggestions(); });
 
     quickPayForm.addEventListener('submit', async e => {
       e.preventDefault();
@@ -1618,7 +1931,12 @@
         if (row.nomor_wa) {
           const p = getPelangganByWa(row.nomor_wa);
           enriched._nama_pelanggan = p?.nama_lengkap_gelar || '-';
+          enriched._nik_pelanggan = p?.nik || '-';
           enriched._email_pelanggan = p?.email_plataran || '-';
+        } else if (tableName === 'pelanggan') {
+          enriched._nama_pelanggan = row.nama_lengkap_gelar || '-';
+          enriched._nik_pelanggan = row.nik || '-';
+          enriched._email_pelanggan = row.email_plataran || '-';
         }
         if (row.webinar_id !== undefined && row.webinar_id !== null) {
           const w = getWebinarById(row.webinar_id);
@@ -1628,22 +1946,26 @@
         return enriched;
       });
 
-      tablePagerState.items = currentRowsCache;
-      tablePagerState.page = 1;
+      applyTableFilter();
       renderFormForTable(tableName);
-      renderRowsTablePaged();
       setAlert('success', `${currentRowsCache.length} data.`);
     }
 
     function applyTableFilter() {
       const q = tableFilterInput.value.trim().toLowerCase();
-      tablePagerState.items = !q ? currentRowsCache : currentRowsCache.filter(row => Object.values(row).some(v => String(v ?? '').toLowerCase().includes(q)));
+      const fieldKey = tableSearchField.value;
+      const viewKey = `tbl_${currentTable}`;
+      const matched = !q ? currentRowsCache : currentRowsCache.filter(row => matchesSearchByField(row, fieldKey, q));
+      tablePagerState.items = applyColSortAndFilter(matched, viewColState[viewKey]);
       tablePagerState.page = 1;
       renderRowsTablePaged();
     }
 
     function renderRowsTablePaged() {
+      const viewKey = `tbl_${currentTable}`;
+      const st = viewColState[viewKey];
       const items = tablePagerState.items;
+
       if (!items.length) {
         dataHead.innerHTML = `<tr><th>Info</th></tr>`;
         dataBody.innerHTML = `<tr><td class="empty">Belum ada data.</td></tr>`;
@@ -1653,10 +1975,43 @@
       const start = (tablePagerState.page - 1) * tablePagerState.size;
       const rows = items.slice(start, start + tablePagerState.size);
 
-      if (currentTable === 'transaksi') {
+      if (currentTable === 'pelanggan') {
         dataHead.innerHTML = `<tr>
-          <th>Aksi</th><th>ID</th><th>Nama Pelanggan</th><th>No. HP / WA</th><th>Email</th>
-          <th>Nama Webinar</th><th>Judul Panggilan</th><th>Total Tagihan</th><th>Terbayar</th><th>Sisa</th><th>Status</th><th>Keterangan</th>
+          <th>Aksi</th>
+          ${renderColHeader('ID', 'id', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('JK / Usia', 'jenis_kelamin', st)}
+          ${renderColHeader('Kota / Kab', 'kota_domisili', st)}
+          ${renderColHeader('Instansi', 'asal_instansi', st)}
+          ${renderColHeader('Profesi', 'label_profesi', st)}
+          ${renderColHeader('Lead Source', 'lead_source', st)}
+        </tr>`;
+        dataBody.innerHTML = rows.map((row, idx) => `
+          <tr>
+            <td><div class="row-actions">
+              <button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button>
+              <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
+            </div></td>
+            <td>${escapeHtml(row.id)}</td>
+            ${renderMergedCustomerCell(row)}
+            <td>${escapeHtml([row.jenis_kelamin, row.usia ? row.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td>
+            <td>${escapeHtml(row.kota_domisili || '-')}</td>
+            <td>${escapeHtml(row.asal_instansi || '-')}</td>
+            <td>${escapeHtml(row.label_profesi || '-')}</td>
+            <td>${escapeHtml(row.lead_source || '-')}</td>
+          </tr>`).join('');
+      } else if (currentTable === 'transaksi') {
+        dataHead.innerHTML = `<tr>
+          <th>Aksi</th>
+          ${renderColHeader('ID', 'id', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('Nama Webinar', '_nama_webinar', st)}
+          ${renderColHeader('Judul Panggilan', '_judul_panggilan', st)}
+          ${renderColHeader('Total Tagihan', 'total_tagihan', st)}
+          ${renderColHeader('Terbayar', 'terbayar', st)}
+          ${renderColHeader('Sisa', 'sisa', st)}
+          ${renderColHeader('Status', 'status', st)}
+          ${renderColHeader('Keterangan', 'keterangan', st)}
         </tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `
           <tr>
@@ -1665,9 +2020,7 @@
               <button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button>
             </div></td>
             <td>${escapeHtml(row.id)}</td>
-            <td><strong>${escapeHtml(row._nama_pelanggan || '-')}</strong></td>
-            <td>${escapeHtml(row.nomor_wa || '-')}</td>
-            <td>${escapeHtml(row._email_pelanggan || '-')}</td>
+            ${renderMergedCustomerCell(row)}
             <td>${escapeHtml(row._nama_webinar || '-')}</td>
             <td>${escapeHtml(row._judul_panggilan || '-')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td>
@@ -1678,8 +2031,15 @@
           </tr>`).join('');
       } else if (currentTable === 'pembayaran') {
         dataHead.innerHTML = `<tr>
-          <th>Aksi</th><th>ID</th><th>Trx ID</th><th>Nama Pelanggan</th><th>No. HP / WA</th><th>Email</th>
-          <th>Jenis</th><th>Jam Bayar</th><th>Nominal</th><th>Metode</th><th>Status</th>
+          <th>Aksi</th>
+          ${renderColHeader('ID', 'id', st)}
+          ${renderColHeader('Trx ID', 'transaksi_id', st)}
+          ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
+          ${renderColHeader('Jenis', 'jenis', st)}
+          ${renderColHeader('Jam Bayar', 'jam_bayar', st)}
+          ${renderColHeader('Nominal', 'nominal', st)}
+          ${renderColHeader('Metode', 'metode_pembayaran', st)}
+          ${renderColHeader('Status', 'status', st)}
         </tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `
           <tr>
@@ -1689,9 +2049,7 @@
             </div></td>
             <td>${escapeHtml(row.id)}</td>
             <td>${escapeHtml(row.transaksi_id ?? '-')}</td>
-            <td><strong>${escapeHtml(row._nama_pelanggan || '-')}</strong></td>
-            <td>${escapeHtml(row.nomor_wa || '-')}</td>
-            <td>${escapeHtml(row._email_pelanggan || '-')}</td>
+            ${renderMergedCustomerCell(row)}
             <td>${escapeHtml(row.jenis || '-')}</td>
             <td>${escapeHtml(row.jam_bayar || '-')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.nominal || 0) || '0')}</td>
@@ -1700,7 +2058,7 @@
           </tr>`).join('');
       } else {
         const headers = Object.keys(rows[0]).filter(k => !k.startsWith('_'));
-        dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`;
+        dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => renderColHeader(h, h, st)).join('')}</tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `
           <tr>
             <td><div class="row-actions">
@@ -1715,6 +2073,13 @@
             }).join('')}
           </tr>`).join('');
       }
+
+      dataHead.querySelectorAll('.col-menu-btn').forEach(btn => {
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          openColMenu(btn, viewKey, btn.dataset.colKey, () => applyTableFilter());
+        });
+      });
 
       dataBody.querySelectorAll('[data-edit-i]').forEach(btn => btn.addEventListener('click', () => openEditModal(currentTable, rows[Number(btn.dataset.editI)])));
       dataBody.querySelectorAll('[data-del-i]').forEach(btn => btn.addEventListener('click', () => deleteRowRecord(currentTable, rows[Number(btn.dataset.delI)])));
@@ -1761,7 +2126,7 @@
             <strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} ·
             <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> (${escapeHtml(p.metode_pembayaran || '-')}, jam ${escapeHtml(p.jam_bayar || '-')})
             ${badgeStatus(p.status || 'Aktif')}
-            <span class="cell-sub">${escapeHtml(cust?.nama_lengkap_gelar || '-')} · ${escapeHtml(p.nomor_wa || '-')} · ${escapeHtml(cust?.email_plataran || '-')}</span>
+            <span class="cell-sub">${escapeHtml(cust?.nama_lengkap_gelar || '-')} · NIK: ${escapeHtml(cust?.nik || '-')} · WA: ${escapeHtml(p.nomor_wa || '-')} · ${escapeHtml(cust?.email_plataran || '-')}</span>
           </div>
           <button type="button" class="btn-sm ${isBatal ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${isBatal ? 'Aktif' : 'Batal'}">
             ${isBatal ? 'Aktifkan' : 'Batalkan'}
@@ -1837,6 +2202,7 @@
         const cust = getPelangganByWa(row.nomor_wa);
         modalCustomerBanner.innerHTML = `
           <div><strong>Nama:</strong> ${escapeHtml(cust?.nama_lengkap_gelar || row._nama_pelanggan || '-')}</div>
+          <div><strong>NIK:</strong> ${escapeHtml(cust?.nik || row._nik_pelanggan || '-')}</div>
           <div><strong>No. HP / WA:</strong> ${escapeHtml(row.nomor_wa || '-')}</div>
           <div><strong>Email:</strong> ${escapeHtml(cust?.email_plataran || row._email_pelanggan || '-')}</div>
         `;
@@ -1967,6 +2333,7 @@
     cancelFormBtn.addEventListener('click', () => { addForm.classList.remove('show'); addForm.reset(); });
     reloadBtn.addEventListener('click', () => loadTableData(currentTable));
     tableFilterInput.addEventListener('input', applyTableFilter);
+    tableSearchField.addEventListener('change', applyTableFilter);
 
     // ================= CSV =================
     function triggerCsvDownload(filename, csvText) {
