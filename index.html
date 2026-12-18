@@ -235,7 +235,9 @@
     .pager-btns { display: flex; align-items: center; gap: 6px; }
     .trx-pay-panel { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; margin-top: 14px; }
     .pay-item-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 12.5px; }
-    .pay-item-row.is-batal { opacity: 0.65; background: #fef2f2; }
+    .pay-item-row.is-batal { opacity: 0.72; background: #fef2f2; }
+    .pay-edit-box { width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; }
+    .pay-edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-bottom: 8px; }
 
     [data-theme="dark"] {
       --bg: #0f141a; --card: #161c24; --ink: #e5e9f0; --muted: #9aa5b5; --line: #2a323d;
@@ -259,7 +261,8 @@
     [data-theme="dark"] th.col-filtered { background: #0f3d30; color: #6ee7b7; }
     [data-theme="dark"] th, [data-theme="dark"] td, [data-theme="dark"] .table-wrap, [data-theme="dark"] .pager,
     [data-theme="dark"] .col-menu-sep, [data-theme="dark"] .widget-title-row, [data-theme="dark"] .activity-item,
-    [data-theme="dark"] .rank-item, [data-theme="dark"] .cashflow-day-chip, [data-theme="dark"] .popup-tabs { border-color: #2a323d; }
+    [data-theme="dark"] .rank-item, [data-theme="dark"] .cashflow-day-chip, [data-theme="dark"] .popup-tabs,
+    [data-theme="dark"] .pay-edit-box { border-color: #2a323d; }
     [data-theme="dark"] .cashflow-day-chip { background: #1d2530; }
     [data-theme="dark"] .rank-bar { background: #2a323d; }
     [data-theme="dark"] .pay-item-row { background: #1d2530; border-color: #2a323d; }
@@ -748,6 +751,7 @@
       { value: '', label: '-- Pilih Sumber --' },
       ...['Iklan IG', 'Organik Konten', 'Blast', 'WhatsApp', 'Instagram', 'Facebook / Meta Ads', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'].map(v => ({ value: v, label: v }))
     ];
+    const PAYMENT_METHODS = ['QRIS', 'Virtual Account', 'Transfer BCA', 'Transfer Mandiri', 'Transfer BRI', 'Transfer BNI', 'E-Wallet', 'Tunai'];
 
     let kabKotaOptions = [], kabKotaLoaded = false;
     async function loadIndonesiaKabKota() {
@@ -810,7 +814,7 @@
 
     let currentTab = 'dashboard', currentTable = 'pelanggan', currentUserEmail = 'system';
     let currentRowsCache = [], webinarListCache = [], webinarMapById = new Map(), pelangganListCache = [], pelangganMapByWa = new Map();
-    let editingRowData = null, modalTrxState = { sisa: 0, activeCount: 0 };
+    let editingRowData = null, modalTrxState = { sisa: 0, activeCount: 0 }, editingPayId = null;
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const tablePagerState = { items: [], page: 1, size: 10 };
     let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
@@ -1569,16 +1573,16 @@
       if (payErr) return { error: payErr.message };
       const aktifSum = (pays || []).filter(p => String(p.status || 'Aktif') !== 'Batal').reduce((a, p) => a + Number(p.nominal || 0), 0);
       const isBatal = String(trxRow.status || '') === 'Batal';
-      const baseTerbayar = isBatal ? 0 : Math.max(aktifSum, Number(trxRow.terbayar || 0));
-      const sum = computeTrxSummary(trxRow.total_tagihan || 0, baseTerbayar, trxRow.keterangan || '', trxRow.status);
+      const terbayarBaru = isBatal ? 0 : aktifSum;
+      const sum = computeTrxSummary(trxRow.total_tagihan || 0, terbayarBaru, trxRow.keterangan || '', trxRow.status);
       const { error: updErr } = await db.from('transaksi').update({
-        terbayar: baseTerbayar,
+        terbayar: terbayarBaru,
         sisa: sum.sisa,
         status: sum.status,
         dicatat_oleh: currentUserEmail
       }).eq('id', trxId);
       if (updErr) return { error: updErr.message };
-      return { error: null, terbayar: baseTerbayar, sisa: sum.sisa, status: sum.status };
+      return { error: null, terbayar: terbayarBaru, sisa: sum.sisa, status: sum.status };
     }
 
     async function renderModalPaymentsForTrx(trxRow) {
@@ -1604,13 +1608,110 @@
         const freshLow = String(fresh.status || '').toLowerCase();
         addPayFormWrap.classList.toggle('hidden', freshLow === 'lunas' || freshLow === 'batal');
       }
-      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => `<div class="pay-item-row ${String(p.status || 'Aktif') === 'Batal' ? 'is-batal' : ''}"><div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> · <span>${escapeHtml(p.metode_pembayaran || '-')}</span> · <span>${escapeHtml(formatTanggalPendek(p.created_at))} ${escapeHtml(String(p.jam_bayar || '-').slice(0, 5))}</span> ${badgeStatus(p.status || 'Aktif')}</div><button type="button" class="btn-sm ${String(p.status || 'Aktif') === 'Batal' ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${String(p.status || 'Aktif') === 'Batal' ? 'Aktif' : 'Batal'}">${String(p.status || 'Aktif') === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button></div>`).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
+
+      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => {
+        const isEditingThis = editingPayId === Number(p.id);
+        const stCur = String(p.status || 'Aktif');
+        const metodeOpts = PAYMENT_METHODS.map(m => `<option value="${escapeHtml(m)}" ${p.metode_pembayaran === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join('');
+        const editFormHtml = isEditingThis ? `
+          <div class="pay-edit-box" data-pay-edit-id="${p.id}">
+            <div class="pay-edit-grid">
+              <div>
+                <label>Jenis</label>
+                <select data-edit-jenis>
+                  <option value="DP" ${p.jenis === 'DP' ? 'selected' : ''}>DP</option>
+                  <option value="Cicilan" ${p.jenis === 'Cicilan' ? 'selected' : ''}>Cicilan</option>
+                  <option value="Pelunasan" ${p.jenis === 'Pelunasan' ? 'selected' : ''}>Pelunasan</option>
+                </select>
+              </div>
+              <div>
+                <label>Nominal (Rp)</label>
+                <input type="text" inputmode="numeric" data-edit-nominal value="${escapeHtml(formatRibuan(p.nominal || 0) || '0')}" />
+              </div>
+              <div>
+                <label>Jam Bayar</label>
+                <input type="time" data-edit-jam value="${escapeHtml(String(p.jam_bayar || '').slice(0, 5))}" />
+              </div>
+              <div>
+                <label>Metode</label>
+                <select data-edit-metode>${metodeOpts}</select>
+              </div>
+              <div>
+                <label>Status</label>
+                <select data-edit-status>
+                  <option value="Aktif" ${stCur === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                  <option value="Batal" ${stCur === 'Batal' ? 'selected' : ''}>Batal</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="primary btn-sm" data-save-pay-id="${p.id}">Simpan</button>
+              <button type="button" class="secondary btn-sm" data-cancel-pay-edit>Batal</button>
+            </div>
+          </div>
+        ` : '';
+        return `<div class="pay-item-row ${stCur === 'Batal' ? 'is-batal' : ''}">
+          <div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> · <span>${escapeHtml(p.metode_pembayaran || '-')}</span> · <span>${escapeHtml(formatTanggalPendek(p.created_at))} ${escapeHtml(String(p.jam_bayar || '-').slice(0, 5))}</span> ${badgeStatus(stCur)}</div>
+          <div class="row-actions">
+            <button type="button" class="btn-sm btn-edit" data-edit-pay-id="${p.id}">Edit</button>
+            <button type="button" class="btn-sm ${stCur === 'Batal' ? 'btn-edit' : 'secondary'}" data-toggle-pay-id="${p.id}" data-next-status="${stCur === 'Batal' ? 'Aktif' : 'Batal'}">${stCur === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button>
+            <button type="button" class="btn-sm btn-del" data-del-pay-id="${p.id}">Hapus</button>
+          </div>
+          ${editFormHtml}
+        </div>`;
+      }).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
+
+      modalTrxPaymentsList.querySelectorAll('[data-edit-nominal]').forEach(el => attachRibuanFormatter(el));
+
+      modalTrxPaymentsList.querySelectorAll('[data-edit-pay-id]').forEach(btn => btn.addEventListener('click', () => {
+        editingPayId = Number(btn.dataset.editPayId);
+        renderModalPaymentsForTrx(trxRow);
+      }));
+      modalTrxPaymentsList.querySelectorAll('[data-cancel-pay-edit]').forEach(btn => btn.addEventListener('click', () => {
+        editingPayId = null;
+        renderModalPaymentsForTrx(trxRow);
+      }));
+      modalTrxPaymentsList.querySelectorAll('[data-save-pay-id]').forEach(btn => btn.addEventListener('click', async () => {
+        const payId = Number(btn.dataset.savePayId);
+        const box = modalTrxPaymentsList.querySelector(`[data-pay-edit-id="${payId}"]`);
+        if (!box) return;
+        const nom = parseRibuanToNumber(box.querySelector('[data-edit-nominal]')?.value) || 0;
+        if (nom <= 0) { showModalAlert(editModalAlert, 'error', 'Nominal pembayaran harus lebih dari 0.'); return; }
+        const payload = {
+          jenis: box.querySelector('[data-edit-jenis]')?.value || 'Cicilan',
+          nominal: nom,
+          jam_bayar: normalizeTimeHHMM(box.querySelector('[data-edit-jam]')?.value),
+          metode_pembayaran: box.querySelector('[data-edit-metode]')?.value || 'QRIS',
+          status: box.querySelector('[data-edit-status]')?.value || 'Aktif',
+          dicatat_oleh: currentUserEmail
+        };
+        const { error } = await db.from('pembayaran').update(payload).eq('id', payId);
+        if (error) { showModalAlert(editModalAlert, 'error', `Gagal update pembayaran: ${error.message}`); return; }
+        const rec = await recalculateTransactionFromPayments(trxRow.id);
+        if (rec.error) { showModalAlert(editModalAlert, 'error', rec.error); return; }
+        editingPayId = null;
+        showModalAlert(editModalAlert, 'success', `Pembayaran #${payId} berhasil diperbarui.`);
+        await renderModalPaymentsForTrx(trxRow);
+        await loadTableData('transaksi');
+      }));
       modalTrxPaymentsList.querySelectorAll('[data-toggle-pay-id]').forEach(btn => btn.addEventListener('click', async () => {
         const { error } = await db.from('pembayaran').update({ status: btn.dataset.nextStatus, dicatat_oleh: currentUserEmail }).eq('id', Number(btn.dataset.togglePayId));
         if (error) { showModalAlert(editModalAlert, 'error', error.message); return; }
         const rec = await recalculateTransactionFromPayments(trxRow.id);
         if (rec.error) { showModalAlert(editModalAlert, 'error', rec.error); return; }
         await renderModalPaymentsForTrx(trxRow); await loadTableData('transaksi');
+      }));
+      modalTrxPaymentsList.querySelectorAll('[data-del-pay-id]').forEach(btn => btn.addEventListener('click', async () => {
+        const payId = Number(btn.dataset.delPayId);
+        if (!window.confirm(`Hapus pembayaran #${payId}?`)) return;
+        const { error } = await db.from('pembayaran').delete().eq('id', payId);
+        if (error) { showModalAlert(editModalAlert, 'error', `Gagal hapus pembayaran: ${error.message}`); return; }
+        const rec = await recalculateTransactionFromPayments(trxRow.id);
+        if (rec.error) { showModalAlert(editModalAlert, 'error', rec.error); return; }
+        if (editingPayId === payId) editingPayId = null;
+        showModalAlert(editModalAlert, 'success', `Pembayaran #${payId} dihapus.`);
+        await renderModalPaymentsForTrx(trxRow);
+        await loadTableData('transaksi');
       }));
     }
 
@@ -1643,7 +1744,7 @@
     });
 
     async function openEditModal(tableName, row) {
-      editingRowData = row; editModalAlert.classList.add('hidden');
+      editingRowData = row; editingPayId = null; editModalAlert.classList.add('hidden');
       editModalTitle.textContent = `Edit ${TABLE_SCHEMAS[tableName]?.label || tableName} #${row.id}`;
       editFields.innerHTML = '';
       if (tableName === 'pelanggan') loadIndonesiaKabKota();
@@ -1671,7 +1772,7 @@
       await renderModalPaymentsForTrx(tableName === 'transaksi' ? row : null);
       editModal.classList.remove('hidden');
     }
-    function closeEditModal() { editModal.classList.add('hidden'); editingRowData = null; }
+    function closeEditModal() { editModal.classList.add('hidden'); editingRowData = null; editingPayId = null; }
     closeEditModalBtn.addEventListener('click', closeEditModal); cancelEditBtn.addEventListener('click', closeEditModal);
 
     editForm.addEventListener('submit', async e => {
