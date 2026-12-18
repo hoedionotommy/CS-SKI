@@ -119,8 +119,18 @@
     .col-menu-btn:hover { background: #e5e7eb; color: #047857; border-color: #a7f3d0; }
     .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
 
-    .col-dropdown-menu { position: fixed; width: 260px; background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.16); z-index: 80; padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none; }
+    .col-dropdown-menu { position: fixed; width: 300px; background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.16); z-index: 80; padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none; }
     .col-dropdown-menu.show { display: block; }
+    .col-opt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 11.5px; }
+    .col-link { background: none; border: none; padding: 2px 0; color: var(--brand-dark); font-size: 11.5px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+    #colOptInfo { color: #6b7280; margin-left: auto; }
+    .col-opt-list { max-height: 220px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; }
+    .col-opt { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin: 0; font-size: 12.5px; font-weight: 400; cursor: pointer; color: inherit; }
+    .col-opt:hover { background: #f3f4f6; }
+    .col-opt input { width: auto; flex-shrink: 0; }
+    .col-opt span { flex: 1; word-break: break-word; }
+    .col-opt small { color: #6b7280; }
+    .col-opt-empty { padding: 12px; text-align: center; color: #6b7280; font-size: 12px; }
     .col-menu-title { padding: 8px 14px 6px; font-size: 12px; font-weight: 700; color: #6b7280; }
     .col-menu-item { width: 100%; background: transparent; border: none; padding: 9px 14px; text-align: left; font-size: 12.5px; color: #1f2937; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
     .col-menu-item:hover { background: #f3f4f6; }
@@ -263,6 +273,9 @@
     [data-theme="dark"] .status-pill-green, [data-theme="dark"] .dash-pct { border-color: #14533f; }
     [data-theme="dark"] [style*="color:#111827"] { color: #f1f5f9 !important; }
     [data-theme="dark"] [style*="color:#047857"] { color: #34d399 !important; }
+    [data-theme="dark"] .col-opt-list { border-color: #2a323d; }
+    [data-theme="dark"] .col-opt:hover { background: #222c39; }
+    [data-theme="dark"] .col-opt small, [data-theme="dark"] #colOptInfo, [data-theme="dark"] .col-opt-empty { color: #9aa5b5; }
     [data-theme="dark"] hr { border-top-color: #2a323d !important; }
   </style>
 </head>
@@ -284,9 +297,15 @@
   <!-- Shared Sheet-style Column Menu -->
   <div id="colDropdownMenu" class="col-dropdown-menu" role="menu">
     <div class="col-menu-title">Opsi Kolom</div>
-    <button type="button" class="col-menu-item" id="colMenuFilterToggle">Saring Data</button>
-    <div class="col-filter-box hidden" id="colFilterBox">
-      <input type="text" id="colMenuFilterInput" placeholder="Ketik nilai filter..." />
+    <div class="col-menu-title" style="padding-top:2px;">Saring Data (bisa pilih banyak)</div>
+    <div class="col-filter-box" id="colFilterBox">
+      <input type="text" id="colMenuFilterInput" placeholder="Ketik untuk mencari nilai..." autocomplete="off" />
+      <div class="col-opt-tools">
+        <button type="button" class="col-link" id="colOptSelAll">Pilih semua hasil</button>
+        <button type="button" class="col-link" id="colOptClear">Kosongkan pilihan</button>
+        <span id="colOptInfo"></span>
+      </div>
+      <div class="col-opt-list" id="colOptList"></div>
       <div class="col-filter-actions">
         <button type="button" class="primary btn-sm" id="colMenuApplyBtn">Terapkan</button>
       </div>
@@ -412,10 +431,7 @@
           <div class="card">
             <div class="toolbar">
               <h2>Data Dashboard</h2>
-              <div class="search-combo">
-                <select id="dSearchField" aria-label="Cari berdasarkan"></select>
-                <input id="dSearch" type="text" placeholder="Ketik kata kunci pencarian..." />
-              </div>
+              <div class="hidden" aria-hidden="true"><select id="dSearchField"></select><input id="dSearch" type="text" /></div>
               <div class="actions">
                 <select id="dDataset" style="width:auto;">
                   <option value="transaksi">Data Transaksi</option>
@@ -437,7 +453,7 @@
 
         <!-- CRUD SECTION -->
         <div id="crudSection" class="hidden">
-          <section class="card quick-pay-card">
+          <section id="quickPayCard" class="card quick-pay-card">
             <div class="quick-header">
               <h2 id="quickSearchTitle">Cari Pelanggan &amp; Input Transaksi + Pembayaran Cepat</h2>
               <button id="toggleQuickPayBtn" class="secondary btn-sm" type="button">Sembunyikan / Tampilkan</button>
@@ -542,10 +558,7 @@
           <section class="card">
             <div class="toolbar">
               <h2 id="tableTitle">Data Pelanggan</h2>
-              <div class="search-combo">
-                <select id="tableSearchField" aria-label="Cari berdasarkan"></select>
-                <input id="tableFilterInput" type="text" placeholder="Ketik kata kunci pencarian..." />
-              </div>
+              <div class="hidden" aria-hidden="true"><select id="tableSearchField"></select><input id="tableFilterInput" type="text" /></div>
               <div class="actions">
                 <button id="toggleFormBtn" class="primary" type="button">+ Tambah Data</button>
                 <button id="reloadBtn" class="secondary" type="button">Muat Ulang</button>
@@ -899,7 +912,12 @@
     const colMenuFilterInput = document.getElementById('colMenuFilterInput');
     const colMenuClearBtn = document.getElementById('colMenuClearBtn');
     const colMenuApplyBtn = document.getElementById('colMenuApplyBtn');
-    const colMenuFilterToggle = document.getElementById('colMenuFilterToggle');
+    const colOptList = document.getElementById('colOptList');
+    const colOptInfo = document.getElementById('colOptInfo');
+    const colOptSelAll = document.getElementById('colOptSelAll');
+    const colOptClear = document.getElementById('colOptClear');
+    let colMenuOptions = [];
+    let colMenuSelected = new Set();
     const colFilterBox = document.getElementById('colFilterBox');
 
     const sidebar = document.getElementById('sidebar');
@@ -1225,12 +1243,26 @@
       }
     }
 
+    function isFilterActive(v) {
+      return Array.isArray(v) ? v.length > 0 : String(v || '').trim() !== '';
+    }
+
+    function colCellValue(r, colKey) {
+      return String(r[colKey] ?? '').trim();
+    }
+
+    function getColSourceRows(viewKey) {
+      if (viewKey.startsWith('dash_')) return dashRawCache[viewKey.slice(5)] || [];
+      return currentRowsCache;
+    }
+
     function applyColSortAndFilter(rows, stateObj) {
       let out = [...rows];
       const filters = stateObj.filters || {};
-      const activeFilterKeys = Object.keys(filters).filter(k => String(filters[k] || '').trim() !== '');
+      const activeFilterKeys = Object.keys(filters).filter(k => isFilterActive(filters[k]));
       if (activeFilterKeys.length) {
         out = out.filter(r => activeFilterKeys.every(colKey => {
+          if (Array.isArray(filters[colKey])) return filters[colKey].includes(colCellValue(r, colKey));
           const fVal = String(filters[colKey]).trim().toLowerCase();
           let cellVal;
           if (colKey === '_nama_pelanggan') {
@@ -1262,12 +1294,13 @@
 
     // Header berubah warna bila kolom sedang difilter
     function renderColHeader(label, colKey, stateObj) {
-      const hasFilter = Boolean(stateObj.filters && String(stateObj.filters[colKey] || '').trim() !== '');
+      const fv = stateObj.filters && stateObj.filters[colKey];
+      const hasFilter = isFilterActive(fv);
       const isSorted = stateObj.sortKey === colKey;
       const indicator = isSorted ? (stateObj.sortDir === 'asc' ? '▲' : '▼') : '▾';
       return `<th class="${hasFilter ? 'col-filtered' : ''}">
         <span class="th-inner">
-          <span>${escapeHtml(label)}${hasFilter ? ' ●' : ''}</span>
+          <span>${escapeHtml(label)}${hasFilter ? (Array.isArray(fv) ? ` ● ${fv.length}` : ' ●') : ''}</span>
           <button type="button" class="col-menu-btn ${hasFilter || isSorted ? 'has-filter' : ''}" data-col-key="${escapeHtml(colKey)}" title="Opsi kolom: Sortir &amp; Saring Data">${indicator}</button>
         </span>
       </th>`;
@@ -1284,23 +1317,66 @@
       activeColMenuContext = { viewKey, colKey, onRefresh };
       colMenuSortAsc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'asc');
       colMenuSortDesc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'desc');
-      const cur = (stateObj.filters && stateObj.filters[colKey]) || '';
-      colMenuFilterInput.value = cur;
-      colFilterBox.classList.toggle('hidden', !cur);
+      const cur = stateObj.filters && stateObj.filters[colKey];
+      // kumpulkan nilai unik kolom ini sebagai rekomendasi
+      const counts = new Map();
+      getColSourceRows(viewKey).forEach(r => {
+        const v = colCellValue(r, colKey);
+        counts.set(v, (counts.get(v) || 0) + 1);
+      });
+      colMenuOptions = Array.from(counts, ([value, count]) => ({ value, count }))
+        .sort((a, b) => a.value.localeCompare(b.value, 'id', { numeric: true, sensitivity: 'base' }));
+      colMenuSelected = new Set(Array.isArray(cur) ? cur : []);
+      colMenuFilterInput.value = (!Array.isArray(cur) && cur) ? cur : '';
+      renderColOptions();
 
       const rect = btnEl.getBoundingClientRect();
-      const menuW = 260;
+      const menuW = 300;
       const left = Math.min(window.innerWidth - menuW - 12, Math.max(12, rect.left));
-      const top = Math.min(window.innerHeight - 270, rect.bottom + 4);
+      const top = Math.min(window.innerHeight - 450, rect.bottom + 4);
       colDropdownMenu.style.left = `${left}px`;
       colDropdownMenu.style.top = `${Math.max(8, top)}px`;
       colDropdownMenu.classList.add('show');
-      if (cur) colMenuFilterInput.focus();
+      colMenuFilterInput.focus();
     }
 
-    colMenuFilterToggle.addEventListener('click', () => {
-      colFilterBox.classList.toggle('hidden');
-      if (!colFilterBox.classList.contains('hidden')) colMenuFilterInput.focus();
+    function getShownColOptions() {
+      const q = colMenuFilterInput.value.trim().toLowerCase();
+      return colMenuOptions.filter(o => !q || o.value.toLowerCase().includes(q));
+    }
+
+    function renderColOptions() {
+      const shown = getShownColOptions();
+      const MAX = 200;
+      colOptList.innerHTML = shown.length
+        ? shown.slice(0, MAX).map(o => `<label class="col-opt">
+            <input type="checkbox" data-v="${escapeHtml(o.value)}" ${colMenuSelected.has(o.value) ? 'checked' : ''} />
+            <span>${escapeHtml(o.value || '(Kosong)')}</span><small>${o.count}</small>
+          </label>`).join('')
+        : `<div class="col-opt-empty">Tidak ada nilai yang cocok.</div>`;
+      colOptList.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) colMenuSelected.add(cb.dataset.v);
+          else colMenuSelected.delete(cb.dataset.v);
+          updateColOptInfo(shown.length);
+        });
+      });
+      updateColOptInfo(shown.length);
+    }
+
+    function updateColOptInfo(shownCount) {
+      const extra = shownCount > 200 ? ` · tampil 200 dari ${shownCount}` : '';
+      colOptInfo.textContent = `${colMenuSelected.size} dipilih${extra}`;
+    }
+
+    colMenuFilterInput.addEventListener('input', renderColOptions);
+    colOptSelAll.addEventListener('click', () => {
+      getShownColOptions().forEach(o => colMenuSelected.add(o.value));
+      renderColOptions();
+    });
+    colOptClear.addEventListener('click', () => {
+      colMenuSelected.clear();
+      renderColOptions();
     });
 
     colMenuSortAsc.addEventListener('click', () => {
@@ -1328,7 +1404,8 @@
       const st = viewColState[activeColMenuContext.viewKey];
       st.filters = st.filters || {};
       const val = colMenuFilterInput.value.trim();
-      if (val) st.filters[activeColMenuContext.colKey] = val;
+      if (colMenuSelected.size) st.filters[activeColMenuContext.colKey] = Array.from(colMenuSelected);
+      else if (val) st.filters[activeColMenuContext.colKey] = val;
       else delete st.filters[activeColMenuContext.colKey];
       const cb = activeColMenuContext.onRefresh;
       closeColMenu();
@@ -1424,6 +1501,7 @@
         } else {
           trxSubTabs.classList.add('hidden');
         }
+        document.getElementById('quickPayCard').classList.toggle('hidden', tabName === 'webinar');
         updateSearchPanelForTable(tabName);
         loadTableData(tabName === 'transaksi' && trxSubView === 'pembayaran' ? 'pembayaran' : tabName);
       }
@@ -1782,7 +1860,6 @@
             <strong>Data Pelanggan</strong>
             <div class="row-actions">
               <button type="button" id="editPelangganQuickBtn" class="btn-sm btn-edit">Edit Pelanggan</button>
-              <button type="button" id="filterTrxByWaBtn" class="secondary btn-sm">Filter Data</button>
             </div>
           </div>
           <div class="pelanggan-meta">
@@ -1795,11 +1872,6 @@
         </div>`;
 
       document.getElementById('editPelangganQuickBtn').addEventListener('click', () => openEditModal('pelanggan', p));
-      document.getElementById('filterTrxByWaBtn').addEventListener('click', () => {
-        tableSearchField.value = 'wa';
-        tableFilterInput.value = qpNomorWa.value;
-        applyTableFilter();
-      });
       searchResultBox.querySelectorAll('[data-quick-lunas-id]').forEach(btn => {
         btn.addEventListener('click', async () => {
           const targetId = Number(btn.dataset.quickLunasId);
