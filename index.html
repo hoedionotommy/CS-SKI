@@ -121,6 +121,7 @@
     td { white-space: nowrap; }
     td.col-pelanggan-cell { white-space: normal; min-width: 220px; }
     td.col-webinar-cell { white-space: normal; min-width: 200px; }
+    td.col-pay-meta-cell { white-space: normal; min-width: 165px; }
     .cust-main-name, .web-main { font-weight: 700; color: #111827; font-size: 13.5px; display: block; }
     .web-sub { display: block; margin-top: 2px; font-size: 11px; color: #6b7280; line-height: 1.35; }
     .cust-sub-lines { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: 11px; line-height: 1.35; color: #6b7280; }
@@ -617,7 +618,7 @@
                   </select>
                 </div>
                 <div>
-                  <label for="cp_jam_bayar">Jam Bayar</label>
+                  <label for="cp_jam_bayar">Jam Pembayaran</label>
                   <input id="cp_jam_bayar" type="time" disabled />
                 </div>
                 <div>
@@ -686,7 +687,7 @@
               <input id="addPayNominal" type="text" inputmode="numeric" placeholder="0" />
             </div>
             <div>
-              <label for="addPayJam">Jam Bayar</label>
+              <label for="addPayJam">Jam Pembayaran</label>
               <input id="addPayJam" type="time" />
             </div>
             <div>
@@ -930,15 +931,23 @@
       return String(val ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     }
     function setAlert(type, msg) { alertBox.className = `alert ${type}`; alertBox.textContent = msg; }
+    function showModalAlert(el, type, msg) {
+      el.className = `alert ${type}`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
     function normalizeWa(val) {
       let digits = String(val || '').replace(/\D/g, '');
       if (digits.startsWith('0')) digits = '62' + digits.slice(1);
       else if (digits.startsWith('8')) digits = '62' + digits;
       return digits;
     }
+    function getNowJakartaTimeHHMM() {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    }
     function normalizeTimeHHMM(val) {
       const m = /^(\d{1,2}):(\d{2})/.exec(String(val || '').trim());
-      if (!m) return String(val || '').trim();
+      if (!m) return getNowJakartaTimeHHMM();
       return String(parseInt(m[1], 10)).padStart(2, '0') + ':' + String(parseInt(m[2], 10)).padStart(2, '0');
     }
     function formatRibuan(val) {
@@ -1036,6 +1045,11 @@
     }
     function renderWebinarCell(row) {
       return `<td class="col-webinar-cell"><span class="web-main">${escapeHtml(row._nama_webinar || '-')}</span><span class="web-sub">${escapeHtml(row._judul_panggilan || '-')}</span></td>`;
+    }
+    function renderPayMetaCell(row) {
+      const items = row._pay_items || [];
+      if (!items.length) return `<td class="col-pay-meta-cell"><span class="web-sub">-</span></td>`;
+      return `<td class="col-pay-meta-cell">${items.map(p => `<span class="web-sub"><b>${escapeHtml(p.jam_bayar || '-')}</b> · ${escapeHtml(p.metode_pembayaran || '-')}</span>`).join('')}</td>`;
     }
     function getPelangganByWa(wa) { return pelangganMapByWa.get(normalizeWa(wa)) || null; }
     function getWebinarById(webId) { return (webId === null || webId === undefined || webId === '') ? null : (webinarMapById.get(String(webId)) || null); }
@@ -1168,14 +1182,14 @@
       const webAgg = new Map();
       filteredTrx.forEach(t => { if (String(t.status || '').toLowerCase() === 'batal') return; const k = String(t.webinar_id || '0'), w = webMap.get(k), cur = webAgg.get(k) || { name: w?.nama_webinar || `Webinar #${k}`, tagihan: 0, terbayar: 0 }; cur.tagihan += Number(t.total_tagihan || 0); cur.terbayar += Number(t.terbayar || 0); webAgg.set(k, cur); });
       const topWeb = Array.from(webAgg.values()).sort((a, b) => b.tagihan - a.tagihan).slice(0, 5), maxWeb = Math.max(1, ...topWeb.map(x => x.tagihan));
-      topWebinarMount.innerHTML = topWeb.length ? topWeb.map(w => `<div class="rank-item"><div class="rank-top"><span class="rank-name">${escapeHtml(w.name)}</span><span class="rank-val">Rp ${formatRibuan(w.tagihan) || '0'} (${w.tagihan > 0 ? Math.min(100, Math.round((w.terbayar / w.tagihan) * 100)) : 100}%)</span></div><div class="rank-bar"><i style="width:${Math.round((w.tagihan / maxWeb) * 100)}%"></i></div></div>`).join('') : `<div class="empty">Belum ada data.</div>`;
+      topWebinarMount.innerHTML = topWeb.length ? topWeb.map(w => `<div class="rank-item"><div class="rank-top"><span class="rank-name">${escapeHtml(w.name)}</span><span class="rank-val">Rp ${escapeHtml(formatRibuan(w.tagihan) || '0')} (${w.tagihan > 0 ? Math.min(100, Math.round((w.terbayar / w.tagihan) * 100)) : 100}%)</span></div><div class="rank-bar"><i style="width:${Math.round((w.tagihan / maxWeb) * 100)}%"></i></div></div>`).join('') : `<div class="empty">Belum ada data.</div>`;
 
       const lsMap = new Map(); filteredTrx.forEach(t => { if (String(t.status || '').toLowerCase() !== 'batal') { const k = t.lead_source || 'Lainnya'; lsMap.set(k, (lsMap.get(k) || 0) + 1); } });
       const colors = ['#059669', '#0284c7', '#d97706', '#7c3aed', '#db2777', '#64748b'];
       leadSourceMount.innerHTML = Array.from(lsMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v], i) => `<div class="breakdown-row"><span class="breakdown-left"><span class="breakdown-dot" style="background:${colors[i % colors.length]}"></span><span>${escapeHtml(k)}</span></span><span class="breakdown-pill">${v}</span></div>`).join('') || `<div class="empty">Belum ada data.</div>`;
 
       const pmMap = new Map(); activePay.forEach(p => { const k = p.metode_pembayaran || 'Lainnya', nom = Number(p.nominal || 0); pmMap.set(k, (pmMap.get(k) || 0) + nom); });
-      paymentMethodMount.innerHTML = Array.from(pmMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v], i) => `<div class="breakdown-row"><span class="breakdown-left"><span class="breakdown-dot" style="background:${colors[(i + 1) % colors.length]}"></span><span>${escapeHtml(k)}</span></span><span class="breakdown-pill">Rp ${formatRibuan(v) || '0'}</span></div>`).join('') || `<div class="empty">Belum ada data.</div>`;
+      paymentMethodMount.innerHTML = Array.from(pmMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v], i) => `<div class="breakdown-row"><span class="breakdown-left"><span class="breakdown-dot" style="background:${colors[(i + 1) % colors.length]}"></span><span>${escapeHtml(k)}</span></span><span class="breakdown-pill">Rp ${escapeHtml(formatRibuan(v) || '0')}</span></div>`).join('') || `<div class="empty">Belum ada data.</div>`;
 
       const recent = [...filteredPay].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)).slice(0, 5);
       recentActivityMount.innerHTML = recent.length ? recent.map(p => { const cust = pelMap.get(normalizeWa(p.nomor_wa)); return `<div class="activity-item"><span class="activity-time">${escapeHtml(formatDateTimeId(p.created_at))}</span><div class="activity-body"><b>${escapeHtml(cust?.nama_lengkap_gelar || p.nomor_wa || '-')}</b> · <b>Rp ${escapeHtml(formatRibuan(p.nominal) || '0')}</b> (${escapeHtml(p.metode_pembayaran || '-')})</div></div>`; }).join('') : `<div class="empty">Belum ada aktivitas.</div>`;
@@ -1299,8 +1313,7 @@
       cpAdaBayarTidak.checked = false;
       syncCpPembayaranState();
       cpTotalTagihan.value = '0'; cpNominal.value = '0';
-      const now = new Date();
-      cpJamBayar.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      cpJamBayar.value = getNowJakartaTimeHHMM();
       updateCpJenis();
       setCreatePopupTab('pelanggan');
       createModal.classList.remove('hidden');
@@ -1333,9 +1346,7 @@
 
       if (targetTable === 'pelanggan' && !cpAdaBayarYa.checked && !cpAdaBayarTidak.checked) {
         setCreatePopupTab('pembayaran');
-        createModalAlert.className = 'alert error';
-        createModalAlert.textContent = 'Wajib memilih status pembayaran (Ada Pembayaran atau Tidak Ada Pembayaran) sebelum menyimpan.';
-        createModalAlert.classList.remove('hidden');
+        showModalAlert(createModalAlert, 'error', 'Wajib memilih status pembayaran (Ada Pembayaran atau Tidak Ada Pembayaran) sebelum menyimpan.');
         return;
       }
 
@@ -1352,18 +1363,18 @@
       }
 
       const { error } = await db.from(targetTable).insert([payload]);
-      if (error) { createModalAlert.className = 'alert error'; createModalAlert.textContent = error.message; createModalAlert.classList.remove('hidden'); return; }
+      if (error) { showModalAlert(createModalAlert, 'error', error.message); return; }
 
       if (targetTable === 'transaksi' && initialTerbayar > 0) {
         const payId = await getNextAvailableId('pembayaran');
-        const now = new Date();
-        await db.from('pembayaran').insert([{
+        const { error: payErr } = await db.from('pembayaran').insert([{
           id: payId, transaksi_id: payload.id, nomor_wa: payload.nomor_wa,
           jenis: hitungJenisPembayaran(initialTerbayar, payload.total_tagihan || 0, false),
-          jam_bayar: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+          jam_bayar: getNowJakartaTimeHHMM(),
           nominal: initialTerbayar, metode_pembayaran: 'QRIS',
           status: 'Aktif', dicatat_oleh: currentUserEmail
         }]);
+        if (payErr) { showModalAlert(createModalAlert, 'error', `Transaksi tersimpan, tapi pembayaran gagal: ${payErr.message}`); return; }
       }
 
       if (targetTable === 'pelanggan' && cpAdaBayarYa.checked) {
@@ -1374,28 +1385,28 @@
         const ket = cpKeterangan.value.trim();
         if (!webId || !leadSource) {
           setCreatePopupTab('pembayaran');
-          createModalAlert.className = 'alert error';
-          createModalAlert.textContent = 'Webinar dan Lead Source wajib diisi jika Ada Pembayaran.';
-          createModalAlert.classList.remove('hidden');
+          showModalAlert(createModalAlert, 'error', 'Webinar dan Lead Source wajib diisi jika Ada Pembayaran.');
           return;
         }
         const trxId = await getNextAvailableId('transaksi');
         const sum = computeTrxSummary(totalTagihan, nominalBayar, ket);
-        await db.from('transaksi').insert([{
+        const { error: trxErr } = await db.from('transaksi').insert([{
           id: trxId, nomor_wa: payload.nomor_wa, webinar_id: webId, lead_source: leadSource,
           total_tagihan: totalTagihan, terbayar: nominalBayar > 0 ? nominalBayar : 0,
           sisa: sum.sisa, status: sum.status,
           keterangan: ket || null, dicatat_oleh: currentUserEmail
         }]);
+        if (trxErr) { showModalAlert(createModalAlert, 'error', `Pelanggan tersimpan, tapi transaksi gagal: ${trxErr.message}`); return; }
         if (nominalBayar > 0) {
           const payId = await getNextAvailableId('pembayaran');
-          await db.from('pembayaran').insert([{
+          const { error: payErr } = await db.from('pembayaran').insert([{
             id: payId, transaksi_id: trxId, nomor_wa: payload.nomor_wa,
             jenis: hitungJenisPembayaran(nominalBayar, totalTagihan, false),
-            jam_bayar: normalizeTimeHHMM(cpJamBayar.value || '00:00'),
+            jam_bayar: normalizeTimeHHMM(cpJamBayar.value),
             nominal: nominalBayar, metode_pembayaran: cpMetode.value || 'QRIS',
             status: 'Aktif', dicatat_oleh: currentUserEmail
           }]);
+          if (payErr) { showModalAlert(createModalAlert, 'error', `Transaksi tersimpan, tapi pembayaran gagal: ${payErr.message}`); return; }
         }
       }
 
@@ -1406,7 +1417,11 @@
 
     // ================= TABEL CRUD & FILTER KOLOM =================
     function isFilterActive(v) { return Array.isArray(v) ? v.length > 0 : String(v || '').trim() !== ''; }
-    function colCellValue(r, k) { return (k === 'created_at' || k === 'waktu_input') ? formatDateTimeId(r[k]) : String(r[k] ?? '').trim(); }
+    function colCellValue(r, k) {
+      if (k === 'created_at' || k === 'waktu_input') return formatDateTimeId(r[k]);
+      if (k === '_pay_meta') return (r._pay_items || []).map(p => `${p.jam_bayar || ''} ${p.metode_pembayaran || ''}`).join(' ').trim();
+      return String(r[k] ?? '').trim();
+    }
     function applyColSortAndFilter(rows, st) {
       let out = [...rows];
       const f = st.filters || {}, keys = Object.keys(f).filter(k => isFilterActive(f[k]));
@@ -1475,10 +1490,24 @@
       await refreshLookupMaps();
       const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true }).limit(1000);
       if (error) { setAlert('error', error.message); return; }
+
+      let payByTrxMap = new Map();
+      if (tableName === 'transaksi') {
+        const { data: pays } = await db.from('pembayaran').select('id, transaksi_id, jam_bayar, metode_pembayaran, nominal, status').order('id', { ascending: true }).limit(5000);
+        (pays || []).forEach(p => {
+          if (String(p.status || 'Aktif') === 'Batal') return;
+          const k = String(p.transaksi_id);
+          const arr = payByTrxMap.get(k) || [];
+          arr.push(p);
+          payByTrxMap.set(k, arr);
+        });
+      }
+
       currentRowsCache = (data || []).map(row => {
         const enriched = { ...row };
         if (row.nomor_wa) { const p = getPelangganByWa(row.nomor_wa); enriched._nama_pelanggan = p?.nama_lengkap_gelar || '-'; enriched._nik_pelanggan = p?.nik || '-'; enriched._email_pelanggan = p?.email_plataran || '-'; }
         if (row.webinar_id !== undefined && row.webinar_id !== null) { const w = getWebinarById(row.webinar_id); enriched._nama_webinar = w?.nama_webinar || '-'; enriched._judul_panggilan = w?.judul_panggilan || '-'; }
+        if (tableName === 'transaksi') enriched._pay_items = payByTrxMap.get(String(row.id)) || [];
         return enriched;
       });
       applyTableFilter(); setAlert('success', `${currentRowsCache.length} data.`);
@@ -1497,8 +1526,8 @@
         dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('JK / Usia', 'jenis_kelamin', st)}${renderColHeader('Kota / Kab', 'kota_domisili', st)}${renderColHeader('Instansi', 'asal_instansi', st)}${renderColHeader('Profesi', 'label_profesi', st)}</tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}<td>${escapeHtml([row.jenis_kelamin, row.usia ? row.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td><td>${escapeHtml(row.kota_domisili || '-')}</td><td>${escapeHtml(row.asal_instansi || '-')}</td><td>${escapeHtml(row.label_profesi || '-')}</td></tr>`).join('');
       } else if (currentTable === 'transaksi') {
-        dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('Webinar', '_nama_webinar', st)}${renderColHeader('Lead Source', 'lead_source', st)}${renderColHeader('Total Tagihan', 'total_tagihan', st)}${renderColHeader('Terbayar', 'terbayar', st)}${renderColHeader('Sisa', 'sisa', st)}${renderColHeader('Status', 'status', st)}${renderColHeader('Keterangan', 'keterangan', st)}</tr>`;
-        dataBody.innerHTML = rows.map((row, idx) => `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit &amp; Bayar</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}${renderWebinarCell(row)}<td>${escapeHtml(row.lead_source || '-')}</td><td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td><td>${badgeStatus(row.status)}</td><td>${escapeHtml(row.keterangan || '-')}</td></tr>`).join('');
+        dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('Webinar', '_nama_webinar', st)}${renderColHeader('Lead Source', 'lead_source', st)}${renderColHeader('Total Tagihan', 'total_tagihan', st)}${renderColHeader('Terbayar', 'terbayar', st)}${renderColHeader('Sisa', 'sisa', st)}${renderColHeader('Jam & Metode Bayar', '_pay_meta', st)}${renderColHeader('Status', 'status', st)}${renderColHeader('Keterangan', 'keterangan', st)}</tr>`;
+        dataBody.innerHTML = rows.map((row, idx) => `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit &amp; Bayar</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}${renderWebinarCell(row)}<td>${escapeHtml(row.lead_source || '-')}</td><td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td>${renderPayMetaCell(row)}<td>${badgeStatus(row.status)}</td><td>${escapeHtml(row.keterangan || '-')}</td></tr>`).join('');
       } else {
         const headers = Object.keys(rows[0]).filter(k => !k.startsWith('_') && k !== 'tanggal_event');
         dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => renderColHeader(h, h, st)).join('')}</tr>`;
@@ -1511,37 +1540,77 @@
     }
 
     async function recalculateTransactionFromPayments(trxId) {
-      const { data: trxRow } = await db.from('transaksi').select('*').eq('id', trxId).single();
-      if (!trxRow) return;
-      const { data: pays } = await db.from('pembayaran').select('*').eq('transaksi_id', trxId);
+      const { data: trxRow, error: trxErr } = await db.from('transaksi').select('*').eq('id', trxId).single();
+      if (trxErr || !trxRow) return { error: trxErr?.message || 'Transaksi tidak ditemukan.' };
+      const { data: pays, error: payErr } = await db.from('pembayaran').select('*').eq('transaksi_id', trxId);
+      if (payErr) return { error: payErr.message };
       const aktifSum = (pays || []).filter(p => String(p.status || 'Aktif') !== 'Batal').reduce((a, p) => a + Number(p.nominal || 0), 0);
       const isBatal = String(trxRow.status || '') === 'Batal';
       const sum = computeTrxSummary(trxRow.total_tagihan || 0, aktifSum, trxRow.keterangan || '', trxRow.status);
-      await db.from('transaksi').update({ terbayar: isBatal ? 0 : aktifSum, sisa: sum.sisa, status: sum.status, dicatat_oleh: currentUserEmail }).eq('id', trxId);
+      const { error: updErr } = await db.from('transaksi').update({
+        terbayar: isBatal ? 0 : aktifSum,
+        sisa: sum.sisa,
+        status: sum.status,
+        dicatat_oleh: currentUserEmail
+      }).eq('id', trxId);
+      if (updErr) return { error: updErr.message };
+      return { error: null, terbayar: isBatal ? 0 : aktifSum, sisa: sum.sisa, status: sum.status };
     }
 
     async function renderModalPaymentsForTrx(trxRow) {
       if (!trxRow || currentTable !== 'transaksi') { modalTrxPaymentsSection.classList.add('hidden'); return; }
       modalTrxPaymentsSection.classList.remove('hidden');
-      const { data: pays } = await db.from('pembayaran').select('*').eq('transaksi_id', trxRow.id).order('id', { ascending: true });
+      const { data: pays, error: payErr } = await db.from('pembayaran').select('*').eq('transaksi_id', trxRow.id).order('id', { ascending: true });
       const { data: fresh } = await db.from('transaksi').select('*').eq('id', trxRow.id).single();
+      if (payErr) { showModalAlert(editModalAlert, 'error', `Gagal memuat pembayaran: ${payErr.message}`); }
       const list = pays || [];
       modalTrxState = { sisa: fresh ? Number(fresh.sisa || 0) : Number(trxRow.sisa || 0), activeCount: list.filter(p => String(p.status || 'Aktif') !== 'Batal').length };
       updateAddPayJenis();
-      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => `<div class="pay-item-row ${String(p.status || 'Aktif') === 'Batal' ? 'is-batal' : ''}"><div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> (${escapeHtml(p.metode_pembayaran || '-')}, jam ${escapeHtml(p.jam_bayar || '-')}) ${badgeStatus(p.status || 'Aktif')}</div><button type="button" class="btn-sm ${String(p.status || 'Aktif') === 'Batal' ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${String(p.status || 'Aktif') === 'Batal' ? 'Aktif' : 'Batal'}">${String(p.status || 'Aktif') === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button></div>`).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
+      if (fresh) {
+        const byrEl = document.getElementById('edit_terbayar');
+        const sisaEl = document.getElementById('edit_sisa');
+        const stEl = document.getElementById('edit_status');
+        if (byrEl) byrEl.value = formatRibuan(fresh.terbayar || 0) || '0';
+        if (sisaEl) sisaEl.value = formatRibuan(fresh.sisa || 0) || '0';
+        if (stEl) stEl.value = fresh.status || 'Belum Lunas';
+        editingRowData = { ...editingRowData, ...fresh };
+      }
+      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => `<div class="pay-item-row ${String(p.status || 'Aktif') === 'Batal' ? 'is-batal' : ''}"><div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> · <span>${escapeHtml(p.metode_pembayaran || '-')}</span> · <span>Jam ${escapeHtml(p.jam_bayar || '-')}</span> ${badgeStatus(p.status || 'Aktif')}</div><button type="button" class="btn-sm ${String(p.status || 'Aktif') === 'Batal' ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${String(p.status || 'Aktif') === 'Batal' ? 'Aktif' : 'Batal'}">${String(p.status || 'Aktif') === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button></div>`).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
       modalTrxPaymentsList.querySelectorAll('[data-toggle-pay-id]').forEach(btn => btn.addEventListener('click', async () => {
-        await db.from('pembayaran').update({ status: btn.dataset.nextStatus, dicatat_oleh: currentUserEmail }).eq('id', Number(btn.dataset.togglePayId));
-        await recalculateTransactionFromPayments(trxRow.id); await renderModalPaymentsForTrx(trxRow); await loadTableData('transaksi');
+        const { error } = await db.from('pembayaran').update({ status: btn.dataset.nextStatus, dicatat_oleh: currentUserEmail }).eq('id', Number(btn.dataset.togglePayId));
+        if (error) { showModalAlert(editModalAlert, 'error', error.message); return; }
+        const rec = await recalculateTransactionFromPayments(trxRow.id);
+        if (rec.error) { showModalAlert(editModalAlert, 'error', rec.error); return; }
+        await renderModalPaymentsForTrx(trxRow); await loadTableData('transaksi');
       }));
     }
 
     submitAddPayBtn.addEventListener('click', async () => {
       if (!editingRowData || currentTable !== 'transaksi') return;
-      const nom = parseRibuanToNumber(addPayNominal.value) || 0; if (nom <= 0) return;
-      const payId = await getNextAvailableId('pembayaran'), now = new Date();
-      await db.from('pembayaran').insert([{ id: payId, transaksi_id: editingRowData.id, nomor_wa: normalizeWa(editingRowData.nomor_wa), jenis: hitungJenisPembayaran(nom, modalTrxState.sisa, modalTrxState.activeCount > 0), jam_bayar: normalizeTimeHHMM(addPayJam.value || (String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'))), nominal: nom, metode_pembayaran: addPayMetode.value || 'QRIS', status: 'Aktif', dicatat_oleh: currentUserEmail }]);
+      editModalAlert.classList.add('hidden');
+      const nom = parseRibuanToNumber(addPayNominal.value) || 0;
+      if (nom <= 0) { showModalAlert(editModalAlert, 'error', 'Nominal pembayaran harus lebih dari 0.'); return; }
+      const payId = await getNextAvailableId('pembayaran');
+      const jamBayar = normalizeTimeHHMM(addPayJam.value);
+      const metode = addPayMetode.value || 'QRIS';
+      const { error } = await db.from('pembayaran').insert([{
+        id: payId,
+        transaksi_id: editingRowData.id,
+        nomor_wa: normalizeWa(editingRowData.nomor_wa),
+        jenis: hitungJenisPembayaran(nom, modalTrxState.sisa, modalTrxState.activeCount > 0),
+        jam_bayar: jamBayar,
+        nominal: nom,
+        metode_pembayaran: metode,
+        status: 'Aktif',
+        dicatat_oleh: currentUserEmail
+      }]);
+      if (error) { showModalAlert(editModalAlert, 'error', `Gagal menyimpan pembayaran: ${error.message}`); return; }
       addPayNominal.value = '';
-      await recalculateTransactionFromPayments(editingRowData.id); await renderModalPaymentsForTrx(editingRowData); await loadTableData('transaksi');
+      const rec = await recalculateTransactionFromPayments(editingRowData.id);
+      if (rec.error) { showModalAlert(editModalAlert, 'error', `Pembayaran masuk, tapi gagal update transaksi: ${rec.error}`); return; }
+      showModalAlert(editModalAlert, 'success', `Pembayaran Rp ${formatRibuan(nom)} (${metode}, jam ${jamBayar}) tersimpan.`);
+      await renderModalPaymentsForTrx(editingRowData);
+      await loadTableData('transaksi');
     });
 
     async function openEditModal(tableName, row) {
@@ -1569,6 +1638,7 @@
         if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
         if (f.type === 'wa_autocomplete') attachWaAutocomplete(document.getElementById(`edit_${f.name}`), 'waSuggestEdit');
       });
+      addPayJam.value = getNowJakartaTimeHHMM();
       await renderModalPaymentsForTrx(tableName === 'transaksi' ? row : null);
       editModal.classList.remove('hidden');
     }
@@ -1580,8 +1650,11 @@
       const targetTable = currentTable, payload = buildPayload(editForm, TABLE_SCHEMAS[targetTable].fields);
       if (targetTable === 'transaksi') { delete payload.terbayar; delete payload.sisa; delete payload.status; }
       const { error } = await db.from(targetTable).update(payload).eq('id', editingRowData.id);
-      if (error) { editModalAlert.className = 'alert error'; editModalAlert.textContent = error.message; editModalAlert.classList.remove('hidden'); return; }
-      if (targetTable === 'transaksi') await recalculateTransactionFromPayments(editingRowData.id);
+      if (error) { showModalAlert(editModalAlert, 'error', error.message); return; }
+      if (targetTable === 'transaksi') {
+        const rec = await recalculateTransactionFromPayments(editingRowData.id);
+        if (rec.error) { showModalAlert(editModalAlert, 'error', rec.error); return; }
+      }
       closeEditModal(); await loadTableData(targetTable);
     });
 
