@@ -1,21 +1,23 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Data Event - SONOKLUB</title>
+  <script>
+    (function () {
+      var t = 'light';
+      try {
+        t = localStorage.getItem('sk_theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --ink: #161b22;
-      --muted: #5b6575;
-      --line: #e3e8ef;
-      --brand: #059669;
-      --brand-dark: #047857;
-      --brand-soft: #ecfdf5;
-      --sidebar-w: 264px;
+      --bg: #f4f6f9; --card: #ffffff; --ink: #161b22; --muted: #5b6575; --line: #e3e8ef;
+      --brand: #059669; --brand-dark: #047857; --brand-soft: #ecfdf5; --sidebar-w: 264px;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
@@ -23,67 +25,44 @@
     .sidebar {
       width: var(--sidebar-w); background: #ffffff; border-right: 1px solid var(--line);
       display: flex; flex-direction: column; padding: 18px 14px;
-      position: fixed; top: 0; left: 0; bottom: 0; z-index: 40; transition: transform 0.2s ease;
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 40; transition: transform 0.2s ease; overflow-y: auto;
     }
-    .sidebar-brand {
-      padding: 2px 8px 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .sidebar-brand .system-label {
-      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
-      text-transform: uppercase; color: var(--muted);
-    }
-    .company-logo-box {
-      background: #ffffff; border: 1px solid var(--line); border-radius: 10px;
-      padding: 8px 10px; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-    }
+    .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 35; }
+    .sidebar-overlay.show { display: block; }
+    .sidebar-brand { padding: 2px 8px 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .sidebar-brand .system-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .company-logo-box { background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
     .company-logo-box svg { width: 100%; height: auto; max-height: 68px; display: block; }
-    .status-pill-green {
-      font-size: 11.5px; font-weight: 600; color: var(--brand-dark);
-      background: var(--brand-soft); border: 1px solid #a7f3d0;
-      padding: 5px 10px; border-radius: 999px; display: inline-flex;
-      align-items: center; gap: 6px; width: fit-content;
-    }
+    .status-pill-green { font-size: 11.5px; font-weight: 600; color: var(--brand-dark); background: var(--brand-soft); border: 1px solid #a7f3d0; padding: 5px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); flex-shrink: 0; }
     .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .nav-btn {
-      width: 100%; text-align: left; background: transparent; color: #374151;
-      border: 1px solid transparent; padding: 10px 12px; border-radius: 9px;
-      font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px;
-    }
+    .nav-btn { width: 100%; text-align: left; background: transparent; color: #374151; border: 1px solid transparent; padding: 10px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px; }
     .nav-btn:hover { background: #f3f4f6; }
     .nav-btn.active { background: var(--brand); color: #ffffff; border-color: var(--brand); }
     .sidebar-footer { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-    .user-pill {
-      font-size: 12px; color: #374151; background: #f3f4f6; border: 1px solid #d1d5db;
-      padding: 7px 10px; border-radius: 8px; word-break: break-all;
-    }
-    .btn-logout {
-      width: 100%; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
-      padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
+    .user-pill { font-size: 12px; color: #374151; background: #f3f4f6; border: 1px solid #d1d5db; padding: 7px 10px; border-radius: 8px; word-break: break-all; }
+    .btn-logout { width: 100%; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .btn-logout:hover { background: #fecaca; }
+    .theme-btn { width: 100%; background: #ffffff; color: #374151; border: 1px solid #d1d5db; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .theme-btn:hover { background: #f9fafb; }
+    .theme-btn-float { position: fixed; top: 14px; right: 14px; width: auto; z-index: 50; }
     .main-area { flex: 1; margin-left: var(--sidebar-w); min-width: 0; }
-    .mobile-topbar {
-      display: none; background: #ffffff; border-bottom: 1px solid var(--line);
-      padding: 10px 16px; align-items: center; justify-content: space-between; gap: 10px;
-      position: sticky; top: 0; z-index: 30;
-    }
+    .mobile-topbar { display: none; background: #ffffff; border-bottom: 1px solid var(--line); padding: 10px 16px; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 30; }
     .mobile-brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mobile-brand-left [data-logo-mount] { display: inline-flex; background: #ffffff; border-radius: 8px; padding: 2px 6px; }
     .mobile-brand-left svg { height: 34px; width: auto; flex-shrink: 0; }
+    .mobile-right { display: flex; align-items: center; gap: 8px; }
     .container { max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
     @media (max-width: 860px) {
-      .sidebar { transform: translateX(-100%); box-shadow: 0 12px 30px rgba(0,0,0,0.16); }
+      /* Menu di sisi KANAN pada HP */
+      .sidebar { left: auto; right: 0; border-right: none; border-left: 1px solid var(--line); transform: translateX(100%); box-shadow: -12px 0 30px rgba(0,0,0,0.16); }
       .sidebar.open { transform: translateX(0); }
       .main-area { margin-left: 0; }
       .mobile-topbar { display: flex; }
       .container { padding: 16px 14px 36px; }
+      .status-pill-green.in-topbar { display: none; }
     }
-    .card {
-      background: #ffffff; border-radius: 12px; padding: 20px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04); border: 1px solid var(--line); margin-bottom: 20px;
-    }
+    .card { background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); border: 1px solid var(--line); margin-bottom: 20px; }
     .dash-hero { background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%); }
     .quick-pay-card { border-left: 4px solid var(--brand); }
     .quick-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
@@ -92,29 +71,15 @@
     .search-row > select { width: auto; min-width: 150px; flex-shrink: 0; }
     .search-autocomplete { position: relative; flex: 1; min-width: 240px; }
     .search-autocomplete input { width: 100%; }
-    .suggest-list {
-      position: absolute; top: calc(100% + 4px); left: 0; right: 0;
-      background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); z-index: 30;
-      max-height: 260px; overflow-y: auto; display: none;
-    }
+    .suggest-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 10px 24px rgba(0,0,0,0.12); z-index: 30; max-height: 260px; overflow-y: auto; display: none; }
     .suggest-list.show { display: block; }
-    .suggest-item {
-      padding: 10px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer;
-      display: flex; flex-direction: column; gap: 2px; font-size: 13px;
-    }
+    .suggest-item { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
     .suggest-item:last-child { border-bottom: none; }
     .suggest-item:hover { background: var(--brand-soft); }
     .suggest-name { font-weight: 600; color: #111827; }
     .suggest-meta { font-size: 12px; color: #6b7280; }
-    .pelanggan-info {
-      background: var(--brand-soft); border: 1px solid #a7f3d0; color: #065f46;
-      border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; font-size: 13px;
-    }
-    .pelanggan-info.warn {
-      background: #fffbeb; border-color: #fde68a; color: #92400e;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-    }
+    .pelanggan-info { background: var(--brand-soft); border: 1px solid #a7f3d0; color: #065f46; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; font-size: 13px; }
+    .pelanggan-info.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .pelanggan-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
     .pay-form-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; display: none; }
     .pay-form-box.show { display: block; }
@@ -138,32 +103,26 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: middle; }
     th { background: #f9fafb; color: #374151; font-weight: 600; white-space: nowrap; position: relative; }
+    /* Header kolom yang sedang difilter berubah warna */
+    th.col-filtered { background: #d1fae5; color: #065f46; box-shadow: inset 0 -3px 0 var(--brand); }
     td { white-space: nowrap; }
     td.col-pelanggan-cell { white-space: normal; min-width: 220px; }
-    .cust-main-name { font-weight: 700; color: #111827; font-size: 13.5px; display: block; }
+    td.col-webinar-cell { white-space: normal; min-width: 200px; }
+    .cust-main-name, .web-main { font-weight: 700; color: #111827; font-size: 13.5px; display: block; }
+    .web-sub { display: block; margin-top: 2px; font-size: 11px; color: #6b7280; line-height: 1.35; }
     .cust-sub-lines { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: 11px; line-height: 1.35; color: #6b7280; }
     .cell-sub { display: block; font-size: 11.5px; color: #6b7280; margin-top: 2px; }
 
-    .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
-    .col-menu-btn {
-      background: transparent; border: 1px solid transparent; border-radius: 4px;
-      padding: 1px 4px; font-size: 11px; color: #6b7280; cursor: pointer; line-height: 1;
-      display: inline-flex; align-items: center; justify-content: center;
-    }
-    .col-menu-btn:hover, .col-menu-btn.has-filter { background: #e5e7eb; color: #047857; border-color: #a7f3d0; }
+    .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+    /* Tombol filter diperbesar */
+    .col-menu-btn { background: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; padding: 3px 9px; min-width: 30px; min-height: 26px; font-size: 15px; color: #4b5563; cursor: pointer; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+    .col-menu-btn:hover { background: #e5e7eb; color: #047857; border-color: #a7f3d0; }
+    .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
 
-    .col-dropdown-menu {
-      position: fixed; width: 260px; background: #ffffff; border: 1px solid #d1d5db;
-      border-radius: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); z-index: 80;
-      padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none;
-    }
+    .col-dropdown-menu { position: fixed; width: 260px; background: #ffffff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.16); z-index: 80; padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none; }
     .col-dropdown-menu.show { display: block; }
     .col-menu-title { padding: 8px 14px 6px; font-size: 12px; font-weight: 700; color: #6b7280; }
-    .col-menu-item {
-      width: 100%; background: transparent; border: none; padding: 9px 14px;
-      text-align: left; font-size: 12.5px; color: #1f2937; cursor: pointer;
-      display: flex; align-items: center; justify-content: space-between;
-    }
+    .col-menu-item { width: 100%; background: transparent; border: none; padding: 9px 14px; text-align: left; font-size: 12.5px; color: #1f2937; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
     .col-menu-item:hover { background: #f3f4f6; }
     .col-menu-sep { height: 1px; background: #e5e7eb; margin: 4px 0; }
     .col-filter-box { padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -180,11 +139,14 @@
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
     label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
     .req { color: #b91c1c; }
-    input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #ffffff; }
+    input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #ffffff; color: inherit; }
+    /* Field otomatis: tidak bisa diedit manual */
+    .locked-auto, input[readonly] { background: #f3f4f6 !important; color: #6b7280; cursor: not-allowed; }
+    select.locked-auto { pointer-events: none; }
     .empty { text-align: center; padding: 24px; color: #6b7280; }
     .hint-note { font-size: 12px; color: #6b7280; margin-top: 10px; }
     .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .login-card { width: 100%; max-width: 410px; background: #ffffff; border-radius: 14px; padding: 24px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08); border: 1px solid #e5e7eb; }
+    .login-card { width: 100%; max-width: 410px; background: #ffffff; border-radius: 14px; padding: 24px; box-shadow: 0 8px 28px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
     .login-logo { margin-bottom: 16px; }
     .login-card h1 { margin: 0 0 6px; font-size: 19px; color: #111827; }
     .login-card p.sub { margin: 0 0 18px; font-size: 13px; color: #6b7280; }
@@ -199,15 +161,11 @@
     .btn-del { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 600; }
     .btn-del:hover { background: #fee2e2; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.48); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
-    .modal-card { width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto; background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); border: 1px solid #e5e7eb; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(17,24,39,0.48); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
+    .modal-card { width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto; background: #ffffff; border-radius: 12px; padding: 20px; box-shadow: 0 16px 40px rgba(0,0,0,0.2); border: 1px solid #e5e7eb; }
     .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
     .modal-header h3 { margin: 0; font-size: 17px; color: #111827; }
-    .modal-customer-banner {
-      background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d;
-      border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px;
-      display: flex; flex-wrap: wrap; gap: 14px;
-    }
+    .modal-customer-banner { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 14px; }
     .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 12px; }
     .stat-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; }
     .stat-label { font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 4px; }
@@ -236,6 +194,76 @@
     .sub-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .sub-tab-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #ffffff; color: #374151; font-size: 13px; font-weight: 600; cursor: pointer; }
     .sub-tab-btn.active { background: var(--brand); color: #ffffff; border-color: var(--brand); }
+
+    /* ============ MODE GELAP ============ */
+    [data-theme="dark"] {
+      --bg: #0f141a; --card: #161c24; --ink: #e5e9f0; --muted: #9aa5b5; --line: #2a323d;
+      --brand: #10b981; --brand-dark: #34d399; --brand-soft: #0f2e25;
+      color-scheme: dark;
+    }
+    [data-theme="dark"] .sidebar,
+    [data-theme="dark"] .mobile-topbar,
+    [data-theme="dark"] .card,
+    [data-theme="dark"] .login-card,
+    [data-theme="dark"] .modal-card,
+    [data-theme="dark"] .stat-card,
+    [data-theme="dark"] .suggest-list,
+    [data-theme="dark"] .col-dropdown-menu { background: #161c24; border-color: #2a323d; }
+    [data-theme="dark"] .dash-hero { background: linear-gradient(135deg, #161c24 0%, #12261f 100%); }
+    [data-theme="dark"] .pay-form-box,
+    [data-theme="dark"] .form-box,
+    [data-theme="dark"] .io-bar,
+    [data-theme="dark"] .trx-pay-panel,
+    [data-theme="dark"] th,
+    [data-theme="dark"] .user-pill,
+    [data-theme="dark"] .auth-tabs { background: #1d2530; border-color: #2a323d; }
+    [data-theme="dark"] th { color: #cbd5e1; }
+    [data-theme="dark"] th.col-filtered { background: #0f3d30; color: #6ee7b7; }
+    [data-theme="dark"] th, [data-theme="dark"] td, [data-theme="dark"] .table-wrap, [data-theme="dark"] .pager,
+    [data-theme="dark"] .suggest-item, [data-theme="dark"] .col-menu-sep { border-color: #2a323d; }
+    [data-theme="dark"] .col-menu-sep { background: #2a323d; }
+    [data-theme="dark"] .pay-item-row { background: #1d2530; border-color: #2a323d; }
+    [data-theme="dark"] .pay-item-row.is-batal { background: #3b1d1d; }
+    [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background: #0f141a; border-color: #364152; color: #e5e9f0; }
+    [data-theme="dark"] .locked-auto, [data-theme="dark"] input[readonly] { background: #1d2530 !important; color: #9aa5b5; }
+    [data-theme="dark"] button.secondary, [data-theme="dark"] .theme-btn, [data-theme="dark"] .sub-tab-btn,
+    [data-theme="dark"] .col-menu-btn { background: #1d2530; color: #d1d5db; border-color: #364152; }
+    [data-theme="dark"] button.secondary:hover, [data-theme="dark"] .theme-btn:hover, [data-theme="dark"] .col-menu-btn:hover { background: #26303d; }
+    [data-theme="dark"] .col-menu-btn.has-filter, [data-theme="dark"] .sub-tab-btn.active,
+    [data-theme="dark"] .col-sort-btn.active-sort { background: var(--brand); color: #04120d; border-color: var(--brand); }
+    [data-theme="dark"] .auth-tab { color: #9aa5b5; }
+    [data-theme="dark"] .auth-tab.active { background: #0f141a; color: #34d399; }
+    [data-theme="dark"] .nav-btn { color: #cbd5e1; }
+    [data-theme="dark"] .nav-btn:hover, [data-theme="dark"] .col-menu-item:hover, [data-theme="dark"] .col-sort-btn:hover { background: #222c39; }
+    [data-theme="dark"] .nav-btn.active { background: var(--brand); color: #04120d; }
+    [data-theme="dark"] .col-menu-item, [data-theme="dark"] .col-sort-btn, [data-theme="dark"] .col-dropdown-menu { color: #e5e9f0; }
+    [data-theme="dark"] label, [data-theme="dark"] .io-title { color: #cbd5e1; }
+    [data-theme="dark"] .quick-header h2, [data-theme="dark"] .login-card h1, [data-theme="dark"] .modal-header h3,
+    [data-theme="dark"] .cust-main-name, [data-theme="dark"] .web-main, [data-theme="dark"] .suggest-name,
+    [data-theme="dark"] .stat-value { color: #f1f5f9; }
+    [data-theme="dark"] .stat-value.green { color: #34d399; }
+    [data-theme="dark"] .stat-value.amber { color: #fbbf24; }
+    [data-theme="dark"] .cust-sub-lines, [data-theme="dark"] .web-sub, [data-theme="dark"] .cell-sub,
+    [data-theme="dark"] .suggest-meta, [data-theme="dark"] .stat-label, [data-theme="dark"] .stat-sub,
+    [data-theme="dark"] .empty, [data-theme="dark"] .hint-note, [data-theme="dark"] .pager,
+    [data-theme="dark"] .login-card p.sub { color: #9aa5b5; }
+    [data-theme="dark"] .pelanggan-info, [data-theme="dark"] .modal-customer-banner { background: #0f2e25; border-color: #14533f; color: #a7f3d0; }
+    [data-theme="dark"] .pelanggan-info.warn { background: #3a2c0d; border-color: #6b4f12; color: #fcd34d; }
+    [data-theme="dark"] .alert.info { background: #12243f; color: #93c5fd; border-color: #1e3a6b; }
+    [data-theme="dark"] .alert.success { background: #0f2e25; color: #6ee7b7; border-color: #14533f; }
+    [data-theme="dark"] .alert.error { background: #3b1d1d; color: #fca5a5; border-color: #6b2323; }
+    [data-theme="dark"] .btn-edit { background: #12243f; color: #93c5fd; border-color: #1e3a6b; }
+    [data-theme="dark"] .btn-del, [data-theme="dark"] .btn-logout { background: #3b1d1d; color: #fca5a5; border-color: #6b2323; }
+    [data-theme="dark"] .badge.lunas { background: #0f2e25; color: #6ee7b7; }
+    [data-theme="dark"] .badge.belum { background: #3a2c0d; color: #fcd34d; }
+    [data-theme="dark"] .badge.batal { background: #3b1d1d; color: #fca5a5; }
+    [data-theme="dark"] .prog-track { background: #2a323d; }
+    [data-theme="dark"] .donut-row svg circle:first-child { stroke: #2a323d; }
+    [data-theme="dark"] .donut-row svg text { fill: #f1f5f9; }
+    [data-theme="dark"] .status-pill-green, [data-theme="dark"] .dash-pct { border-color: #14533f; }
+    [data-theme="dark"] [style*="color:#111827"] { color: #f1f5f9 !important; }
+    [data-theme="dark"] [style*="color:#047857"] { color: #34d399 !important; }
+    [data-theme="dark"] hr { border-top-color: #2a323d !important; }
   </style>
 </head>
 <body>
@@ -277,6 +305,7 @@
 
   <!-- Login View -->
   <div id="loginView" class="login-wrap">
+    <button type="button" class="theme-btn theme-btn-float" data-theme-toggle></button>
     <div class="login-card">
       <div class="company-logo-box login-logo" data-logo-mount></div>
       <h1 id="authTitle">Login Sistem Data Event</h1>
@@ -303,6 +332,7 @@
 
   <!-- App View -->
   <div id="appView" class="app-shell hidden">
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-brand">
         <div class="system-label">Sistem Data Event</div>
@@ -316,6 +346,7 @@
         <button class="nav-btn" data-table="transaksi" type="button">Transaksi &amp; Pembayaran</button>
       </nav>
       <div class="sidebar-footer">
+        <button type="button" class="theme-btn" data-theme-toggle></button>
         <div id="userEmailPill" class="user-pill" title="Akun aktif">-</div>
         <button id="logoutBtn" class="btn-logout" type="button">Logout</button>
       </div>
@@ -325,9 +356,11 @@
       <div class="mobile-topbar">
         <div class="mobile-brand-left">
           <span data-logo-mount></span>
-          <span class="status-pill-green"><span class="status-dot"></span>Supabase Terhubung</span>
         </div>
-        <button id="mobileMenuBtn" class="secondary btn-sm" type="button">Menu</button>
+        <div class="mobile-right">
+          <button type="button" class="secondary btn-sm" data-theme-toggle data-icon-only="1"></button>
+          <button id="mobileMenuBtn" class="secondary btn-sm" type="button">☰ Menu</button>
+        </div>
       </div>
 
       <main class="container">
@@ -419,12 +452,7 @@
                   <option value="email">Email</option>
                 </select>
                 <div class="search-autocomplete">
-                  <input
-                    id="searchPelangganInput"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Cari Nama, NIK, No. HP / WA, atau Email..."
-                  />
+                  <input id="searchPelangganInput" type="text" autocomplete="off" placeholder="Cari Nama, NIK, No. HP / WA, atau Email..." />
                   <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
                 </div>
                 <button id="searchPelangganBtn" class="primary" type="button">Cari Pelanggan</button>
@@ -463,8 +491,8 @@
                     <input id="qp_nominal" name="nominal" type="text" inputmode="numeric" value="0" />
                   </div>
                   <div>
-                    <label for="qp_jenis">Jenis Pembayaran</label>
-                    <select id="qp_jenis" name="jenis">
+                    <label for="qp_jenis">Jenis Pembayaran (otomatis)</label>
+                    <select id="qp_jenis" name="jenis" class="locked-auto" tabindex="-1">
                       <option value="Pelunasan">Pelunasan</option>
                       <option value="DP">DP</option>
                       <option value="Cicilan">Cicilan</option>
@@ -495,12 +523,13 @@
                     <input id="qp_keterangan" name="keterangan" type="text" placeholder="Opsional" />
                   </div>
                   <div>
-                    <label for="qp_dicatat_oleh">Dicatat Oleh</label>
+                    <label for="qp_dicatat_oleh">Dicatat Oleh (otomatis)</label>
                     <input id="qp_dicatat_oleh" name="dicatat_oleh" type="text" value="system" readonly />
                   </div>
                 </div>
                 <div class="actions">
                   <button type="submit" class="primary">Simpan</button>
+                  <button type="button" id="qpCancelBtn" class="secondary">Batal</button>
                 </div>
               </form>
             </div>
@@ -567,6 +596,7 @@
         <div id="editModalAlert" class="alert hidden"></div>
         <form id="editForm">
           <div id="editFields" class="form-grid"></div>
+          <div id="editHint" class="hint-note hidden" style="margin:-4px 0 12px;"></div>
           <div class="actions">
             <button type="submit" class="primary">Simpan Perubahan</button>
             <button type="button" id="cancelEditBtn" class="secondary">Batal</button>
@@ -580,8 +610,8 @@
           <strong style="display:block;margin-bottom:8px;color:#047857;">+ Tambah Pembayaran</strong>
           <div class="form-grid" style="margin-bottom:10px;">
             <div>
-              <label for="addPayJenis">Jenis</label>
-              <select id="addPayJenis">
+              <label for="addPayJenis">Jenis (otomatis)</label>
+              <select id="addPayJenis" class="locked-auto" tabindex="-1">
                 <option value="Pelunasan">Pelunasan</option>
                 <option value="Cicilan">Cicilan</option>
                 <option value="DP">DP</option>
@@ -626,6 +656,22 @@
         el.appendChild(tpl.content.cloneNode(true));
       });
     })();
+
+    // ================= TEMA TERANG / GELAP =================
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      try { localStorage.setItem('sk_theme', theme); } catch (e) {}
+      document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+        const icon = theme === 'dark' ? '☀️' : '🌙';
+        btn.textContent = btn.dataset.iconOnly ? icon : `${icon} ${theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}`;
+      });
+    }
+    document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      });
+    });
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
@@ -715,7 +761,7 @@
               { value: 'Lainnya', label: 'Lainnya' }
             ]
           },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       },
       webinar: {
@@ -736,10 +782,10 @@
         label: 'Transaksi & Pembayaran',
         fields: [
           { name: 'nomor_wa', label: 'No. HP / WA Pelanggan', type: 'text', required: true, placeholder: '6281234567890' },
-          { name: 'webinar_id', label: 'Webinar (Nama Webinar / Judul Panggilan)', type: 'webinar_select', required: true },
+          { name: 'webinar_id', label: 'Webinar (bisa dipindah ke webinar lain)', type: 'webinar_select', required: true },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: true, defaultValue: '0' },
-          { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0' },
-          { name: 'sisa', label: 'Sisa (Rp)', type: 'number', required: false, defaultValue: '0' },
+          { name: 'terbayar', label: 'Terbayar (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
+          { name: 'sisa', label: 'Sisa (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
           {
             name: 'status', label: 'Status Transaksi', type: 'select', required: false, defaultValue: 'Belum Lunas',
             options: [
@@ -749,7 +795,7 @@
             ]
           },
           { name: 'keterangan', label: 'Keterangan', type: 'text', required: false },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       },
       pembayaran: {
@@ -758,7 +804,7 @@
           { name: 'transaksi_id', label: 'Transaksi ID', type: 'number', required: true },
           { name: 'nomor_wa', label: 'No. HP / WA', type: 'text', required: true },
           {
-            name: 'jenis', label: 'Jenis Pembayaran', type: 'select', required: true, defaultValue: 'Pelunasan',
+            name: 'jenis', label: 'Jenis Pembayaran (otomatis)', type: 'select', required: true, defaultValue: 'Pelunasan', locked: true,
             options: [
               { value: 'DP', label: 'DP' },
               { value: 'Cicilan', label: 'Cicilan' },
@@ -786,7 +832,7 @@
             name: 'status', label: 'Status Pembayaran', type: 'select', required: false, defaultValue: 'Aktif',
             options: [{ value: 'Aktif', label: 'Aktif' }, { value: 'Batal', label: 'Batal' }]
           },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system' }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       }
     };
@@ -801,7 +847,6 @@
       transaksi: { title: 'Cari Pelanggan & Input Transaksi + Pembayaran Cepat', btnLabel: 'Cari Pelanggan' }
     };
 
-    // Pilihan kolom pencarian (dropdown) per jenis data
     const SEARCH_FIELD_LABELS = {
       all: 'Semua Kolom', nama: 'Nama', nik: 'NIK', wa: 'No. HP / WA', email: 'Email',
       brand: 'Brand', webinar: 'Nama Webinar', panggilan: 'Judul Panggilan', status: 'Status'
@@ -818,7 +863,6 @@
       selectEl.value = 'all';
     }
 
-    // Placeholder pencarian cepat pelanggan menurut kolom yang dipilih
     const QUICK_FIELD_HINT = {
       all: 'Cari Nama, NIK, No. HP / WA, atau Email...',
       nama: 'Ketik nama pelanggan...',
@@ -836,12 +880,12 @@
     let webinarMapById = new Map();
     let pelangganMapByWa = new Map();
     let editingRowData = null;
+    let modalTrxState = { sisa: 0, activeCount: 0 };
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const tablePagerState = { items: [], page: 1, size: 10 };
     const dashPagerState = { items: [], page: 1, size: 10 };
     let dashData = { pelanggan: [], webinar: [], transaksi: [], pembayaran: [] };
 
-    // Per-column sort & filter state per view context
     const viewColState = {
       dash_transaksi: { sortKey: null, sortDir: 'asc', filters: {} },
       dash_pelanggan: { sortKey: null, sortDir: 'asc', filters: {} },
@@ -864,6 +908,7 @@
     const colFilterBox = document.getElementById('colFilterBox');
 
     const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const loginView = document.getElementById('loginView');
     const appView = document.getElementById('appView');
@@ -915,6 +960,7 @@
     const searchSuggestList = document.getElementById('searchSuggestList');
     const quickPayAlert = document.getElementById('quickPayAlert');
     const quickPayForm = document.getElementById('quickPayForm');
+    const qpCancelBtn = document.getElementById('qpCancelBtn');
     const qpNamaPelanggan = document.getElementById('qp_nama_pelanggan');
     const qpNomorWa = document.getElementById('qp_nomor_wa');
     const qpEmailPelanggan = document.getElementById('qp_email_pelanggan');
@@ -955,6 +1001,7 @@
     const editModalAlert = document.getElementById('editModalAlert');
     const editForm = document.getElementById('editForm');
     const editFields = document.getElementById('editFields');
+    const editHint = document.getElementById('editHint');
     const closeEditModalBtn = document.getElementById('closeEditModalBtn');
     const cancelEditBtn = document.getElementById('cancelEditBtn');
     const modalTrxPaymentsSection = document.getElementById('modalTrxPaymentsSection');
@@ -969,11 +1016,14 @@
     let suggestTimer = null;
     let suggestItems = [];
 
-    // isi dropdown pencarian awal
     fillSearchFieldOptions(dSearchField, 'transaksi');
     fillSearchFieldOptions(tableSearchField, 'pelanggan');
 
-    mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+    // Sidebar HP (muncul dari kanan)
+    function openSidebar() { sidebar.classList.add('open'); sidebarOverlay.classList.add('show'); }
+    function closeSidebar() { sidebar.classList.remove('open'); sidebarOverlay.classList.remove('show'); }
+    mobileMenuBtn.addEventListener('click', () => (sidebar.classList.contains('open') ? closeSidebar() : openSidebar()));
+    sidebarOverlay.addEventListener('click', closeSidebar);
 
     async function getNextAvailableId(tableName) {
       const { data, error } = await db.from(tableName).select('id').order('id', { ascending: true });
@@ -1049,6 +1099,23 @@
       });
     }
 
+    // Jenis pembayaran otomatis berdasarkan nominal vs sisa tagihan
+    function hitungJenisPembayaran(nominal, sisaSebelum, adaPembayaranSebelumnya) {
+      if (sisaSebelum > 0 && nominal >= sisaSebelum) return 'Pelunasan';
+      return adaPembayaranSebelumnya ? 'Cicilan' : 'DP';
+    }
+
+    function updateQuickJenis() {
+      const total = parseRibuanToNumber(qpTotalTagihan.value) || 0;
+      const nominal = parseRibuanToNumber(qpNominal.value) || 0;
+      qpJenis.value = hitungJenisPembayaran(nominal, total, false);
+    }
+
+    function updateAddPayJenis() {
+      const nominal = parseRibuanToNumber(addPayNominal.value) || 0;
+      addPayJenis.value = hitungJenisPembayaran(nominal, modalTrxState.sisa, modalTrxState.activeCount > 0);
+    }
+
     function parseNikInfo(rawNik) {
       const nik = String(rawNik || '').replace(/\D/g, '');
       if (nik.length !== 16) return null;
@@ -1093,6 +1160,14 @@
       </td>`;
     }
 
+    // Satu kolom: Nama Webinar (besar) + Judul Panggilan (kecil)
+    function renderWebinarCell(row) {
+      return `<td class="col-webinar-cell">
+        <span class="web-main">${escapeHtml(row._nama_webinar || '-')}</span>
+        <span class="web-sub">${escapeHtml(row._judul_panggilan || '-')}</span>
+      </td>`;
+    }
+
     function getPelangganByWa(wa) {
       return pelangganMapByWa.get(normalizeWa(wa)) || null;
     }
@@ -1127,7 +1202,6 @@
         }).join('');
     }
 
-    // Search field matching helper (dipakai tabel & dashboard)
     function matchesSearchByField(row, fieldKey, queryLower) {
       if (!queryLower) return true;
       const nama = String(row._nama_pelanggan || row.nama_lengkap_gelar || '').toLowerCase();
@@ -1154,7 +1228,6 @@
       }
     }
 
-    // Per-column sort & filter application
     function applyColSortAndFilter(rows, stateObj) {
       let out = [...rows];
       const filters = stateObj.filters || {};
@@ -1162,12 +1235,15 @@
       if (activeFilterKeys.length) {
         out = out.filter(r => activeFilterKeys.every(colKey => {
           const fVal = String(filters[colKey]).trim().toLowerCase();
-          // kolom Pelanggan digabung: nama + NIK + WA + email ikut difilter
-          const cellVal = (colKey === '_nama_pelanggan'
-            ? [r._nama_pelanggan, r._nik_pelanggan, r.nomor_wa, r._email_pelanggan].join(' ')
-            : String(r[colKey] ?? '')
-          ).toLowerCase();
-          return cellVal.includes(fVal);
+          let cellVal;
+          if (colKey === '_nama_pelanggan') {
+            cellVal = [r._nama_pelanggan, r._nik_pelanggan, r.nomor_wa, r._email_pelanggan].join(' ');
+          } else if (colKey === '_nama_webinar') {
+            cellVal = [r._nama_webinar, r._judul_panggilan].join(' ');
+          } else {
+            cellVal = String(r[colKey] ?? '');
+          }
+          return cellVal.toLowerCase().includes(fVal);
         }));
       }
       if (stateObj.sortKey) {
@@ -1187,13 +1263,14 @@
       return out;
     }
 
+    // Header berubah warna bila kolom sedang difilter
     function renderColHeader(label, colKey, stateObj) {
       const hasFilter = Boolean(stateObj.filters && String(stateObj.filters[colKey] || '').trim() !== '');
       const isSorted = stateObj.sortKey === colKey;
       const indicator = isSorted ? (stateObj.sortDir === 'asc' ? '▲' : '▼') : '▾';
-      return `<th>
+      return `<th class="${hasFilter ? 'col-filtered' : ''}">
         <span class="th-inner">
-          <span>${escapeHtml(label)}</span>
+          <span>${escapeHtml(label)}${hasFilter ? ' ●' : ''}</span>
           <button type="button" class="col-menu-btn ${hasFilter || isSorted ? 'has-filter' : ''}" data-col-key="${escapeHtml(colKey)}" title="Opsi kolom: Sortir &amp; Saring Data">${indicator}</button>
         </span>
       </th>`;
@@ -1212,7 +1289,7 @@
       colMenuSortDesc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'desc');
       const cur = (stateObj.filters && stateObj.filters[colKey]) || '';
       colMenuFilterInput.value = cur;
-      colFilterBox.classList.toggle('hidden', !cur); // terbuka otomatis jika filter sedang aktif
+      colFilterBox.classList.toggle('hidden', !cur);
 
       const rect = btnEl.getBoundingClientRect();
       const menuW = 260;
@@ -1261,7 +1338,6 @@
       cb();
     });
 
-    // "Bersihkan nilai": hapus filter & sortir pada kolom ini
     colMenuClearBtn.addEventListener('click', () => {
       if (!activeColMenuContext) return;
       const st = viewColState[activeColMenuContext.viewKey];
@@ -1327,11 +1403,14 @@
     attachRibuanFormatter(qpNominal);
     attachRibuanFormatter(addPayNominal);
     syncMetodeSelectWithCustom(qpMetodeSelect, qpMetodeCustom);
+    qpTotalTagihan.addEventListener('input', updateQuickJenis);
+    qpNominal.addEventListener('input', updateQuickJenis);
+    addPayNominal.addEventListener('input', updateAddPayJenis);
 
     async function aktifkanTab(tabName) {
       currentTab = tabName;
       closeColMenu();
-      sidebar.classList.remove('open');
+      closeSidebar();
       navButtons.forEach(b => b.classList.toggle('active', b.dataset.table === tabName));
       if (tabName === 'dashboard') {
         dashboardSection.classList.remove('hidden');
@@ -1501,9 +1580,15 @@
       const items = dashPagerState.items;
 
       if (!items.length) {
-        dashHead.innerHTML = `<tr><th>Info</th></tr>`;
+        // header tetap tampil bila ada filter aktif supaya filter bisa dibersihkan
+        const hasActive = Object.keys(st.filters || {}).length > 0;
+        dashHead.innerHTML = hasActive
+          ? `<tr><th class="col-filtered">Filter kolom aktif — <button type="button" class="secondary btn-sm" id="dashClearColFilters">Bersihkan semua filter kolom</button></th></tr>`
+          : `<tr><th>Info</th></tr>`;
         dashBody.innerHTML = `<tr><td class="empty">Tidak ada data.</td></tr>`;
         dashPager.innerHTML = '';
+        const clr = document.getElementById('dashClearColFilters');
+        if (clr) clr.addEventListener('click', () => { st.filters = {}; st.sortKey = null; applyDashboardFilters(); });
         return;
       }
       const start = (dashPagerState.page - 1) * dashPagerState.size;
@@ -1545,8 +1630,7 @@
         dashHead.innerHTML = `<tr>
           ${renderColHeader('ID / Tgl', '_tglIso', st)}
           ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
-          ${renderColHeader('Nama Webinar', '_nama_webinar', st)}
-          ${renderColHeader('Judul Panggilan', '_judul_panggilan', st)}
+          ${renderColHeader('Webinar', '_nama_webinar', st)}
           ${renderColHeader('Tagihan', 'total_tagihan', st)}
           ${renderColHeader('Terbayar', 'terbayar', st)}
           ${renderColHeader('Sisa', 'sisa', st)}
@@ -1555,8 +1639,7 @@
         dashBody.innerHTML = rows.map(t => `<tr>
           <td><strong>#${escapeHtml(t.id)}</strong><span class="cell-sub">${escapeHtml(t._tglIso || '-')}</span></td>
           ${renderMergedCustomerCell(t)}
-          <td>${escapeHtml(t._nama_webinar)}</td>
-          <td>${escapeHtml(t._judul_panggilan)}</td>
+          ${renderWebinarCell(t)}
           <td>Rp ${escapeHtml(formatRibuan(t.total_tagihan || 0) || '0')}</td>
           <td>Rp ${escapeHtml(formatRibuan(t.terbayar || 0) || '0')}</td>
           <td>Rp ${escapeHtml(formatRibuan(t.sisa || 0) || '0')}</td>
@@ -1594,7 +1677,6 @@
       triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
     }
 
-    // ganti dataset dashboard -> pilihan kolom pencarian menyesuaikan
     dDataset.addEventListener('change', () => {
       fillSearchFieldOptions(dSearchField, dDataset.value);
       dSearch.value = '';
@@ -1608,7 +1690,6 @@
     // ================= QUICK SEARCH & TRANSAKSI + PEMBAYARAN =================
     function hideSuggestions() { searchSuggestList.classList.remove('show'); searchSuggestList.innerHTML = ''; suggestItems = []; }
 
-    // Susun filter .or() Supabase sesuai kolom yang dipilih
     function buildPelangganOrFilter(raw, field) {
       const safe = String(raw || '').replace(/[%_,()*]/g, '').trim();
       if (!safe) return '';
@@ -1648,18 +1729,35 @@
       }, 200);
     }
 
+    function batalkanQuickPay() {
+      quickPayForm.reset();
+      qpTotalTagihan.value = '0';
+      qpNominal.value = '0';
+      qpDicatatOleh.value = currentUserEmail;
+      qpMetodeCustom.classList.add('hidden');
+      updateQuickJenis();
+      quickPayForm.classList.remove('show');
+      searchResultBox.innerHTML = '';
+      searchPelangganInput.value = '';
+      setQuickPayAlert('', '');
+    }
+    qpCancelBtn.addEventListener('click', batalkanQuickPay);
+
     async function pilihPelangganUntukTransaksiDanBayar(p) {
       hideSuggestions();
+      quickPayBody.style.display = 'block';
       pelangganMapByWa.set(normalizeWa(p.nomor_wa), p);
       searchPelangganInput.value = p.nama_lengkap_gelar || p.nomor_wa || '';
       qpNamaPelanggan.value = p.nama_lengkap_gelar || '-';
       qpNomorWa.value = normalizeWa(p.nomor_wa || '');
       qpEmailPelanggan.value = p.email_plataran || '-';
+      qpDicatatOleh.value = currentUserEmail;
       if (!qpJamBayar.value) {
         const now = new Date();
         qpJamBayar.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
       }
       await refreshLookupMaps();
+      updateQuickJenis();
       quickPayForm.classList.add('show');
 
       const { data: existingTrx } = await db.from('transaksi').select('*').eq('nomor_wa', qpNomorWa.value).order('id', { ascending: false });
@@ -1724,7 +1822,7 @@
       const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
       quickSearchTitle.textContent = cfg.title;
       searchPelangganField.value = 'all';
-      searchPelangganField.classList.toggle('hidden', tableName === 'webinar'); // webinar: cari lewat kolom tabel
+      searchPelangganField.classList.toggle('hidden', tableName === 'webinar');
       searchPelangganInput.value = '';
       updateQuickSearchPlaceholder();
       searchPelangganBtn.textContent = cfg.btnLabel;
@@ -1739,7 +1837,6 @@
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
 
-      // Tab Webinar: pencarian cepat memfilter tabel webinar
       if (currentTab === 'webinar') {
         searchResultBox.innerHTML = '';
         tableSearchField.value = 'all';
@@ -1801,14 +1898,10 @@
     });
     toggleQuickPayBtn.addEventListener('click', () => { quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none'; });
     resetSearchBtn.addEventListener('click', () => {
-      searchPelangganInput.value = '';
       searchPelangganField.value = 'all';
       updateQuickSearchPlaceholder();
       hideSuggestions();
-      searchResultBox.innerHTML = '';
-      setQuickPayAlert('', '');
-      quickPayForm.classList.remove('show');
-      quickPayForm.reset();
+      batalkanQuickPay();
       tableFilterInput.value = '';
       applyTableFilter();
     });
@@ -1852,7 +1945,6 @@
       const webId = Number(qpWebinarId.value || 0);
       const totalTagihan = parseRibuanToNumber(qpTotalTagihan.value) || 0;
       const nominalBayar = parseRibuanToNumber(qpNominal.value) || 0;
-      const jenis = qpJenis.value || 'Pelunasan';
       const jamBayar = normalizeTimeHHMM(qpJamBayar.value || '');
       let metode = qpMetodeSelect.value;
       if (metode === '__LAINNYA__') {
@@ -1868,6 +1960,8 @@
         return;
       }
 
+      // Jenis & status otomatis: dibayar penuh = Pelunasan / Lunas, sebagian = DP / Belum Lunas
+      const jenis = hitungJenisPembayaran(nominalBayar, totalTagihan, false);
       const isFree = totalTagihan === 0 && ket.toLowerCase().includes('free skp');
       const sisaAwal = isFree ? 0 : Math.max(totalTagihan - (nominalBayar > 0 ? nominalBayar : 0), 0);
       const statusTrx = (isFree || (totalTagihan > 0 && nominalBayar >= totalTagihan)) ? 'Lunas' : 'Belum Lunas';
@@ -1955,6 +2049,7 @@
           payload[field.name] = trimmed;
         }
       }
+      // "Dicatat Oleh" selalu otomatis = akun yang sedang login (yang menambah / mengedit)
       if (fields.some(f => f.name === 'dicatat_oleh') && currentUserEmail) {
         payload.dicatat_oleh = currentUserEmail;
       }
@@ -1970,6 +2065,7 @@
         const reqMark = field.required ? ' <span class="req">*</span>' : '';
         const reqAttr = field.required ? 'required' : '';
         const listAttr = field.list ? `list="${field.list}"` : '';
+        const roAttr = field.locked ? 'readonly' : '';
         const initVal = field.name === 'dicatat_oleh' ? currentUserEmail : (field.defaultValue ?? '');
         if (field.type === 'webinar_select') {
           wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
@@ -1979,13 +2075,13 @@
             </select>`;
         } else if (field.type === 'select') {
           wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
-            <select id="field_${field.name}" name="${field.name}" ${reqAttr}>
+            <select id="field_${field.name}" name="${field.name}" class="${field.locked ? 'locked-auto' : ''}" ${field.locked ? 'tabindex="-1"' : ''} ${reqAttr}>
               ${(field.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(initVal) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
             </select>`;
         } else {
           const isCurr = ['total_tagihan', 'terbayar', 'sisa', 'nominal'].includes(field.name);
           wrap.innerHTML = `<label for="field_${field.name}">${escapeHtml(field.label)}${reqMark}</label>
-            <input id="field_${field.name}" name="${field.name}" type="${isCurr ? 'text' : field.type}" ${isCurr ? 'inputmode="numeric"' : ''} ${listAttr} value="${escapeHtml(initVal)}" placeholder="${escapeHtml(field.placeholder || '')}" ${reqAttr} />`;
+            <input id="field_${field.name}" name="${field.name}" type="${isCurr ? 'text' : field.type}" ${isCurr ? 'inputmode="numeric"' : ''} ${listAttr} ${roAttr} value="${escapeHtml(initVal)}" placeholder="${escapeHtml(field.placeholder || '')}" ${reqAttr} />`;
         }
         dynamicFields.appendChild(wrap);
         const el = document.getElementById(`field_${field.name}`);
@@ -2011,7 +2107,7 @@
     async function loadTableData(tableName) {
       currentTable = tableName;
       tableFilterInput.value = '';
-      fillSearchFieldOptions(tableSearchField, tableName); // pilihan kolom cari menyesuaikan tabel
+      fillSearchFieldOptions(tableSearchField, tableName);
       tableTitle.textContent = currentTab === 'transaksi'
         ? (tableName === 'pembayaran' ? 'Transaksi & Pembayaran — Riwayat Pembayaran' : 'Transaksi & Pembayaran — Daftar Transaksi')
         : `Data ${TABLE_SCHEMAS[tableName]?.label || tableName}`;
@@ -2067,9 +2163,14 @@
       const items = tablePagerState.items;
 
       if (!items.length) {
-        dataHead.innerHTML = `<tr><th>Info</th></tr>`;
+        const hasActive = Object.keys(st.filters || {}).length > 0;
+        dataHead.innerHTML = hasActive
+          ? `<tr><th class="col-filtered">Filter kolom aktif — <button type="button" class="secondary btn-sm" id="tblClearColFilters">Bersihkan semua filter kolom</button></th></tr>`
+          : `<tr><th>Info</th></tr>`;
         dataBody.innerHTML = `<tr><td class="empty">Belum ada data.</td></tr>`;
         tablePager.innerHTML = '';
+        const clr = document.getElementById('tblClearColFilters');
+        if (clr) clr.addEventListener('click', () => { st.filters = {}; st.sortKey = null; applyTableFilter(); });
         return;
       }
       const start = (tablePagerState.page - 1) * tablePagerState.size;
@@ -2105,8 +2206,7 @@
           <th>Aksi</th>
           ${renderColHeader('ID', 'id', st)}
           ${renderColHeader('Pelanggan', '_nama_pelanggan', st)}
-          ${renderColHeader('Nama Webinar', '_nama_webinar', st)}
-          ${renderColHeader('Judul Panggilan', '_judul_panggilan', st)}
+          ${renderColHeader('Webinar', '_nama_webinar', st)}
           ${renderColHeader('Total Tagihan', 'total_tagihan', st)}
           ${renderColHeader('Terbayar', 'terbayar', st)}
           ${renderColHeader('Sisa', 'sisa', st)}
@@ -2121,8 +2221,7 @@
             </div></td>
             <td>${escapeHtml(row.id)}</td>
             ${renderMergedCustomerCell(row)}
-            <td>${escapeHtml(row._nama_webinar || '-')}</td>
-            <td>${escapeHtml(row._judul_panggilan || '-')}</td>
+            ${renderWebinarCell(row)}
             <td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td>
             <td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td>
@@ -2186,23 +2285,38 @@
       renderPager(tablePager, tablePagerState, renderRowsTablePaged);
     }
 
+    // Hitung ulang terbayar / sisa / status transaksi + sesuaikan jenis tiap pembayaran
+    // (pembayaran pertama = DP, berikutnya = Cicilan, yang membuat total terpenuhi = Pelunasan)
     async function recalculateTransactionFromPayments(trxId) {
       const { data: trxRow } = await db.from('transaksi').select('*').eq('id', trxId).single();
       if (!trxRow) return;
       const { data: pays } = await db.from('pembayaran').select('*').eq('transaksi_id', trxId);
-      const aktifSum = (pays || [])
+      const aktifList = (pays || [])
         .filter(p => String(p.status || 'Aktif') !== 'Batal')
-        .reduce((acc, p) => acc + Number(p.nominal || 0), 0);
+        .sort((a, b) => Number(a.id) - Number(b.id));
+      const aktifSum = aktifList.reduce((acc, p) => acc + Number(p.nominal || 0), 0);
       const tot = Number(trxRow.total_tagihan || 0);
       const isFree = tot === 0 && String(trxRow.keterangan || '').toLowerCase().includes('free skp');
       const isBatal = String(trxRow.status || '') === 'Batal';
       const terbayarBaru = isBatal ? 0 : aktifSum;
       const sisaBaru = isBatal || isFree ? 0 : Math.max(tot - terbayarBaru, 0);
       const statusBaru = isBatal ? 'Batal' : ((isFree || (tot > 0 && terbayarBaru >= tot)) ? 'Lunas' : 'Belum Lunas');
+
+      let cum = 0;
+      for (let i = 0; i < aktifList.length; i++) {
+        const p = aktifList[i];
+        cum += Number(p.nominal || 0);
+        const jenisBaru = (tot > 0 && cum >= tot) ? 'Pelunasan' : (i === 0 ? 'DP' : 'Cicilan');
+        if (p.jenis !== jenisBaru) {
+          await db.from('pembayaran').update({ jenis: jenisBaru, dicatat_oleh: currentUserEmail }).eq('id', p.id);
+        }
+      }
+
       await db.from('transaksi').update({
         terbayar: terbayarBaru,
         sisa: sisaBaru,
-        status: statusBaru
+        status: statusBaru,
+        dicatat_oleh: currentUserEmail
       }).eq('id', trxId);
     }
 
@@ -2213,7 +2327,24 @@
       }
       modalTrxPaymentsSection.classList.remove('hidden');
       const { data: pays } = await db.from('pembayaran').select('*').eq('transaksi_id', trxRow.id).order('id', { ascending: true });
+      const { data: fresh } = await db.from('transaksi').select('*').eq('id', trxRow.id).single();
       const list = pays || [];
+
+      // simpan kondisi terbaru untuk penentuan jenis otomatis & segarkan field terkunci
+      modalTrxState = {
+        sisa: fresh ? Number(fresh.sisa || 0) : Number(trxRow.sisa || 0),
+        activeCount: list.filter(p => String(p.status || 'Aktif') !== 'Batal').length
+      };
+      if (fresh) {
+        const tEl = document.getElementById('edit_terbayar');
+        const sEl = document.getElementById('edit_sisa');
+        const stEl = document.getElementById('edit_status');
+        if (tEl) tEl.value = formatRibuan(fresh.terbayar || 0) || '0';
+        if (sEl) sEl.value = formatRibuan(fresh.sisa || 0) || '0';
+        if (stEl) stEl.value = fresh.status || stEl.value;
+      }
+      updateAddPayJenis();
+
       if (!list.length) {
         modalTrxPaymentsList.innerHTML = `<div class="hint-note">Belum ada pembayaran.</div>`;
         return;
@@ -2227,6 +2358,7 @@
             <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> (${escapeHtml(p.metode_pembayaran || '-')}, jam ${escapeHtml(p.jam_bayar || '-')})
             ${badgeStatus(p.status || 'Aktif')}
             <span class="cell-sub">${escapeHtml(cust?.nama_lengkap_gelar || '-')} · NIK: ${escapeHtml(cust?.nik || '-')} · WA: ${escapeHtml(p.nomor_wa || '-')} · ${escapeHtml(cust?.email_plataran || '-')}</span>
+            <span class="cell-sub">Dicatat oleh: ${escapeHtml(p.dicatat_oleh || '-')}</span>
           </div>
           <button type="button" class="btn-sm ${isBatal ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${isBatal ? 'Aktif' : 'Batal'}">
             ${isBatal ? 'Aktifkan' : 'Batalkan'}
@@ -2238,7 +2370,7 @@
         btn.addEventListener('click', async () => {
           const payId = Number(btn.dataset.togglePayId);
           const nextStatus = btn.dataset.nextStatus;
-          const { error } = await db.from('pembayaran').update({ status: nextStatus }).eq('id', payId);
+          const { error } = await db.from('pembayaran').update({ status: nextStatus, dicatat_oleh: currentUserEmail }).eq('id', payId);
           if (error) {
             editModalAlert.className = 'alert error';
             editModalAlert.textContent = formatPesanError(error, {}, 'Gagal mengubah status');
@@ -2261,6 +2393,12 @@
         editModalAlert.classList.remove('hidden');
         return;
       }
+      if (modalTrxState.sisa > 0 && nom > modalTrxState.sisa) {
+        editModalAlert.className = 'alert error';
+        editModalAlert.textContent = `Nominal melebihi sisa tagihan (Rp ${formatRibuan(modalTrxState.sisa)}).`;
+        editModalAlert.classList.remove('hidden');
+        return;
+      }
       const payId = await getNextAvailableId('pembayaran');
       const now = new Date();
       const jamVal = normalizeTimeHHMM(addPayJam.value || (String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')));
@@ -2268,7 +2406,7 @@
         id: payId,
         transaksi_id: editingRowData.id,
         nomor_wa: normalizeWa(editingRowData.nomor_wa),
-        jenis: addPayJenis.value || 'Pelunasan',
+        jenis: hitungJenisPembayaran(nom, modalTrxState.sisa, modalTrxState.activeCount > 0),
         jam_bayar: jamVal,
         nominal: nom,
         metode_pembayaran: addPayMetode.value || 'QRIS',
@@ -2298,6 +2436,13 @@
       editFields.innerHTML = '';
       if (tableName === 'pelanggan') loadIndonesiaKabKota();
 
+      if (tableName === 'transaksi') {
+        editHint.textContent = 'Webinar bisa dipindah ke webinar lain walaupun sudah ada pembayaran — riwayat pembayaran ikut terbawa. Terbayar, sisa, dan status dihitung otomatis dari pembayaran.';
+        editHint.classList.remove('hidden');
+      } else {
+        editHint.classList.add('hidden');
+      }
+
       if (row.nomor_wa) {
         const cust = getPelangganByWa(row.nomor_wa);
         modalCustomerBanner.innerHTML = `
@@ -2313,9 +2458,11 @@
 
       (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
         const wrap = document.createElement('div');
-        const val = row[f.name] ?? '';
+        // Dicatat Oleh: otomatis = akun yang sedang mengedit
+        const val = f.name === 'dicatat_oleh' ? currentUserEmail : (row[f.name] ?? '');
         const reqAttr = f.required ? 'required' : '';
         const listAttr = f.list ? `list="${f.list}"` : '';
+        const roAttr = f.locked ? 'readonly' : '';
         if (f.type === 'webinar_select') {
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
             <select id="edit_${f.name}" name="${f.name}" ${reqAttr}>
@@ -2324,13 +2471,13 @@
             </select>`;
         } else if (f.type === 'select') {
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
-            <select id="edit_${f.name}" name="${f.name}" ${reqAttr}>
+            <select id="edit_${f.name}" name="${f.name}" class="${f.locked ? 'locked-auto' : ''}" ${f.locked ? 'tabindex="-1"' : ''} ${reqAttr}>
               ${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
             </select>`;
         } else {
           const isCurr = ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label>
-            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" ${listAttr} value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" ${reqAttr} />`;
+            <input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" ${listAttr} ${roAttr} value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" ${reqAttr} />`;
         }
         editFields.appendChild(wrap);
         if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
@@ -2363,13 +2510,19 @@
       }
 
       if (targetTable === 'transaksi') {
-        const tot = Number(payload.total_tagihan ?? editingRowData.total_tagihan ?? 0);
-        const byr = Number(payload.terbayar ?? editingRowData.terbayar ?? 0);
-        const ket = String(payload.keterangan ?? editingRowData.keterangan ?? '');
-        const isFree = tot === 0 && ket.toLowerCase().includes('free skp');
-        payload.sisa = isFree ? 0 : Math.max(tot - byr, 0);
-        if (payload.status !== 'Batal') {
-          payload.status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+        // terbayar & sisa dihitung dari pembayaran; status hanya "Batal" yang dipilih manual
+        delete payload.terbayar;
+        delete payload.sisa;
+        if (payload.status !== 'Batal') payload.status = 'Belum Lunas';
+
+        // catat riwayat pemindahan webinar
+        const webBaru = payload.webinar_id ? Number(payload.webinar_id) : Number(editingRowData.webinar_id);
+        if (webBaru && webBaru !== Number(editingRowData.webinar_id)) {
+          const lama = getWebinarById(editingRowData.webinar_id);
+          const baru = getWebinarById(webBaru);
+          const tgl = new Date().toISOString().slice(0, 10);
+          const log = `[Pindah webinar ${tgl}: ${lama?.nama_webinar || '-'} → ${baru?.nama_webinar || '-'} oleh ${currentUserEmail}]`;
+          payload.keterangan = [payload.keterangan || '', log].filter(Boolean).join(' ');
         }
       }
 
@@ -2381,8 +2534,13 @@
         return;
       }
 
-      if (targetTable === 'pembayaran' && editingRowData.transaksi_id) {
-        await recalculateTransactionFromPayments(editingRowData.transaksi_id);
+      if (targetTable === 'transaksi') {
+        await recalculateTransactionFromPayments(editingRowData.id);
+      } else if (targetTable === 'pembayaran' && (payload.transaksi_id || editingRowData.transaksi_id)) {
+        await recalculateTransactionFromPayments(payload.transaksi_id || editingRowData.transaksi_id);
+        if (payload.transaksi_id && payload.transaksi_id !== editingRowData.transaksi_id && editingRowData.transaksi_id) {
+          await recalculateTransactionFromPayments(editingRowData.transaksi_id);
+        }
       }
 
       closeEditModal();
@@ -2416,7 +2574,7 @@
       }
 
       payload.id = await getNextAvailableId(targetTable);
-      const { error } = await db.from(targetTable).insert([payload]);
+      const { data: inserted, error } = await db.from(targetTable).insert([payload]).select().single();
       if (error) return setAlert('error', formatPesanError(error, payload, 'Gagal menambah'));
 
       if (targetTable === 'pembayaran' && payload.transaksi_id) {
@@ -2425,6 +2583,17 @@
 
       addForm.reset();
       addForm.classList.remove('show');
+
+      // Pelanggan baru -> langsung diarahkan ke transaksi & pembayaran (bisa dibatalkan)
+      if (targetTable === 'pelanggan') {
+        const pelBaru = inserted || payload;
+        await aktifkanTab('transaksi');
+        await pilihPelangganUntukTransaksiDanBayar(pelBaru);
+        setQuickPayAlert('info', 'Pelanggan tersimpan. Lanjutkan input transaksi & pembayaran, atau klik "Batal" untuk melewati.');
+        quickPayForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
       await loadTableData(targetTable);
       setAlert('success', 'Data tersimpan.');
     });
@@ -2482,7 +2651,10 @@
             obj[h] = h === 'nomor_wa' ? normalizeWa(vals[i]) : vals[i];
           }
         });
-        if (Object.keys(obj).length > 0) obj.id = allocId();
+        if (Object.keys(obj).length > 0) {
+          if (allowed.has('dicatat_oleh')) obj.dicatat_oleh = currentUserEmail;
+          obj.id = allocId();
+        }
         return obj;
       }).filter(o => Object.keys(o).length > 0);
 
@@ -2546,6 +2718,7 @@
 
     logoutBtn.addEventListener('click', async () => {
       await db.auth.signOut();
+      closeSidebar();
       appView.classList.add('hidden');
       loginView.classList.remove('hidden');
     });
