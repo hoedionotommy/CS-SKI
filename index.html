@@ -195,7 +195,6 @@
     .popup-pay-fields.is-disabled input,
     .popup-pay-fields.is-disabled select { background: #e5e7eb !important; color: #6b7280; cursor: not-allowed; }
 
-    /* WA / Customer autocomplete dropdown */
     .wa-suggest-wrap { position: relative; }
     .wa-suggest-menu {
       position: absolute; top: calc(100% + 4px); left: 0; right: 0;
@@ -606,11 +605,11 @@
                   <input id="cp_total_tagihan" type="text" inputmode="numeric" value="0" disabled />
                 </div>
                 <div>
-                  <label for="cp_nominal">Nominal Bayar (Rp)</label>
+                  <label for="cp_nominal">Terbayar (Rp)</label>
                   <input id="cp_nominal" type="text" inputmode="numeric" value="0" disabled />
                 </div>
                 <div>
-                  <label for="cp_jenis">Jenis Pembayaran (otomatis)</label>
+                  <label for="cp_jenis">Jenis Pembayaran</label>
                   <select id="cp_jenis" class="locked-auto" tabindex="-1" disabled>
                     <option value="Pelunasan">Pelunasan</option>
                     <option value="DP">DP</option>
@@ -675,7 +674,7 @@
           <strong style="display:block;margin-bottom:8px;color:#047857;">+ Tambah Pembayaran</strong>
           <div class="form-grid" style="margin-bottom:10px;">
             <div>
-              <label for="addPayJenis">Jenis (otomatis)</label>
+              <label for="addPayJenis">Jenis</label>
               <select id="addPayJenis" class="locked-auto" tabindex="-1">
                 <option value="Pelunasan">Pelunasan</option>
                 <option value="Cicilan">Cicilan</option>
@@ -777,7 +776,7 @@
           { name: 'asal_instansi', label: 'Asal Instansi', type: 'text', required: true, placeholder: 'Instansi / RS / Klinik' },
           { name: 'label_profesi', label: 'Label Profesi', type: 'select', required: true, options: [{ value: '', label: '-- Pilih Profesi --' }, ...['Dokter Umum', 'Dokter Spesialis', 'Dokter Gigi', 'Dokter Gigi Spesialis', 'Perawat', 'Bidan', 'Apoteker', 'Mahasiswa', 'Umum'].map(v => ({ value: v, label: v }))] },
           { name: 'jurusan_bidang_ilmu', label: 'Jurusan / Bidang Ilmu', type: 'text', required: false, placeholder: 'Bidang ilmu' },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       },
       webinar: {
@@ -797,11 +796,11 @@
           { name: 'webinar_id', label: 'Webinar', type: 'webinar_select', required: true },
           { name: 'lead_source', label: 'Lead Source', type: 'select', required: true, options: LEAD_SOURCE_OPTIONS },
           { name: 'total_tagihan', label: 'Total Tagihan (Rp)', type: 'number', required: true, defaultValue: '0' },
-          { name: 'terbayar', label: 'Terbayar (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
-          { name: 'sisa', label: 'Sisa (Rp) - otomatis', type: 'number', required: false, defaultValue: '0', locked: true },
-          { name: 'status', label: 'Status Transaksi', type: 'select', required: false, defaultValue: 'Belum Lunas', options: [{ value: 'Belum Lunas', label: 'Belum Lunas' }, { value: 'Lunas', label: 'Lunas' }, { value: 'Batal', label: 'Batal' }] },
+          { name: 'terbayar', label: 'Terbayar (Rp)', type: 'number', required: false, defaultValue: '0', locked: false },
+          { name: 'sisa', label: 'Sisa (Rp)', type: 'number', required: false, defaultValue: '0', locked: true },
+          { name: 'status', label: 'Status Transaksi', type: 'select', required: false, defaultValue: 'Belum Lunas', locked: true, options: [{ value: 'Belum Lunas', label: 'Belum Lunas' }, { value: 'Lunas', label: 'Lunas' }, { value: 'Batal', label: 'Batal' }] },
           { name: 'keterangan', label: 'Keterangan', type: 'text', required: false },
-          { name: 'dicatat_oleh', label: 'Dicatat Oleh (otomatis)', type: 'text', required: false, defaultValue: 'system', locked: true }
+          { name: 'dicatat_oleh', label: 'Dicatat Oleh', type: 'text', required: false, defaultValue: 'system', locked: true }
         ]
       }
     };
@@ -967,6 +966,17 @@
       if (sisaSebelum > 0 && nominal >= sisaSebelum) return 'Pelunasan';
       return adaSebelumnya ? 'Cicilan' : 'DP';
     }
+    function computeTrxSummary(totalTagihan, terbayar, keterangan, statusOverride) {
+      const tot = Math.max(0, Number(totalTagihan || 0));
+      const byr = Math.max(0, Number(terbayar || 0));
+      const isFree = tot === 0 && String(keterangan || '').toLowerCase().includes('free skp');
+      if (String(statusOverride || '') === 'Batal') {
+        return { sisa: 0, status: 'Batal' };
+      }
+      const sisa = isFree ? 0 : Math.max(tot - byr, 0);
+      const status = (isFree || (tot > 0 && byr >= tot)) ? 'Lunas' : 'Belum Lunas';
+      return { sisa, status };
+    }
     function updateCpJenis() {
       cpJenis.value = hitungJenisPembayaran(parseRibuanToNumber(cpNominal.value) || 0, parseRibuanToNumber(cpTotalTagihan.value) || 0, false);
     }
@@ -1102,9 +1112,9 @@
         if (String(t.status || '').toLowerCase() === 'batal') return;
         cAktif++;
         const tot = Number(t.total_tagihan || 0), byr = Number(t.terbayar || 0);
-        const isFree = tot === 0 && String(t.keterangan || '').toLowerCase().includes('free skp');
-        totTagihan += tot; totTerbayar += byr; totSisa += isFree ? 0 : Math.max(tot - byr, 0);
-        if (String(t.status || '').toLowerCase() === 'lunas' || isFree || (tot > 0 && byr >= tot)) cLunas++; else cBelum++;
+        const sum = computeTrxSummary(tot, byr, t.keterangan, t.status);
+        totTagihan += tot; totTerbayar += byr; totSisa += sum.sisa;
+        if (sum.status === 'Lunas') cLunas++; else cBelum++;
       });
 
       statTagihan.textContent = `Rp ${formatRibuan(totTagihan) || '0'}`;
@@ -1226,6 +1236,18 @@
     popupTabPelangganBtn.addEventListener('click', () => setCreatePopupTab('pelanggan'));
     popupTabPembayaranBtn.addEventListener('click', () => setCreatePopupTab('pembayaran'));
 
+    function syncCreateTrxCalc() {
+      const totEl = document.getElementById('field_total_tagihan');
+      const byrEl = document.getElementById('field_terbayar');
+      const sisaEl = document.getElementById('field_sisa');
+      const statusEl = document.getElementById('field_status');
+      const ketEl = document.getElementById('field_keterangan');
+      if (!totEl || !byrEl || !sisaEl || !statusEl) return;
+      const sum = computeTrxSummary(parseRibuanToNumber(totEl.value) || 0, parseRibuanToNumber(byrEl.value) || 0, ketEl?.value || '');
+      sisaEl.value = formatRibuan(sum.sisa) || '0';
+      statusEl.value = sum.status;
+    }
+
     function renderFormForTable(tableName) {
       dynamicFields.innerHTML = '';
       const schema = TABLE_SCHEMAS[tableName];
@@ -1254,6 +1276,13 @@
         loadIndonesiaKabKota();
         const nikEl = document.getElementById('field_nik');
         if (nikEl) nikEl.addEventListener('input', () => { const info = parseNikInfo(nikEl.value); if (info) { document.getElementById('field_jenis_kelamin').value = info.jenisKelamin; document.getElementById('field_usia').value = info.usia; } });
+      }
+      if (tableName === 'transaksi') {
+        ['field_total_tagihan', 'field_terbayar', 'field_keterangan'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('input', syncCreateTrxCalc);
+        });
+        syncCreateTrxCalc();
       }
     }
 
@@ -1312,8 +1341,30 @@
 
       const payload = buildPayload(createForm, TABLE_SCHEMAS[targetTable].fields);
       payload.id = await getNextAvailableId(targetTable);
+
+      let initialTerbayar = 0;
+      if (targetTable === 'transaksi') {
+        initialTerbayar = Math.max(0, Number(payload.terbayar || 0));
+        const sum = computeTrxSummary(payload.total_tagihan || 0, initialTerbayar, payload.keterangan || '');
+        payload.terbayar = initialTerbayar;
+        payload.sisa = sum.sisa;
+        payload.status = sum.status;
+      }
+
       const { error } = await db.from(targetTable).insert([payload]);
       if (error) { createModalAlert.className = 'alert error'; createModalAlert.textContent = error.message; createModalAlert.classList.remove('hidden'); return; }
+
+      if (targetTable === 'transaksi' && initialTerbayar > 0) {
+        const payId = await getNextAvailableId('pembayaran');
+        const now = new Date();
+        await db.from('pembayaran').insert([{
+          id: payId, transaksi_id: payload.id, nomor_wa: payload.nomor_wa,
+          jenis: hitungJenisPembayaran(initialTerbayar, payload.total_tagihan || 0, false),
+          jam_bayar: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+          nominal: initialTerbayar, metode_pembayaran: 'QRIS',
+          status: 'Aktif', dicatat_oleh: currentUserEmail
+        }]);
+      }
 
       if (targetTable === 'pelanggan' && cpAdaBayarYa.checked) {
         const webId = Number(cpWebinarId.value || 0);
@@ -1329,12 +1380,11 @@
           return;
         }
         const trxId = await getNextAvailableId('transaksi');
-        const isFree = totalTagihan === 0 && ket.toLowerCase().includes('free skp');
+        const sum = computeTrxSummary(totalTagihan, nominalBayar, ket);
         await db.from('transaksi').insert([{
           id: trxId, nomor_wa: payload.nomor_wa, webinar_id: webId, lead_source: leadSource,
           total_tagihan: totalTagihan, terbayar: nominalBayar > 0 ? nominalBayar : 0,
-          sisa: isFree ? 0 : Math.max(totalTagihan - (nominalBayar > 0 ? nominalBayar : 0), 0),
-          status: (isFree || (totalTagihan > 0 && nominalBayar >= totalTagihan)) ? 'Lunas' : 'Belum Lunas',
+          sisa: sum.sisa, status: sum.status,
           keterangan: ket || null, dicatat_oleh: currentUserEmail
         }]);
         if (nominalBayar > 0) {
@@ -1465,8 +1515,9 @@
       if (!trxRow) return;
       const { data: pays } = await db.from('pembayaran').select('*').eq('transaksi_id', trxId);
       const aktifSum = (pays || []).filter(p => String(p.status || 'Aktif') !== 'Batal').reduce((a, p) => a + Number(p.nominal || 0), 0);
-      const tot = Number(trxRow.total_tagihan || 0), isFree = tot === 0 && String(trxRow.keterangan || '').toLowerCase().includes('free skp'), isBatal = String(trxRow.status || '') === 'Batal';
-      await db.from('transaksi').update({ terbayar: isBatal ? 0 : aktifSum, sisa: isBatal || isFree ? 0 : Math.max(tot - aktifSum, 0), status: isBatal ? 'Batal' : ((isFree || (tot > 0 && aktifSum >= tot)) ? 'Lunas' : 'Belum Lunas'), dicatat_oleh: currentUserEmail }).eq('id', trxId);
+      const isBatal = String(trxRow.status || '') === 'Batal';
+      const sum = computeTrxSummary(trxRow.total_tagihan || 0, aktifSum, trxRow.keterangan || '', trxRow.status);
+      await db.from('transaksi').update({ terbayar: isBatal ? 0 : aktifSum, sisa: sum.sisa, status: sum.status, dicatat_oleh: currentUserEmail }).eq('id', trxId);
     }
 
     async function renderModalPaymentsForTrx(trxRow) {
@@ -1502,16 +1553,17 @@
       if (row.nomor_wa) { const cust = getPelangganByWa(row.nomor_wa); modalCustomerBanner.innerHTML = `<div><strong>Nama:</strong> ${escapeHtml(cust?.nama_lengkap_gelar || row._nama_pelanggan || '-')}</div><div><strong>WA:</strong> ${escapeHtml(row.nomor_wa || '-')}</div>`; modalCustomerBanner.classList.remove('hidden'); } else modalCustomerBanner.classList.add('hidden');
       (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
         const wrap = document.createElement('div'), val = f.name === 'dicatat_oleh' ? currentUserEmail : (row[f.name] ?? '');
+        const isLockedEdit = tableName === 'transaksi' ? ['terbayar', 'sisa', 'status', 'dicatat_oleh'].includes(f.name) : !!f.locked;
         if (f.type === 'wa_autocomplete') {
           wrap.className = 'wa-suggest-wrap';
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><input id="edit_${f.name}" name="${f.name}" type="text" autocomplete="off" value="${escapeHtml(val)}" /><div id="waSuggestEdit" class="wa-suggest-menu hidden"></div>`;
         } else if (f.type === 'webinar_select') {
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><select id="edit_${f.name}" name="${f.name}"><option value="">-- Pilih Webinar --</option>${webinarListCache.map(w => `<option value="${escapeHtml(w.id)}" ${String(val) === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar || '-')}</option>`).join('')}</select>`;
         } else if (f.type === 'select') {
-          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><select id="edit_${f.name}" name="${f.name}" class="${f.locked ? 'locked-auto' : ''}">${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select>`;
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><select id="edit_${f.name}" name="${f.name}" class="${isLockedEdit ? 'locked-auto' : ''}">${(f.options || []).map(o => `<option value="${escapeHtml(o.value)}" ${String(val) === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select>`;
         } else {
           const isCurr = ['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name);
-          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" ${f.locked ? 'readonly' : ''} value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" />`;
+          wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><input id="edit_${f.name}" name="${f.name}" type="${isCurr ? 'text' : f.type}" ${isLockedEdit ? 'readonly' : ''} value="${escapeHtml(isCurr && val !== '' ? formatRibuan(val) : val)}" />`;
         }
         editFields.appendChild(wrap);
         if (['nominal', 'total_tagihan', 'terbayar', 'sisa'].includes(f.name)) attachRibuanFormatter(document.getElementById(`edit_${f.name}`));
@@ -1526,7 +1578,7 @@
     editForm.addEventListener('submit', async e => {
       e.preventDefault(); if (!editingRowData) return;
       const targetTable = currentTable, payload = buildPayload(editForm, TABLE_SCHEMAS[targetTable].fields);
-      if (targetTable === 'transaksi') { delete payload.terbayar; delete payload.sisa; }
+      if (targetTable === 'transaksi') { delete payload.terbayar; delete payload.sisa; delete payload.status; }
       const { error } = await db.from(targetTable).update(payload).eq('id', editingRowData.id);
       if (error) { editModalAlert.className = 'alert error'; editModalAlert.textContent = error.message; editModalAlert.classList.remove('hidden'); return; }
       if (targetTable === 'transaksi') await recalculateTransactionFromPayments(editingRowData.id);
