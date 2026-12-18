@@ -121,7 +121,7 @@
     td { white-space: nowrap; }
     td.col-pelanggan-cell { white-space: normal; min-width: 220px; }
     td.col-webinar-cell { white-space: normal; min-width: 200px; }
-    td.col-pay-meta-cell { white-space: normal; min-width: 165px; }
+    td.col-pay-meta-cell { white-space: normal; min-width: 190px; }
     .cust-main-name, .web-main { font-weight: 700; color: #111827; font-size: 13.5px; display: block; }
     .web-sub { display: block; margin-top: 2px; font-size: 11px; color: #6b7280; line-height: 1.35; }
     .cust-sub-lines { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: 11px; line-height: 1.35; color: #6b7280; }
@@ -671,40 +671,42 @@
         <div id="modalTrxPaymentsSection" class="trx-pay-panel hidden">
           <strong style="display:block;margin-bottom:8px;color:#111827;">Daftar Pembayaran Transaksi</strong>
           <div id="modalTrxPaymentsList"></div>
-          <hr style="border:0;border-top:1px solid #e2e8f0;margin:12px 0;" />
-          <strong style="display:block;margin-bottom:8px;color:#047857;">+ Tambah Pembayaran</strong>
-          <div class="form-grid" style="margin-bottom:10px;">
-            <div>
-              <label for="addPayJenis">Jenis</label>
-              <select id="addPayJenis" class="locked-auto" tabindex="-1">
-                <option value="Pelunasan">Pelunasan</option>
-                <option value="Cicilan">Cicilan</option>
-                <option value="DP">DP</option>
-              </select>
+          <div id="addPayFormWrap">
+            <hr style="border:0;border-top:1px solid #e2e8f0;margin:12px 0;" />
+            <strong style="display:block;margin-bottom:8px;color:#047857;">+ Tambah Pembayaran</strong>
+            <div class="form-grid" style="margin-bottom:10px;">
+              <div>
+                <label for="addPayJenis">Jenis</label>
+                <select id="addPayJenis" class="locked-auto" tabindex="-1">
+                  <option value="Pelunasan">Pelunasan</option>
+                  <option value="Cicilan">Cicilan</option>
+                  <option value="DP">DP</option>
+                </select>
+              </div>
+              <div>
+                <label for="addPayNominal">Nominal (Rp)</label>
+                <input id="addPayNominal" type="text" inputmode="numeric" placeholder="0" />
+              </div>
+              <div>
+                <label for="addPayJam">Jam Pembayaran</label>
+                <input id="addPayJam" type="time" />
+              </div>
+              <div>
+                <label for="addPayMetode">Metode Pembayaran</label>
+                <select id="addPayMetode">
+                  <option value="QRIS">QRIS</option>
+                  <option value="Virtual Account">Virtual Account</option>
+                  <option value="Transfer BCA">Transfer BCA</option>
+                  <option value="Transfer Mandiri">Transfer Mandiri</option>
+                  <option value="Transfer BRI">Transfer BRI</option>
+                  <option value="Transfer BNI">Transfer BNI</option>
+                  <option value="E-Wallet">E-Wallet</option>
+                  <option value="Tunai">Tunai</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label for="addPayNominal">Nominal (Rp)</label>
-              <input id="addPayNominal" type="text" inputmode="numeric" placeholder="0" />
-            </div>
-            <div>
-              <label for="addPayJam">Jam Pembayaran</label>
-              <input id="addPayJam" type="time" />
-            </div>
-            <div>
-              <label for="addPayMetode">Metode Pembayaran</label>
-              <select id="addPayMetode">
-                <option value="QRIS">QRIS</option>
-                <option value="Virtual Account">Virtual Account</option>
-                <option value="Transfer BCA">Transfer BCA</option>
-                <option value="Transfer Mandiri">Transfer Mandiri</option>
-                <option value="Transfer BRI">Transfer BRI</option>
-                <option value="Transfer BNI">Transfer BNI</option>
-                <option value="E-Wallet">E-Wallet</option>
-                <option value="Tunai">Tunai</option>
-              </select>
-            </div>
+            <button type="button" id="submitAddPayBtn" class="primary btn-sm">Tambah Pembayaran</button>
           </div>
-          <button type="button" id="submitAddPayBtn" class="primary btn-sm">Tambah Pembayaran</button>
         </div>
       </div>
     </div>
@@ -914,6 +916,7 @@
     const cancelEditBtn = document.getElementById('cancelEditBtn');
     const modalTrxPaymentsSection = document.getElementById('modalTrxPaymentsSection');
     const modalTrxPaymentsList = document.getElementById('modalTrxPaymentsList');
+    const addPayFormWrap = document.getElementById('addPayFormWrap');
     const addPayJenis = document.getElementById('addPayJenis');
     const addPayNominal = document.getElementById('addPayNominal');
     const addPayJam = document.getElementById('addPayJam');
@@ -1030,6 +1033,12 @@
       const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
       return `${parts.find(p => p.type === 'year')?.value || ''}-${parts.find(p => p.type === 'month')?.value || ''}-${parts.find(p => p.type === 'day')?.value || ''}`;
     }
+    function formatTanggalPendek(val) {
+      if (!val) return '-';
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return String(val).slice(0, 10);
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    }
     function formatDateTimeId(val) {
       if (!val) return '-';
       const d = new Date(val);
@@ -1049,7 +1058,11 @@
     function renderPayMetaCell(row) {
       const items = row._pay_items || [];
       if (!items.length) return `<td class="col-pay-meta-cell"><span class="web-sub">-</span></td>`;
-      return `<td class="col-pay-meta-cell">${items.map(p => `<span class="web-sub"><b>${escapeHtml(p.jam_bayar || '-')}</b> · ${escapeHtml(p.metode_pembayaran || '-')}</span>`).join('')}</td>`;
+      return `<td class="col-pay-meta-cell">${items.map(p => {
+        const tgl = formatTanggalPendek(p.created_at);
+        const jam = String(p.jam_bayar || '-').slice(0, 5);
+        return `<span class="web-sub"><b>${escapeHtml(tgl)} ${escapeHtml(jam)}</b> · ${escapeHtml(p.metode_pembayaran || '-')}</span>`;
+      }).join('')}</td>`;
     }
     function getPelangganByWa(wa) { return pelangganMapByWa.get(normalizeWa(wa)) || null; }
     function getWebinarById(webId) { return (webId === null || webId === undefined || webId === '') ? null : (webinarMapById.get(String(webId)) || null); }
@@ -1419,7 +1432,12 @@
     function isFilterActive(v) { return Array.isArray(v) ? v.length > 0 : String(v || '').trim() !== ''; }
     function colCellValue(r, k) {
       if (k === 'created_at' || k === 'waktu_input') return formatDateTimeId(r[k]);
-      if (k === '_pay_meta') return (r._pay_items || []).map(p => `${p.jam_bayar || ''} ${p.metode_pembayaran || ''}`).join(' ').trim();
+      if (k === '_pay_meta') {
+        return (r._pay_items || [])
+          .map(p => `${formatTanggalPendek(p.created_at)} ${String(p.jam_bayar || '').slice(0, 5)} ${p.metode_pembayaran || ''}`)
+          .join(' ')
+          .trim();
+      }
       return String(r[k] ?? '').trim();
     }
     function applyColSortAndFilter(rows, st) {
@@ -1493,7 +1511,7 @@
 
       let payByTrxMap = new Map();
       if (tableName === 'transaksi') {
-        const { data: pays } = await db.from('pembayaran').select('id, transaksi_id, jam_bayar, metode_pembayaran, nominal, status').order('id', { ascending: true }).limit(5000);
+        const { data: pays } = await db.from('pembayaran').select('id, transaksi_id, jam_bayar, metode_pembayaran, nominal, status, created_at').order('id', { ascending: true }).limit(5000);
         (pays || []).forEach(p => {
           if (String(p.status || 'Aktif') === 'Batal') return;
           const k = String(p.transaksi_id);
@@ -1526,8 +1544,13 @@
         dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('JK / Usia', 'jenis_kelamin', st)}${renderColHeader('Kota / Kab', 'kota_domisili', st)}${renderColHeader('Instansi', 'asal_instansi', st)}${renderColHeader('Profesi', 'label_profesi', st)}</tr>`;
         dataBody.innerHTML = rows.map((row, idx) => `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}<td>${escapeHtml([row.jenis_kelamin, row.usia ? row.usia + ' th' : ''].filter(Boolean).join(' · ') || '-')}</td><td>${escapeHtml(row.kota_domisili || '-')}</td><td>${escapeHtml(row.asal_instansi || '-')}</td><td>${escapeHtml(row.label_profesi || '-')}</td></tr>`).join('');
       } else if (currentTable === 'transaksi') {
-        dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('Webinar', '_nama_webinar', st)}${renderColHeader('Lead Source', 'lead_source', st)}${renderColHeader('Total Tagihan', 'total_tagihan', st)}${renderColHeader('Terbayar', 'terbayar', st)}${renderColHeader('Sisa', 'sisa', st)}${renderColHeader('Jam & Metode Bayar', '_pay_meta', st)}${renderColHeader('Status', 'status', st)}${renderColHeader('Keterangan', 'keterangan', st)}</tr>`;
-        dataBody.innerHTML = rows.map((row, idx) => `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">Edit &amp; Bayar</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}${renderWebinarCell(row)}<td>${escapeHtml(row.lead_source || '-')}</td><td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td>${renderPayMetaCell(row)}<td>${badgeStatus(row.status)}</td><td>${escapeHtml(row.keterangan || '-')}</td></tr>`).join('');
+        dataHead.innerHTML = `<tr><th>Aksi</th>${renderColHeader('ID', 'id', st)}${renderColHeader('Pelanggan', '_nama_pelanggan', st)}${renderColHeader('Webinar', '_nama_webinar', st)}${renderColHeader('Lead Source', 'lead_source', st)}${renderColHeader('Total Tagihan', 'total_tagihan', st)}${renderColHeader('Terbayar', 'terbayar', st)}${renderColHeader('Sisa', 'sisa', st)}${renderColHeader('Metode Bayar', '_pay_meta', st)}${renderColHeader('Status', 'status', st)}${renderColHeader('Keterangan', 'keterangan', st)}</tr>`;
+        dataBody.innerHTML = rows.map((row, idx) => {
+          const stLow = String(row.status || '').toLowerCase();
+          const canPay = stLow !== 'lunas' && stLow !== 'batal';
+          const editLabel = canPay ? 'Edit &amp; Bayar' : 'Edit';
+          return `<tr><td><div class="row-actions"><button type="button" class="btn-sm btn-edit" data-edit-i="${idx}">${editLabel}</button><button type="button" class="btn-sm btn-del" data-del-i="${idx}">Hapus</button></div></td><td>${escapeHtml(row.id)}</td>${renderMergedCustomerCell(row)}${renderWebinarCell(row)}<td>${escapeHtml(row.lead_source || '-')}</td><td>Rp ${escapeHtml(formatRibuan(row.total_tagihan || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.terbayar || 0) || '0')}</td><td>Rp ${escapeHtml(formatRibuan(row.sisa || 0) || '0')}</td>${renderPayMetaCell(row)}<td>${badgeStatus(row.status)}</td><td>${escapeHtml(row.keterangan || '-')}</td></tr>`;
+        }).join('');
       } else {
         const headers = Object.keys(rows[0]).filter(k => !k.startsWith('_') && k !== 'tanggal_event');
         dataHead.innerHTML = `<tr><th>Aksi</th>${headers.map(h => renderColHeader(h, h, st)).join('')}</tr>`;
@@ -1546,20 +1569,24 @@
       if (payErr) return { error: payErr.message };
       const aktifSum = (pays || []).filter(p => String(p.status || 'Aktif') !== 'Batal').reduce((a, p) => a + Number(p.nominal || 0), 0);
       const isBatal = String(trxRow.status || '') === 'Batal';
-      const sum = computeTrxSummary(trxRow.total_tagihan || 0, aktifSum, trxRow.keterangan || '', trxRow.status);
+      const baseTerbayar = isBatal ? 0 : Math.max(aktifSum, Number(trxRow.terbayar || 0));
+      const sum = computeTrxSummary(trxRow.total_tagihan || 0, baseTerbayar, trxRow.keterangan || '', trxRow.status);
       const { error: updErr } = await db.from('transaksi').update({
-        terbayar: isBatal ? 0 : aktifSum,
+        terbayar: baseTerbayar,
         sisa: sum.sisa,
         status: sum.status,
         dicatat_oleh: currentUserEmail
       }).eq('id', trxId);
       if (updErr) return { error: updErr.message };
-      return { error: null, terbayar: isBatal ? 0 : aktifSum, sisa: sum.sisa, status: sum.status };
+      return { error: null, terbayar: baseTerbayar, sisa: sum.sisa, status: sum.status };
     }
 
     async function renderModalPaymentsForTrx(trxRow) {
       if (!trxRow || currentTable !== 'transaksi') { modalTrxPaymentsSection.classList.add('hidden'); return; }
       modalTrxPaymentsSection.classList.remove('hidden');
+      const stLow = String(trxRow.status || '').toLowerCase();
+      addPayFormWrap.classList.toggle('hidden', stLow === 'lunas' || stLow === 'batal');
+
       const { data: pays, error: payErr } = await db.from('pembayaran').select('*').eq('transaksi_id', trxRow.id).order('id', { ascending: true });
       const { data: fresh } = await db.from('transaksi').select('*').eq('id', trxRow.id).single();
       if (payErr) { showModalAlert(editModalAlert, 'error', `Gagal memuat pembayaran: ${payErr.message}`); }
@@ -1574,8 +1601,10 @@
         if (sisaEl) sisaEl.value = formatRibuan(fresh.sisa || 0) || '0';
         if (stEl) stEl.value = fresh.status || 'Belum Lunas';
         editingRowData = { ...editingRowData, ...fresh };
+        const freshLow = String(fresh.status || '').toLowerCase();
+        addPayFormWrap.classList.toggle('hidden', freshLow === 'lunas' || freshLow === 'batal');
       }
-      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => `<div class="pay-item-row ${String(p.status || 'Aktif') === 'Batal' ? 'is-batal' : ''}"><div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> · <span>${escapeHtml(p.metode_pembayaran || '-')}</span> · <span>Jam ${escapeHtml(p.jam_bayar || '-')}</span> ${badgeStatus(p.status || 'Aktif')}</div><button type="button" class="btn-sm ${String(p.status || 'Aktif') === 'Batal' ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${String(p.status || 'Aktif') === 'Batal' ? 'Aktif' : 'Batal'}">${String(p.status || 'Aktif') === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button></div>`).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
+      modalTrxPaymentsList.innerHTML = list.length ? list.map(p => `<div class="pay-item-row ${String(p.status || 'Aktif') === 'Batal' ? 'is-batal' : ''}"><div><strong>#${escapeHtml(p.id)}</strong> · ${escapeHtml(p.jenis || '-')} · <b>Rp ${escapeHtml(formatRibuan(p.nominal || 0) || '0')}</b> · <span>${escapeHtml(p.metode_pembayaran || '-')}</span> · <span>${escapeHtml(formatTanggalPendek(p.created_at))} ${escapeHtml(String(p.jam_bayar || '-').slice(0, 5))}</span> ${badgeStatus(p.status || 'Aktif')}</div><button type="button" class="btn-sm ${String(p.status || 'Aktif') === 'Batal' ? 'btn-edit' : 'btn-del'}" data-toggle-pay-id="${p.id}" data-next-status="${String(p.status || 'Aktif') === 'Batal' ? 'Aktif' : 'Batal'}">${String(p.status || 'Aktif') === 'Batal' ? 'Aktifkan' : 'Batalkan'}</button></div>`).join('') : `<div class="hint-note">Belum ada pembayaran.</div>`;
       modalTrxPaymentsList.querySelectorAll('[data-toggle-pay-id]').forEach(btn => btn.addEventListener('click', async () => {
         const { error } = await db.from('pembayaran').update({ status: btn.dataset.nextStatus, dicatat_oleh: currentUserEmail }).eq('id', Number(btn.dataset.togglePayId));
         if (error) { showModalAlert(editModalAlert, 'error', error.message); return; }
@@ -1622,7 +1651,7 @@
       if (row.nomor_wa) { const cust = getPelangganByWa(row.nomor_wa); modalCustomerBanner.innerHTML = `<div><strong>Nama:</strong> ${escapeHtml(cust?.nama_lengkap_gelar || row._nama_pelanggan || '-')}</div><div><strong>WA:</strong> ${escapeHtml(row.nomor_wa || '-')}</div>`; modalCustomerBanner.classList.remove('hidden'); } else modalCustomerBanner.classList.add('hidden');
       (TABLE_SCHEMAS[tableName]?.fields || []).forEach(f => {
         const wrap = document.createElement('div'), val = f.name === 'dicatat_oleh' ? currentUserEmail : (row[f.name] ?? '');
-        const isLockedEdit = tableName === 'transaksi' ? ['terbayar', 'sisa', 'status', 'dicatat_oleh'].includes(f.name) : !!f.locked;
+        const isLockedEdit = tableName === 'transaksi' ? ['sisa', 'status', 'dicatat_oleh'].includes(f.name) : !!f.locked;
         if (f.type === 'wa_autocomplete') {
           wrap.className = 'wa-suggest-wrap';
           wrap.innerHTML = `<label for="edit_${f.name}">${escapeHtml(f.label)}</label><input id="edit_${f.name}" name="${f.name}" type="text" autocomplete="off" value="${escapeHtml(val)}" /><div id="waSuggestEdit" class="wa-suggest-menu hidden"></div>`;
@@ -1648,7 +1677,11 @@
     editForm.addEventListener('submit', async e => {
       e.preventDefault(); if (!editingRowData) return;
       const targetTable = currentTable, payload = buildPayload(editForm, TABLE_SCHEMAS[targetTable].fields);
-      if (targetTable === 'transaksi') { delete payload.terbayar; delete payload.sisa; delete payload.status; }
+      if (targetTable === 'transaksi') {
+        const sum = computeTrxSummary(payload.total_tagihan ?? editingRowData.total_tagihan ?? 0, payload.terbayar ?? editingRowData.terbayar ?? 0, payload.keterangan ?? editingRowData.keterangan ?? '', editingRowData.status);
+        payload.sisa = sum.sisa;
+        payload.status = sum.status;
+      }
       const { error } = await db.from(targetTable).update(payload).eq('id', editingRowData.id);
       if (error) { showModalAlert(editModalAlert, 'error', error.message); return; }
       if (targetTable === 'transaksi') {
@@ -1660,7 +1693,8 @@
 
     async function deleteRowRecord(tableName, row) {
       if (!window.confirm(`Hapus data #${row.id}?`)) return;
-      await db.from(tableName).delete().eq('id', row.id);
+      const { error } = await db.from(tableName).delete().eq('id', row.id);
+      if (error) { setAlert('error', error.message); return; }
       await loadTableData(tableName);
     }
 
@@ -1685,7 +1719,11 @@
       const delim = lines[0].includes(';') ? ';' : ',', headers = lines[0].split(delim).map(h => h.replace(/^"|"$/g, '').trim());
       const allowed = new Set(TABLE_SCHEMAS[currentTable].fields.map(f => f.name));
       const payloads = lines.slice(1).map(line => { const vals = line.split(delim).map(v => v.replace(/^"|"$/g, '').trim()), obj = {}; headers.forEach((h, i) => { if (allowed.has(h) && vals[i] !== undefined && vals[i] !== '') obj[h] = h === 'nomor_wa' ? normalizeWa(vals[i]) : vals[i]; }); if (Object.keys(obj).length && allowed.has('dicatat_oleh')) obj.dicatat_oleh = currentUserEmail; return obj; }).filter(o => Object.keys(o).length);
-      if (payloads.length) { await db.from(currentTable).insert(payloads); await loadTableData(currentTable); }
+      if (payloads.length) {
+        const { error } = await db.from(currentTable).insert(payloads);
+        if (error) { setAlert('error', error.message); return; }
+        await loadTableData(currentTable);
+      }
     });
 
     function setAuthMode(mode, msg, type = 'error') {
