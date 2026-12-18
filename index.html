@@ -89,6 +89,7 @@
     .quick-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
     .quick-header h2 { margin: 0; font-size: 17px; color: #111827; }
     .search-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .search-row > select { width: auto; min-width: 150px; flex-shrink: 0; }
     .search-autocomplete { position: relative; flex: 1; min-width: 240px; }
     .search-autocomplete input { width: 100%; }
     .suggest-list {
@@ -152,23 +153,27 @@
     .col-menu-btn:hover, .col-menu-btn.has-filter { background: #e5e7eb; color: #047857; border-color: #a7f3d0; }
 
     .col-dropdown-menu {
-      position: fixed; width: 240px; background: #ffffff; border: 1px solid #d1d5db;
+      position: fixed; width: 260px; background: #ffffff; border: 1px solid #d1d5db;
       border-radius: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16); z-index: 80;
       padding: 6px 0; font-size: 12.5px; font-weight: 400; color: #1f2937; display: none;
     }
     .col-dropdown-menu.show { display: block; }
+    .col-menu-title { padding: 8px 14px 6px; font-size: 12px; font-weight: 700; color: #6b7280; }
     .col-menu-item {
-      width: 100%; background: transparent; border: none; padding: 8px 14px;
+      width: 100%; background: transparent; border: none; padding: 9px 14px;
       text-align: left; font-size: 12.5px; color: #1f2937; cursor: pointer;
       display: flex; align-items: center; justify-content: space-between;
     }
     .col-menu-item:hover { background: #f3f4f6; }
-    .col-menu-item.active-sort { background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
     .col-menu-sep { height: 1px; background: #e5e7eb; margin: 4px 0; }
-    .col-filter-box { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
-    .col-filter-box label { font-size: 11px; color: #4b5563; margin: 0; }
+    .col-filter-box { padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
     .col-filter-box input { padding: 6px 8px; font-size: 12px; }
     .col-filter-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 2px; }
+    .col-sort-row { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 14px; font-size: 12.5px; }
+    .col-sort-btns { display: flex; }
+    .col-sort-btn { background: transparent; border: none; padding: 9px 12px; font-size: 12.5px; cursor: pointer; color: #1f2937; }
+    .col-sort-btn:hover { background: #f3f4f6; }
+    .col-sort-btn.active-sort { background: var(--brand); color: #ffffff; font-weight: 600; }
 
     .form-box { border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 10px; padding: 16px; margin-bottom: 16px; display: none; }
     .form-box.show { display: block; }
@@ -250,17 +255,24 @@
 
   <!-- Shared Sheet-style Column Menu -->
   <div id="colDropdownMenu" class="col-dropdown-menu" role="menu">
-    <button type="button" class="col-menu-item" id="colMenuSortAsc">Sortir A–Z / Terkecil</button>
-    <button type="button" class="col-menu-item" id="colMenuSortDesc">Sortir Z–A / Terbesar</button>
-    <div class="col-menu-sep"></div>
-    <div class="col-filter-box">
-      <label for="colMenuFilterInput">Saring Data Kolom</label>
+    <div class="col-menu-title">Opsi Kolom</div>
+    <button type="button" class="col-menu-item" id="colMenuFilterToggle">Saring Data</button>
+    <div class="col-filter-box hidden" id="colFilterBox">
       <input type="text" id="colMenuFilterInput" placeholder="Ketik nilai filter..." />
       <div class="col-filter-actions">
-        <button type="button" class="secondary btn-sm" id="colMenuClearBtn">Bersihkan</button>
         <button type="button" class="primary btn-sm" id="colMenuApplyBtn">Terapkan</button>
       </div>
     </div>
+    <div class="col-menu-sep"></div>
+    <div class="col-sort-row">
+      <span>Sortir</span>
+      <div class="col-sort-btns">
+        <button type="button" class="col-sort-btn" id="colMenuSortAsc">↑ A-Z</button>
+        <button type="button" class="col-sort-btn" id="colMenuSortDesc">↓ Z-A</button>
+      </div>
+    </div>
+    <div class="col-menu-sep"></div>
+    <button type="button" class="col-menu-item" id="colMenuClearBtn">Bersihkan nilai</button>
   </div>
 
   <!-- Login View -->
@@ -368,16 +380,7 @@
             <div class="toolbar">
               <h2>Data Dashboard</h2>
               <div class="search-combo">
-                <select id="dSearchField" aria-label="Cari berdasarkan">
-                  <option value="all">Semua Kolom</option>
-                  <option value="nama">Nama</option>
-                  <option value="nik">NIK</option>
-                  <option value="wa">No. HP / WA</option>
-                  <option value="email">Email</option>
-                  <option value="webinar">Nama Webinar</option>
-                  <option value="panggilan">Judul Panggilan</option>
-                  <option value="status">Status</option>
-                </select>
+                <select id="dSearchField" aria-label="Cari berdasarkan"></select>
                 <input id="dSearch" type="text" placeholder="Ketik kata kunci pencarian..." />
               </div>
               <div class="actions">
@@ -408,12 +411,19 @@
             </div>
             <div id="quickPayBody">
               <div class="search-row">
+                <select id="searchPelangganField" aria-label="Cari pelanggan berdasarkan">
+                  <option value="all">Semua (Nama/NIK/HP/Email)</option>
+                  <option value="nama">Nama</option>
+                  <option value="nik">NIK</option>
+                  <option value="wa">No. HP / WA</option>
+                  <option value="email">Email</option>
+                </select>
                 <div class="search-autocomplete">
                   <input
                     id="searchPelangganInput"
                     type="text"
                     autocomplete="off"
-                    placeholder="Cari pelanggan berdasarkan Nama, No. HP / WA, NIK, atau Email..."
+                    placeholder="Cari Nama, NIK, No. HP / WA, atau Email..."
                   />
                   <div id="searchSuggestList" class="suggest-list" role="listbox"></div>
                 </div>
@@ -500,16 +510,7 @@
             <div class="toolbar">
               <h2 id="tableTitle">Data Pelanggan</h2>
               <div class="search-combo">
-                <select id="tableSearchField" aria-label="Cari berdasarkan">
-                  <option value="all">Semua Kolom</option>
-                  <option value="nama">Nama</option>
-                  <option value="nik">NIK</option>
-                  <option value="wa">No. HP / WA</option>
-                  <option value="email">Email</option>
-                  <option value="webinar">Nama Webinar</option>
-                  <option value="panggilan">Judul Panggilan</option>
-                  <option value="status">Status</option>
-                </select>
+                <select id="tableSearchField" aria-label="Cari berdasarkan"></select>
                 <input id="tableFilterInput" type="text" placeholder="Ketik kata kunci pencarian..." />
               </div>
               <div class="actions">
@@ -791,21 +792,39 @@
     };
 
     const SEARCH_CONFIG = {
-      pelanggan: {
-        title: 'Cari Pelanggan & Input Transaksi + Pembayaran Cepat',
-        placeholder: 'Cari pelanggan berdasarkan Nama, No. HP / WA, NIK, atau Email...',
-        btnLabel: 'Cari Pelanggan'
-      },
+      pelanggan: { title: 'Cari Pelanggan & Input Transaksi + Pembayaran Cepat', btnLabel: 'Cari Pelanggan' },
       webinar: {
         title: 'Cari Data Webinar',
         placeholder: 'Cari webinar berdasarkan Brand, Nama Webinar, atau Judul Panggilan...',
         btnLabel: 'Cari Webinar'
       },
-      transaksi: {
-        title: 'Cari Pelanggan & Input Transaksi + Pembayaran Cepat',
-        placeholder: 'Cari Nama, No. HP / WA, atau Email pelanggan...',
-        btnLabel: 'Cari Pelanggan'
-      }
+      transaksi: { title: 'Cari Pelanggan & Input Transaksi + Pembayaran Cepat', btnLabel: 'Cari Pelanggan' }
+    };
+
+    // Pilihan kolom pencarian (dropdown) per jenis data
+    const SEARCH_FIELD_LABELS = {
+      all: 'Semua Kolom', nama: 'Nama', nik: 'NIK', wa: 'No. HP / WA', email: 'Email',
+      brand: 'Brand', webinar: 'Nama Webinar', panggilan: 'Judul Panggilan', status: 'Status'
+    };
+    const SEARCH_FIELDS_BY_KIND = {
+      pelanggan: ['all', 'nama', 'nik', 'wa', 'email'],
+      webinar: ['all', 'brand', 'webinar', 'panggilan'],
+      pembayaran: ['all', 'nama', 'nik', 'wa', 'email', 'status'],
+      transaksi: ['all', 'nama', 'nik', 'wa', 'email', 'webinar', 'panggilan', 'status']
+    };
+    function fillSearchFieldOptions(selectEl, kind) {
+      const keys = SEARCH_FIELDS_BY_KIND[kind] || SEARCH_FIELDS_BY_KIND.pelanggan;
+      selectEl.innerHTML = keys.map(k => `<option value="${k}">${SEARCH_FIELD_LABELS[k]}</option>`).join('');
+      selectEl.value = 'all';
+    }
+
+    // Placeholder pencarian cepat pelanggan menurut kolom yang dipilih
+    const QUICK_FIELD_HINT = {
+      all: 'Cari Nama, NIK, No. HP / WA, atau Email...',
+      nama: 'Ketik nama pelanggan...',
+      nik: 'Ketik NIK (sebagian juga bisa)...',
+      wa: 'Ketik No. HP / WA (08xx atau 628xx)...',
+      email: 'Ketik email pelanggan...'
     };
 
     let currentTab = 'dashboard';
@@ -841,6 +860,8 @@
     const colMenuFilterInput = document.getElementById('colMenuFilterInput');
     const colMenuClearBtn = document.getElementById('colMenuClearBtn');
     const colMenuApplyBtn = document.getElementById('colMenuApplyBtn');
+    const colMenuFilterToggle = document.getElementById('colMenuFilterToggle');
+    const colFilterBox = document.getElementById('colFilterBox');
 
     const sidebar = document.getElementById('sidebar');
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
@@ -886,6 +907,7 @@
     const quickSearchTitle = document.getElementById('quickSearchTitle');
     const toggleQuickPayBtn = document.getElementById('toggleQuickPayBtn');
     const quickPayBody = document.getElementById('quickPayBody');
+    const searchPelangganField = document.getElementById('searchPelangganField');
     const searchPelangganInput = document.getElementById('searchPelangganInput');
     const searchPelangganBtn = document.getElementById('searchPelangganBtn');
     const resetSearchBtn = document.getElementById('resetSearchBtn');
@@ -946,6 +968,10 @@
     let authMode = 'login';
     let suggestTimer = null;
     let suggestItems = [];
+
+    // isi dropdown pencarian awal
+    fillSearchFieldOptions(dSearchField, 'transaksi');
+    fillSearchFieldOptions(tableSearchField, 'pelanggan');
 
     mobileMenuBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
 
@@ -1101,7 +1127,7 @@
         }).join('');
     }
 
-    // Search field matching helper
+    // Search field matching helper (dipakai tabel & dashboard)
     function matchesSearchByField(row, fieldKey, queryLower) {
       if (!queryLower) return true;
       const nama = String(row._nama_pelanggan || row.nama_lengkap_gelar || '').toLowerCase();
@@ -1110,15 +1136,18 @@
       const email = String(row._email_pelanggan || row.email_plataran || '').toLowerCase();
       const webinar = String(row._nama_webinar || row.nama_webinar || '').toLowerCase();
       const panggilan = String(row._judul_panggilan || row.judul_panggilan || '').toLowerCase();
+      const brand = String(row.brand || '').toLowerCase();
       const status = String(row.status || '').toLowerCase();
+      const qDigits = queryLower.replace(/\D/g, '');
 
       switch (fieldKey) {
         case 'nama': return nama.includes(queryLower);
         case 'nik': return nik.includes(queryLower);
-        case 'wa': return wa.includes(queryLower) || normalizeWa(queryLower).includes(wa);
+        case 'wa': return wa.includes(queryLower) || (qDigits.length > 0 && wa.includes(normalizeWa(qDigits)));
         case 'email': return email.includes(queryLower);
         case 'webinar': return webinar.includes(queryLower);
         case 'panggilan': return panggilan.includes(queryLower);
+        case 'brand': return brand.includes(queryLower);
         case 'status': return status.includes(queryLower);
         default:
           return Object.values(row).some(v => String(v ?? '').toLowerCase().includes(queryLower));
@@ -1133,7 +1162,11 @@
       if (activeFilterKeys.length) {
         out = out.filter(r => activeFilterKeys.every(colKey => {
           const fVal = String(filters[colKey]).trim().toLowerCase();
-          const cellVal = String(r[colKey] ?? '').toLowerCase();
+          // kolom Pelanggan digabung: nama + NIK + WA + email ikut difilter
+          const cellVal = (colKey === '_nama_pelanggan'
+            ? [r._nama_pelanggan, r._nik_pelanggan, r.nomor_wa, r._email_pelanggan].join(' ')
+            : String(r[colKey] ?? '')
+          ).toLowerCase();
           return cellVal.includes(fVal);
         }));
       }
@@ -1161,7 +1194,7 @@
       return `<th>
         <span class="th-inner">
           <span>${escapeHtml(label)}</span>
-          <button type="button" class="col-menu-btn ${hasFilter || isSorted ? 'has-filter' : ''}" data-col-key="${escapeHtml(colKey)}" title="Opsi kolom: Sortir &amp; Filter">${indicator}</button>
+          <button type="button" class="col-menu-btn ${hasFilter || isSorted ? 'has-filter' : ''}" data-col-key="${escapeHtml(colKey)}" title="Opsi kolom: Sortir &amp; Saring Data">${indicator}</button>
         </span>
       </th>`;
     }
@@ -1177,17 +1210,24 @@
       activeColMenuContext = { viewKey, colKey, onRefresh };
       colMenuSortAsc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'asc');
       colMenuSortDesc.classList.toggle('active-sort', stateObj.sortKey === colKey && stateObj.sortDir === 'desc');
-      colMenuFilterInput.value = (stateObj.filters && stateObj.filters[colKey]) || '';
+      const cur = (stateObj.filters && stateObj.filters[colKey]) || '';
+      colMenuFilterInput.value = cur;
+      colFilterBox.classList.toggle('hidden', !cur); // terbuka otomatis jika filter sedang aktif
 
       const rect = btnEl.getBoundingClientRect();
-      const menuW = 240;
+      const menuW = 260;
       const left = Math.min(window.innerWidth - menuW - 12, Math.max(12, rect.left));
-      const top = Math.min(window.innerHeight - 210, rect.bottom + 4);
+      const top = Math.min(window.innerHeight - 270, rect.bottom + 4);
       colDropdownMenu.style.left = `${left}px`;
-      colDropdownMenu.style.top = `${top}px`;
+      colDropdownMenu.style.top = `${Math.max(8, top)}px`;
       colDropdownMenu.classList.add('show');
-      colMenuFilterInput.focus();
+      if (cur) colMenuFilterInput.focus();
     }
+
+    colMenuFilterToggle.addEventListener('click', () => {
+      colFilterBox.classList.toggle('hidden');
+      if (!colFilterBox.classList.contains('hidden')) colMenuFilterInput.focus();
+    });
 
     colMenuSortAsc.addEventListener('click', () => {
       if (!activeColMenuContext) return;
@@ -1221,6 +1261,7 @@
       cb();
     });
 
+    // "Bersihkan nilai": hapus filter & sortir pada kolom ini
     colMenuClearBtn.addEventListener('click', () => {
       if (!activeColMenuContext) return;
       const st = viewColState[activeColMenuContext.viewKey];
@@ -1531,6 +1572,7 @@
               (dashRawCache[dataset] || []).filter(r => matchesSearchByField(r, dSearchField.value, dSearch.value.trim().toLowerCase())),
               st
             );
+            dashPagerState.page = 1;
             renderDashboardTable();
           });
         });
@@ -1552,6 +1594,11 @@
       triggerCsvDownload(`dashboard_${dataset}_${new Date().toISOString().slice(0, 10)}.csv`, [headers.join(','), ...items.map(r => headers.map(h => clean(r[h])).join(','))].join('\n') + '\n');
     }
 
+    // ganti dataset dashboard -> pilihan kolom pencarian menyesuaikan
+    dDataset.addEventListener('change', () => {
+      fillSearchFieldOptions(dSearchField, dDataset.value);
+      dSearch.value = '';
+    });
     [dashMetric, dashChartMode, dashTargetPct, dDataset, dSearchField].forEach(el => el.addEventListener('change', applyDashboardFilters));
     dSearch.addEventListener('input', applyDashboardFilters);
     dashTargetPct.addEventListener('input', applyDashboardFilters);
@@ -1560,6 +1607,30 @@
 
     // ================= QUICK SEARCH & TRANSAKSI + PEMBAYARAN =================
     function hideSuggestions() { searchSuggestList.classList.remove('show'); searchSuggestList.innerHTML = ''; suggestItems = []; }
+
+    // Susun filter .or() Supabase sesuai kolom yang dipilih
+    function buildPelangganOrFilter(raw, field) {
+      const safe = String(raw || '').replace(/[%_,()*]/g, '').trim();
+      if (!safe) return '';
+      const digits = safe.replace(/\D/g, '');
+      const waNorm = normalizeWa(safe);
+      const f = [];
+      const add = (col, val) => { if (val) f.push(`${col}.ilike.*${val}*`); };
+      const addWa = () => {
+        add('nomor_wa', digits);
+        if (waNorm && waNorm !== digits) add('nomor_wa', waNorm);
+      };
+      if (field === 'nama') add('nama_lengkap_gelar', safe);
+      else if (field === 'nik') add('nik', digits);
+      else if (field === 'wa') addWa();
+      else if (field === 'email') add('email_plataran', safe);
+      else {
+        add('nama_lengkap_gelar', safe);
+        add('email_plataran', safe);
+        if (digits.length >= 3) { add('nik', digits); addWa(); }
+      }
+      return f.join(',');
+    }
 
     function bukaFormTambahPelangganOtomatis(prefillText = '') {
       aktifkanTab('pelanggan');
@@ -1641,11 +1712,21 @@
       });
     }
 
+    function updateQuickSearchPlaceholder() {
+      if (currentTab === 'webinar') {
+        searchPelangganInput.placeholder = SEARCH_CONFIG.webinar.placeholder;
+      } else {
+        searchPelangganInput.placeholder = QUICK_FIELD_HINT[searchPelangganField.value] || QUICK_FIELD_HINT.all;
+      }
+    }
+
     function updateSearchPanelForTable(tableName) {
       const cfg = SEARCH_CONFIG[tableName] || SEARCH_CONFIG.pelanggan;
       quickSearchTitle.textContent = cfg.title;
-      searchPelangganInput.placeholder = cfg.placeholder;
+      searchPelangganField.value = 'all';
+      searchPelangganField.classList.toggle('hidden', tableName === 'webinar'); // webinar: cari lewat kolom tabel
       searchPelangganInput.value = '';
+      updateQuickSearchPlaceholder();
       searchPelangganBtn.textContent = cfg.btnLabel;
       hideSuggestions();
       searchResultBox.innerHTML = '';
@@ -1657,22 +1738,29 @@
       const raw = searchPelangganInput.value.trim();
       setQuickPayAlert('', '');
       quickPayForm.classList.remove('show');
+
+      // Tab Webinar: pencarian cepat memfilter tabel webinar
+      if (currentTab === 'webinar') {
+        searchResultBox.innerHTML = '';
+        tableSearchField.value = 'all';
+        tableFilterInput.value = raw;
+        applyTableFilter();
+        return;
+      }
+
       if (!raw) {
         searchResultBox.innerHTML = '';
         tableFilterInput.value = '';
         applyTableFilter();
         return;
       }
-      const waNorm = normalizeWa(raw).replace(/[%_,]/g, '');
-      const safeRaw = raw.replace(/[%_,]/g, '');
-      const filters = [
-        `nama_lengkap_gelar.ilike.*${safeRaw}*`,
-        `nomor_wa.ilike.*${safeRaw}*`,
-        `nik.ilike.*${safeRaw}*`,
-        `email_plataran.ilike.*${safeRaw}*`
-      ];
-      if (waNorm && waNorm !== safeRaw) filters.push(`nomor_wa.ilike.*${waNorm}*`);
-      const { data, error } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(10);
+      const field = searchPelangganField.value;
+      const orFilter = buildPelangganOrFilter(raw, field);
+      if (!orFilter) {
+        searchResultBox.innerHTML = `<div class="pelanggan-info warn"><span>Isi kata kunci sesuai kolom "${escapeHtml(searchPelangganField.options[searchPelangganField.selectedIndex].text)}" (untuk NIK / No. HP gunakan angka).</span></div>`;
+        return;
+      }
+      const { data, error } = await db.from('pelanggan').select('*').or(orFilter).limit(10);
       if (error) {
         searchResultBox.innerHTML = `<div class="pelanggan-info warn"><span>${escapeHtml(formatPesanError(error, {}, 'Gagal mencari'))}</span></div>`;
         return;
@@ -1701,9 +1789,21 @@
     }
 
     searchPelangganBtn.addEventListener('click', cariPelanggan);
+    searchPelangganInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); hideSuggestions(); cariPelanggan(); }
+    });
+    searchPelangganField.addEventListener('change', () => {
+      updateQuickSearchPlaceholder();
+      hideSuggestions();
+      if (searchPelangganInput.value.trim().length >= 2) {
+        searchPelangganInput.dispatchEvent(new Event('input'));
+      }
+    });
     toggleQuickPayBtn.addEventListener('click', () => { quickPayBody.style.display = quickPayBody.style.display === 'none' ? 'block' : 'none'; });
     resetSearchBtn.addEventListener('click', () => {
       searchPelangganInput.value = '';
+      searchPelangganField.value = 'all';
+      updateQuickSearchPlaceholder();
       hideSuggestions();
       searchResultBox.innerHTML = '';
       setQuickPayAlert('', '');
@@ -1715,14 +1815,13 @@
 
     searchPelangganInput.addEventListener('input', () => {
       clearTimeout(suggestTimer);
+      if (currentTab === 'webinar') { hideSuggestions(); return; }
       suggestTimer = setTimeout(async () => {
         const q = searchPelangganInput.value.trim();
         if (q.length < 2) { hideSuggestions(); return; }
-        const safeRaw = q.replace(/[%_,]/g, '');
-        const waNorm = normalizeWa(q).replace(/[%_,]/g, '');
-        const filters = [`nama_lengkap_gelar.ilike.*${safeRaw}*`, `nomor_wa.ilike.*${safeRaw}*`, `nik.ilike.*${safeRaw}*`, `email_plataran.ilike.*${safeRaw}*`];
-        if (waNorm && waNorm !== safeRaw) filters.push(`nomor_wa.ilike.*${waNorm}*`);
-        const { data } = await db.from('pelanggan').select('*').or(filters.join(',')).limit(6);
+        const orFilter = buildPelangganOrFilter(q, searchPelangganField.value);
+        if (!orFilter) { hideSuggestions(); return; }
+        const { data } = await db.from('pelanggan').select('*').or(orFilter).limit(6);
         suggestItems = data || [];
         if (!suggestItems.length) {
           searchSuggestList.innerHTML = `<div class="suggest-item" id="suggestAutoAddBtn"><span class="suggest-name" style="color:#059669;">+ Tambah pelanggan "${escapeHtml(q)}"</span></div>`;
@@ -1734,7 +1833,7 @@
         searchSuggestList.innerHTML = suggestItems.map((r, i) => `
           <div class="suggest-item" data-s-idx="${i}">
             <span class="suggest-name">${escapeHtml(r.nama_lengkap_gelar || r.nomor_wa || '#' + r.id)}</span>
-            <span class="suggest-meta">${escapeHtml(r.nomor_wa || '-')}${r.email_plataran ? ' · ' + escapeHtml(r.email_plataran) : ''}</span>
+            <span class="suggest-meta">NIK: ${escapeHtml(r.nik || '-')} · WA: ${escapeHtml(r.nomor_wa || '-')}${r.email_plataran ? ' · ' + escapeHtml(r.email_plataran) : ''}</span>
           </div>`).join('');
         searchSuggestList.classList.add('show');
         searchSuggestList.querySelectorAll('[data-s-idx]').forEach(el => {
@@ -1912,6 +2011,7 @@
     async function loadTableData(tableName) {
       currentTable = tableName;
       tableFilterInput.value = '';
+      fillSearchFieldOptions(tableSearchField, tableName); // pilihan kolom cari menyesuaikan tabel
       tableTitle.textContent = currentTab === 'transaksi'
         ? (tableName === 'pembayaran' ? 'Transaksi & Pembayaran — Riwayat Pembayaran' : 'Transaksi & Pembayaran — Daftar Transaksi')
         : `Data ${TABLE_SCHEMAS[tableName]?.label || tableName}`;
