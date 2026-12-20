@@ -459,7 +459,7 @@
           <div class="form-grid">
             <div class="wa-suggest-wrap">
               <label>Nama / No. WA Pelanggan <span class="req">*</span></label>
-              <input id="salesCustomerInput" type="text" autocomplete="off" placeholder="Ketik nama atau 628..." required />
+              <input id="salesCustomerInput" type="text" autocomplete="off" placeholder="Ketik nama atau 08.../628..." required />
               <input id="salesNomorWa" type="hidden" />
               <div id="salesCustomerSuggest" class="wa-suggest-menu hidden"></div>
             </div>
@@ -486,7 +486,7 @@
       </div>
     </div>
 
-    <!-- MODAL PEMBAYARAN -->
+    <!-- MODAL PEMBAYARAN (langsung mengurangi total tagihan, tanpa Mode Tagihan / pilih webinar) -->
     <div id="paymentModal" class="modal-backdrop layer-2 hidden">
       <div class="modal-card">
         <div class="modal-header">
@@ -504,12 +504,12 @@
           <input type="hidden" id="payEditId" />
           <div class="form-grid">
             <div class="wa-suggest-wrap">
-              <label>Pelanggan (All Tagihan)</label>
+              <label>Pelanggan (Nama / WA)</label>
               <input id="payCustomerInput" type="text" autocomplete="off" placeholder="Ketik nama / WA (kosongkan untuk semua tagihan)" />
               <div id="payCustomerSuggest" class="wa-suggest-menu hidden"></div>
             </div>
             <div>
-              <label>Mode Tagihan</label>
+              <label>Tagihan / Faktur</label>
               <select id="payTrxSelect"></select>
             </div>
           </div>
@@ -526,13 +526,13 @@
           <div class="summary-bar">
             <div><span>Total Tagihan</span><b id="paySummaryTagihan">Rp 0</b></div>
             <div><span>Terbayar</span><b id="paySummaryTerbayar">Rp 0</b></div>
-            <div><span>Sisa</span><b id="paySummarySisa">Rp 0</b></div>
+            <div><span>Sisa Tagihan</span><b id="paySummarySisa">Rp 0</b></div>
             <div><span>Status</span><span id="paySummaryStatusBadge" class="badge belum">Belum Lunas</span></div>
           </div>
           <div class="form-grid">
             <div><label>Tanggal Bayar <span class="req">*</span></label><input id="payTanggalBayar" type="date" required /></div>
             <div id="payJamWrap"><label>Jam Bayar</label><input id="payJamBayar" type="time" /></div>
-            <div><label>Nominal Tambahan (Rp)</label><input id="payNominal" type="text" inputmode="numeric" placeholder="0" /></div>
+            <div><label>Nominal Pembayaran (Rp)</label><input id="payNominal" type="text" inputmode="numeric" placeholder="0" /></div>
             <div id="payMetodeWrap">
               <div class="label-inline"><label for="payMetode">Metode Bayar</label><button type="button" class="mini-link-btn" id="addMethodBtn">+ Baru</button></div>
               <select id="payMetode"></select>
@@ -566,7 +566,11 @@
         <form id="dpForm">
           <input type="hidden" id="dpEditId" />
           <div class="form-grid">
-            <div><label>No. WA Pelanggan <span class="req">*</span></label><input id="dpNomorWa" type="text" required placeholder="628..." /></div>
+            <div class="wa-suggest-wrap">
+              <label>Pelanggan / No. WA <span class="req">*</span></label>
+              <input id="dpNomorWa" type="text" autocomplete="off" required placeholder="Ketik nama atau 08.../628..." />
+              <div id="dpCustomerSuggest" class="wa-suggest-menu hidden"></div>
+            </div>
             <div><label>Tanggal DP <span class="req">*</span></label><input id="dpTanggal" type="date" required /></div>
             <div><label>Nominal DP (Rp) <span class="req">*</span></label><input id="dpNominal" type="text" inputmode="numeric" required /></div>
             <div><label>Metode Bayar</label><select id="dpMetode"></select></div>
@@ -900,7 +904,7 @@
         pelanggan: ['Pelanggan', 'Kelola data pelanggan dan lanjut ke penjualan/pembayaran', true, '+ Input Pelanggan'],
         record_penjualan: ['Record Penjualan', 'Multi-kegiatan digabung dalam 1 baris faktur, klik baris untuk rincian', true, '+ Input Penjualan'],
         dp_penjualan: ['DP / Uang Muka', 'Klik baris DP untuk melihat riwayat penggunaan & refund saldo DP', true, '+ Input DP'],
-        pembayaran: ['Pembayaran', 'Klik baris untuk buka pembayaran; tombol Bayar hanya muncul jika belum lunas', true, '+ Input Pembayaran'],
+        pembayaran: ['Pembayaran', 'Pembayaran langsung mengurangi total tagihan; klik baris untuk edit/bayar', true, '+ Input Pembayaran'],
         refund_penjualan: ['Refund', 'Kelola pengembalian dana sesuai batas nominal pembayaran/DP', true, '+ Input Refund'],
         webinar: ['Webinar', 'Kelola daftar kegiatan/workshop', true, '+ Input Webinar']
       };
@@ -975,6 +979,15 @@
     async function deleteRowByMenu(kind, row) {
       if (kind === 'dp' && isDpUsed(row)) {
         return showAlert(document.getElementById('alertBox'), 'error', 'Saldo DP ini sudah terpakai untuk pembayaran/potong DP, sehingga tidak boleh dihapus.');
+      }
+      if (kind === 'pelanggan') {
+        const wa = normalizeWa(row.nomor_wa);
+        if (transaksiList.some(t => normalizeWa(t.nomor_wa) === wa) || dpList.some(d => normalizeWa(d.nomor_wa) === wa)) {
+          return showAlert(document.getElementById('alertBox'), 'error', 'Pelanggan masih memiliki transaksi atau DP, tidak boleh dihapus.');
+        }
+      }
+      if (kind === 'webinar' && transaksiList.some(t => String(t.webinar_id) === String(row.id))) {
+        return showAlert(document.getElementById('alertBox'), 'error', 'Webinar masih dipakai di transaksi penjualan, tidak boleh dihapus.');
       }
       const ok = await askConfirm('Hapus Data', `Yakin ingin menghapus data ini dari ${currentNav.replace('_', ' ')}?`);
       if (!ok) return;
@@ -1234,7 +1247,7 @@
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]).map(r => { const copy = { ...r }; delete copy.No; delete copy.no; return copy; });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]).map(r => { const copy = { ...r }; delete copy.No; delete copy.no; if (copy.nomor_wa) copy.nomor_wa = normalizeWa(copy.nomor_wa); return copy; });
       if (!rows.length) return showAlert(document.getElementById('alertBox'), 'error', 'File kosong.');
       const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan';
       const { error } = await db.from(target).insert(rows);
@@ -1268,23 +1281,36 @@
 
     const salesCustInput = document.getElementById('salesCustomerInput'), salesCustMenu = document.getElementById('salesCustomerSuggest');
     function showSalesSuggest() {
-      const q = salesCustInput.value.trim().toLowerCase(), list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q)).slice(0, 15);
+      const q = salesCustInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
+      const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa))).slice(0, 15);
       salesCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-add="1">+ Tambah Pelanggan Baru</div>` + list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)} · ${escapeHtml(p.kota_domisili || '-')}</div></div>`).join('');
       salesCustMenu.querySelector('[data-add]')?.addEventListener('mousedown', ev => { ev.preventDefault(); salesCustMenu.classList.add('hidden'); openGenericModal('pelanggan', null, async () => { await refreshAllCaches(); const last = pelangganList[pelangganList.length - 1]; if (last) { document.getElementById('salesNomorWa').value = normalizeWa(last.nomor_wa); salesCustInput.value = `${last.nama_lengkap_gelar} (${last.nomor_wa})`; } }, 'salesModal'); });
       salesCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); const c = pelangganMapByWa.get(normalizeWa(it.dataset.wa)); if (c) { document.getElementById('salesNomorWa').value = normalizeWa(c.nomor_wa); salesCustInput.value = `${c.nama_lengkap_gelar} (${c.nomor_wa})`; } salesCustMenu.classList.add('hidden'); }));
       salesCustMenu.classList.remove('hidden');
     }
-    salesCustInput.addEventListener('focus', showSalesSuggest); salesCustInput.addEventListener('input', showSalesSuggest); salesCustInput.addEventListener('blur', () => setTimeout(() => salesCustMenu.classList.add('hidden'), 150));
+    salesCustInput.addEventListener('focus', showSalesSuggest); salesCustInput.addEventListener('input', () => { document.getElementById('salesNomorWa').value = normalizeWa(salesCustInput.value); showSalesSuggest(); }); salesCustInput.addEventListener('blur', () => setTimeout(() => salesCustMenu.classList.add('hidden'), 150));
 
-    let goPayAfterSales = false;
+    let goPayAfterSales = false, bypassDuplicateWarn = false;
     document.getElementById('saveSalesOnlyBtn').addEventListener('click', () => { goPayAfterSales = false; });
     document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => { goPayAfterSales = true; document.getElementById('salesForm').requestSubmit(); });
     document.getElementById('salesForm').addEventListener('submit', async e => {
       e.preventDefault();
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || salesCustInput.value);
-      if (!pelangganMapByWa.has(wa)) return showAlert(document.getElementById('salesModalAlert'), 'error', 'Pilih pelanggan terdaftar.');
+      if (!pelangganMapByWa.has(wa)) return showAlert(document.getElementById('salesModalAlert'), 'error', 'Pilih pelanggan terdaftar atau klik + Tambah Pelanggan Baru.');
       const items = Array.from(document.querySelectorAll('.multi-web-row')).map(r => ({ id: r.dataset.trxId ? Number(r.dataset.trxId) : null, webinar_id: Number(r.querySelector('.si-web').value || 0), nominal: parseNum(r.querySelector('.si-nom').value) })).filter(x => x.webinar_id > 0);
       if (!items.length) return showAlert(document.getElementById('salesModalAlert'), 'error', 'Pilih minimal 1 kegiatan.');
+
+      if (!editingSalesGroup && !bypassDuplicateWarn) {
+        const editIds = new Set();
+        const dup = transaksiList.filter(t => String(t.status) !== 'Batal' && !editIds.has(t.id) && normalizeWa(t.nomor_wa) === wa && items.some(it => Number(t.webinar_id) === it.webinar_id));
+        if (dup.length) {
+          const ok = await askConfirm('Peringatan Pendaftaran Ganda', 'Pelanggan ini sudah terdaftar pada webinar yang sama. Tetap lanjutkan simpan?');
+          if (!ok) return;
+          bypassDuplicateWarn = true;
+        }
+      }
+      bypassDuplicateWarn = false;
+
       const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta(), lead = document.getElementById('salesLeadSource').value, ket = document.getElementById('salesKeterangan').value.trim() || null;
       let firstId = null;
       if (editingSalesGroup) {
@@ -1313,12 +1339,12 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
-    // PEMBAYARAN
+    // PEMBAYARAN (langsung mengurangi total tagihan)
     let payFilterWa = '';
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     function showPayCustSuggest() {
-      const q = payCustInput.value.trim().toLowerCase();
-      const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q)).slice(0, 15);
+      const q = payCustInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
+      const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa))).slice(0, 15);
       payCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-wa="">Semua Pelanggan (All Tagihan)</div>` + list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)}</div></div>`).join('');
       payCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); payFilterWa = normalizeWa(it.dataset.wa); payCustInput.value = payFilterWa ? `${pelangganMapByWa.get(payFilterWa)?.nama_lengkap_gelar || payFilterWa} (${payFilterWa})` : ''; payCustMenu.classList.add('hidden'); rebuildPaySelect(); syncPaymentUI(); }));
       payCustMenu.classList.remove('hidden');
@@ -1475,7 +1501,17 @@
     });
     ['closePaymentModalBtn', 'cancelPaymentBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; }));
 
-    // DP & REFUND
+    // DP (dengan suggestion pelanggan) & REFUND
+    const dpWaInput = document.getElementById('dpNomorWa'), dpCustMenu = document.getElementById('dpCustomerSuggest');
+    function showDpCustSuggest() {
+      const q = dpWaInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
+      const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa))).slice(0, 15);
+      dpCustMenu.innerHTML = list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)}</div></div>`).join('');
+      dpCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); dpWaInput.value = normalizeWa(it.dataset.wa); dpCustMenu.classList.add('hidden'); }));
+      dpCustMenu.classList.toggle('hidden', !list.length);
+    }
+    dpWaInput.addEventListener('focus', showDpCustSuggest); dpWaInput.addEventListener('input', showDpCustSuggest); dpWaInput.addEventListener('blur', () => setTimeout(() => dpCustMenu.classList.add('hidden'), 150));
+
     function openDpModal(wa, editRow) {
       document.getElementById('dpModalAlert').classList.add('hidden');
       const backBtn = document.getElementById('backDpBtn'), hasPrev = !document.getElementById('paymentModal').classList.contains('hidden') || !document.getElementById('detailModal').classList.contains('hidden');
@@ -1495,6 +1531,10 @@
       e.preventDefault(); const nom = parseNum(document.getElementById('dpNominal').value); if (nom <= 0) return showAlert(document.getElementById('dpModalAlert'), 'error', 'Nominal DP harus > 0.');
       const editId = Number(document.getElementById('dpEditId').value || 0);
       const wa = normalizeWa(document.getElementById('dpNomorWa').value);
+      if (!wa) return showAlert(document.getElementById('dpModalAlert'), 'error', 'No. WA wajib diisi.');
+      if (!pelangganMapByWa.has(wa)) {
+        await db.from('pelanggan').upsert([{ nomor_wa: wa, nama_lengkap_gelar: wa, kota_domisili: '-', asal_instansi: '-', label_profesi: 'Umum', dicatat_oleh: currentUserEmail }], { onConflict: 'nomor_wa', ignoreDuplicates: true });
+      }
       if (editId) {
         const oldDp = dpList.find(d => d.id === editId);
         const selisih = nom - Number(oldDp?.nominal || 0);
@@ -1595,6 +1635,7 @@
     document.getElementById('genericForm').addEventListener('submit', async e => {
       e.preventDefault(); const payload = {};
       for (const [k, v] of new FormData(e.target).entries()) { const s = String(v).trim(); if (s) payload[k] = k === 'nomor_wa' ? normalizeWa(s) : (k === 'usia' ? Number(s) : s); }
+      if (editingGenericTable === 'pelanggan' && !payload.dicatat_oleh) payload.dicatat_oleh = currentUserEmail;
       const res = editingGenericRow?.id ? await db.from(editingGenericTable).update(payload).eq('id', editingGenericRow.id) : await db.from(editingGenericTable).insert([payload]);
       if (res.error) return showAlert(document.getElementById('genericModalAlert'), 'error', res.error.message);
       document.getElementById('genericModal').classList.add('hidden');
