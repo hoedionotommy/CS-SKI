@@ -171,7 +171,7 @@
     .modal-header h3 { margin: 0; font-size: 17px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
     label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-    .label-inline { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .label-inline { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
     .mini-link-btn { background: none; border: none; color: var(--brand-dark); font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0; }
     .req { color: #dc2626; }
     input, select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13px; background: #ffffff; color: inherit; }
@@ -185,7 +185,7 @@
     .dp-use-box { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .dp-use-box.disabled { background: #f1f5f9; border-color: #cbd5e1; opacity: 0.78; }
     .wa-suggest-wrap { position: relative; }
-    .wa-suggest-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 24px rgba(0,0,0,0.14); max-height: 240px; overflow-y: auto; z-index: 110; }
+    .wa-suggest-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 24px rgba(0,0,0,0.14); max-height: 240px; overflow-y: auto; z-index: 120; }
     .wa-suggest-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; }
     .wa-suggest-item:hover, .wa-suggest-item.active { background: var(--brand-soft); }
     .wa-suggest-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
@@ -486,7 +486,7 @@
       </div>
     </div>
 
-    <!-- MODAL PEMBAYARAN (langsung mengurangi total tagihan, tanpa Mode Tagihan / pilih webinar) -->
+    <!-- MODAL PEMBAYARAN (tanpa isian Status) -->
     <div id="paymentModal" class="modal-backdrop layer-2 hidden">
       <div class="modal-card">
         <div class="modal-header">
@@ -537,8 +537,7 @@
               <div class="label-inline"><label for="payMetode">Metode Bayar</label><button type="button" class="mini-link-btn" id="addMethodBtn">+ Baru</button></div>
               <select id="payMetode"></select>
             </div>
-            <div><label>Status</label><select id="payStatus"><option value="Aktif">Aktif</option><option value="Batal">Batal</option></select></div>
-            <div><label>Keterangan</label><input id="payKeterangan" type="text" /></div>
+            <div style="grid-column:1/-1;"><label>Keterangan</label><input id="payKeterangan" type="text" /></div>
           </div>
           <div class="actions">
             <button type="submit" id="paymentSubmitBtn" class="primary">Simpan Pembayaran</button>
@@ -666,7 +665,19 @@
 
     const BRAND_OPTIONS = ['Dokter Spesial (DS)', 'Dokter Dentist (DD)', 'Global Pain Academy (GPA)', 'KI (Klinik Ilmiah)'];
     const LEAD_SOURCE_OPTIONS = ['Iklan IG', 'Organik Konten', 'Blast', 'WhatsApp', 'Instagram', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'];
+    const DEFAULT_PROFESI = ['Dokter Umum', 'Dokter Spesialis', 'Dokter Subspesialis', 'Dokter Gigi', 'Dokter Gigi Spesialis', 'Perawat', 'Bidan', 'Apoteker', 'Mahasiswa', 'Umum'];
     let paymentMethods = ['QRIS', 'Virtual Account', 'Transfer BCA', 'Transfer Mandiri', 'Transfer BRI', 'Transfer BNI', 'E-Wallet', 'Tunai'];
+
+    function getProfesiOptions() {
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem('sk_profesi_list') || '[]'); } catch (e) {}
+      const fromData = pelangganList.map(p => String(p.label_profesi || '').trim()).filter(Boolean);
+      return Array.from(new Set([...DEFAULT_PROFESI, ...saved, ...fromData])).filter(x => x !== '-').sort((a, b) => a.localeCompare(b, 'id'));
+    }
+    function saveProfesiOptions(list) {
+      const clean = Array.from(new Set(list.map(x => String(x || '').trim()).filter(Boolean)));
+      try { localStorage.setItem('sk_profesi_list', JSON.stringify(clean)); } catch (e) {}
+    }
 
     function syncMethodSelects() {
       ['payMetode', 'dpMetode', 'refundMetode', 'dpRefundMetode'].forEach(id => {
@@ -750,15 +761,8 @@
     }
 
     async function copyToClipboard(text, msg) {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
+      try { await navigator.clipboard.writeText(text); } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
       }
       showAlert(document.getElementById('alertBox'), 'success', msg || 'Berhasil disalin ke clipboard.');
     }
@@ -793,6 +797,17 @@
     }
     function getTrxRefundedTotal(trxId, excludeRefundId = null) {
       return refundList.filter(r => Number(r.transaksi_id) === Number(trxId) && (!excludeRefundId || Number(r.id) !== Number(excludeRefundId))).reduce((a, r) => a + Number(r.nominal || 0), 0);
+    }
+
+    async function insertPembayaranSafe(rows) {
+      let res = await db.from('pembayaran').insert(rows);
+      if (!res.error) return res;
+      const msg = String(res.error.message || '');
+      if (msg.includes('pembayaran_jenis_check')) {
+        const fallbackRows = rows.map(r => { const copy = { ...r }; delete copy.jenis; return copy; });
+        res = await db.from('pembayaran').insert(fallbackRows);
+      }
+      return res;
     }
 
     function buildGroupedSalesRows() {
@@ -1301,8 +1316,7 @@
       if (!items.length) return showAlert(document.getElementById('salesModalAlert'), 'error', 'Pilih minimal 1 kegiatan.');
 
       if (!editingSalesGroup && !bypassDuplicateWarn) {
-        const editIds = new Set();
-        const dup = transaksiList.filter(t => String(t.status) !== 'Batal' && !editIds.has(t.id) && normalizeWa(t.nomor_wa) === wa && items.some(it => Number(t.webinar_id) === it.webinar_id));
+        const dup = transaksiList.filter(t => String(t.status) !== 'Batal' && normalizeWa(t.nomor_wa) === wa && items.some(it => Number(t.webinar_id) === it.webinar_id));
         if (dup.length) {
           const ok = await askConfirm('Peringatan Pendaftaran Ganda', 'Pelanggan ini sudah terdaftar pada webinar yang sama. Tetap lanjutkan simpan?');
           if (!ok) return;
@@ -1339,7 +1353,7 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
-    // PEMBAYARAN (langsung mengurangi total tagihan)
+    // PEMBAYARAN (langsung mengurangi total tagihan, tanpa isian Status)
     let payFilterWa = '';
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     function showPayCustSuggest() {
@@ -1371,7 +1385,6 @@
       document.getElementById('payJamBayar').value = editPayRow?.jam_bayar || nowTimeJakarta();
       document.getElementById('payNominal').value = editPayRow ? formatRibuan(editPayRow.nominal) : '';
       if (editPayRow?.metode_pembayaran && paymentMethods.includes(editPayRow.metode_pembayaran)) document.getElementById('payMetode').value = editPayRow.metode_pembayaran;
-      document.getElementById('payStatus').value = editPayRow?.status || 'Aktif';
       document.getElementById('payDpNominal').value = ''; document.getElementById('payUseDpCheck').checked = false;
       document.getElementById('payKeterangan').value = editPayRow?.keterangan || '';
       syncPaymentUI(); if (fromModalId) pushModal(fromModalId); pushModal('paymentModal'); document.getElementById('paymentModal').classList.remove('hidden');
@@ -1435,12 +1448,13 @@
     document.getElementById('paymentForm').addEventListener('submit', async e => {
       e.preventDefault();
       const editId = Number(document.getElementById('payEditId').value || 0);
-      const tgl = document.getElementById('payTanggalBayar').value || todayJakarta(), jam = document.getElementById('payJamBayar').value || nowTimeJakarta(), metode = document.getElementById('payMetode').value || 'Transfer BCA', statusPay = document.getElementById('payStatus').value || 'Aktif', ket = document.getElementById('payKeterangan').value.trim() || null;
+      const tgl = document.getElementById('payTanggalBayar').value || todayJakarta(), jam = document.getElementById('payJamBayar').value || nowTimeJakarta(), metode = document.getElementById('payMetode').value || 'Transfer BCA', ket = document.getElementById('payKeterangan').value.trim() || null;
       if (editId) {
         const oldPay = pembayaranList.find(p => p.id === editId);
         const nomBaru = parseNum(document.getElementById('payNominal').value);
         if (nomBaru <= 0) return showAlert(document.getElementById('paymentModalAlert'), 'error', 'Nominal harus > 0.');
-        const { error } = await db.from('pembayaran').update({ tanggal_bayar: tgl, jam_bayar: jam, nominal: nomBaru, metode_pembayaran: metode, status: statusPay, keterangan: ket }).eq('id', editId);
+        const statusPay = oldPay?.status || 'Aktif';
+        const { error } = await db.from('pembayaran').update({ tanggal_bayar: tgl, jam_bayar: jam, nominal: nomBaru, metode_pembayaran: metode, keterangan: ket }).eq('id', editId);
         if (error) return showAlert(document.getElementById('paymentModalAlert'), 'error', error.message);
         if (oldPay?.transaksi_id) {
           const trx = transaksiList.find(t => t.id === oldPay.transaksi_id);
@@ -1455,9 +1469,7 @@
 
       const pool = getTargetTrxPool();
       if (!pool.length) return showAlert(document.getElementById('paymentModalAlert'), 'error', 'Tidak ada tagihan aktif untuk dibayar.');
-      const total = pool.reduce((a, t) => a + Number(t.total_tagihan || 0), 0);
-      const terbayar = pool.reduce((a, t) => a + Number(t.terbayar || 0), 0);
-      const sisa = Math.max(total - terbayar, 0);
+      const sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
       const waScope = payFilterWa || normalizeWa(pool[0].nomor_wa);
       const saldoDp = getDpSaldoByWa(waScope);
       const dpPakai = document.getElementById('payUseDpCheck').checked ? Math.min(saldoDp, parseNum(document.getElementById('payDpNominal').value)) : 0;
@@ -1474,12 +1486,12 @@
         let cutTotal = 0;
         if (remDp > 0) {
           const c = Math.min(trxSisa, remDp);
-          payRows.push({ transaksi_id: trx.id, nomor_wa: trx.nomor_wa, tanggal_bayar: tgl, jam_bayar: jam, nominal: c, metode_pembayaran: 'Saldo DP', jenis: 'Potong DP', status: statusPay, keterangan: ket, dicatat_oleh: currentUserEmail });
+          payRows.push({ transaksi_id: trx.id, nomor_wa: trx.nomor_wa, tanggal_bayar: tgl, jam_bayar: jam, nominal: c, metode_pembayaran: 'Saldo DP', jenis: 'Potong DP', status: 'Aktif', keterangan: ket, dicatat_oleh: currentUserEmail });
           remDp -= c; cutTotal += c;
         }
         if (remCash > 0 && cutTotal < trxSisa) {
           const c = Math.min(trxSisa - cutTotal, remCash);
-          payRows.push({ transaksi_id: trx.id, nomor_wa: trx.nomor_wa, tanggal_bayar: tgl, jam_bayar: jam, nominal: c, metode_pembayaran: metode, jenis: 'Pembayaran', status: statusPay, keterangan: ket, dicatat_oleh: currentUserEmail });
+          payRows.push({ transaksi_id: trx.id, nomor_wa: trx.nomor_wa, tanggal_bayar: tgl, jam_bayar: jam, nominal: c, metode_pembayaran: metode, jenis: 'Pembayaran', status: 'Aktif', keterangan: ket, dicatat_oleh: currentUserEmail });
           remCash -= c; cutTotal += c;
         }
         if (cutTotal > 0) {
@@ -1496,21 +1508,44 @@
           rem -= cut;
         }
       }
-      if (payRows.length) { const { error } = await db.from('pembayaran').insert(payRows); if (error) return showAlert(document.getElementById('paymentModalAlert'), 'error', error.message); }
+      if (payRows.length) { const { error } = await insertPembayaranSafe(payRows); if (error) return showAlert(document.getElementById('paymentModalAlert'), 'error', error.message); }
       document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; navigateTo('pembayaran');
     });
     ['closePaymentModalBtn', 'cancelPaymentBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; }));
 
-    // DP (dengan suggestion pelanggan) & REFUND
+    // DP (suggestion pelanggan + tombol tambah pelanggan baru) & REFUND
     const dpWaInput = document.getElementById('dpNomorWa'), dpCustMenu = document.getElementById('dpCustomerSuggest');
     function showDpCustSuggest() {
-      const q = dpWaInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
-      const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa))).slice(0, 15);
-      dpCustMenu.innerHTML = list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)}</div></div>`).join('');
-      dpCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); dpWaInput.value = normalizeWa(it.dataset.wa); dpCustMenu.classList.add('hidden'); }));
-      dpCustMenu.classList.toggle('hidden', !list.length);
+      const raw = dpWaInput.value.trim(), q = raw.toLowerCase(), qWa = normalizeWa(raw);
+      const isFormattedCust = raw.includes('(') && raw.endsWith(')');
+      const list = pelangganList.filter(p => {
+        if (!q || isFormattedCust) return true;
+        return String(p.nama_lengkap_gelar || '').toLowerCase().includes(q)
+          || String(p.nomor_wa || '').includes(q)
+          || (qWa && normalizeWa(p.nomor_wa).includes(qWa));
+      }).slice(0, 15);
+      dpCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-add="1">+ Tambah Pelanggan Baru</div>`
+        + (list.length ? list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar || p.nomor_wa)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)} · ${escapeHtml(p.kota_domisili || '-')}</div></div>`).join('') : '<div class="wa-suggest-item" style="color:var(--muted);">Tidak ada pelanggan cocok.</div>');
+      dpCustMenu.querySelector('[data-add]')?.addEventListener('mousedown', ev => {
+        ev.preventDefault(); dpCustMenu.classList.add('hidden');
+        openGenericModal('pelanggan', null, async () => {
+          await refreshAllCaches();
+          const last = pelangganList[pelangganList.length - 1];
+          if (last) dpWaInput.value = `${last.nama_lengkap_gelar} (${last.nomor_wa})`;
+        }, 'dpModal');
+      });
+      dpCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => {
+        ev.preventDefault();
+        const c = pelangganMapByWa.get(normalizeWa(it.dataset.wa));
+        dpWaInput.value = c ? `${c.nama_lengkap_gelar} (${c.nomor_wa})` : normalizeWa(it.dataset.wa);
+        dpCustMenu.classList.add('hidden');
+      }));
+      dpCustMenu.classList.remove('hidden');
     }
-    dpWaInput.addEventListener('focus', showDpCustSuggest); dpWaInput.addEventListener('input', showDpCustSuggest); dpWaInput.addEventListener('blur', () => setTimeout(() => dpCustMenu.classList.add('hidden'), 150));
+    dpWaInput.addEventListener('focus', showDpCustSuggest);
+    dpWaInput.addEventListener('click', showDpCustSuggest);
+    dpWaInput.addEventListener('input', showDpCustSuggest);
+    dpWaInput.addEventListener('blur', () => setTimeout(() => dpCustMenu.classList.add('hidden'), 160));
 
     function openDpModal(wa, editRow) {
       document.getElementById('dpModalAlert').classList.add('hidden');
@@ -1518,7 +1553,9 @@
       backBtn.classList.toggle('hidden', !hasPrev); backBtn.onclick = () => popAndGoBack('dpModal');
       document.getElementById('dpEditId').value = editRow?.id ? String(editRow.id) : '';
       document.getElementById('dpModalTitle').textContent = editRow?.id ? `Edit DP #${editRow.id}` : 'Input DP';
-      document.getElementById('dpNomorWa').value = normalizeWa(editRow?.nomor_wa || wa || '');
+      const norm = normalizeWa(editRow?.nomor_wa || wa || '');
+      const cust = norm ? pelangganMapByWa.get(norm) : null;
+      document.getElementById('dpNomorWa').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : norm;
       document.getElementById('dpTanggal').value = (editRow?.tanggal_dp || todayJakarta()).slice(0, 10);
       document.getElementById('dpNominal').value = editRow ? formatRibuan(editRow.nominal) : '';
       if (editRow?.metode && paymentMethods.includes(editRow.metode)) document.getElementById('dpMetode').value = editRow.metode;
@@ -1530,10 +1567,12 @@
     document.getElementById('dpForm').addEventListener('submit', async e => {
       e.preventDefault(); const nom = parseNum(document.getElementById('dpNominal').value); if (nom <= 0) return showAlert(document.getElementById('dpModalAlert'), 'error', 'Nominal DP harus > 0.');
       const editId = Number(document.getElementById('dpEditId').value || 0);
-      const wa = normalizeWa(document.getElementById('dpNomorWa').value);
+      const rawWa = document.getElementById('dpNomorWa').value;
+      const parenMatch = rawWa.match(/\(([^)]+)\)\s*$/);
+      const wa = normalizeWa(parenMatch ? parenMatch[1] : rawWa);
       if (!wa) return showAlert(document.getElementById('dpModalAlert'), 'error', 'No. WA wajib diisi.');
       if (!pelangganMapByWa.has(wa)) {
-        await db.from('pelanggan').upsert([{ nomor_wa: wa, nama_lengkap_gelar: wa, kota_domisili: '-', asal_instansi: '-', label_profesi: 'Umum', dicatat_oleh: currentUserEmail }], { onConflict: 'nomor_wa', ignoreDuplicates: true });
+        await db.from('pelanggan').upsert([{ nomor_wa: wa, nama_lengkap_gelar: rawWa.replace(/\s*\([^)]+\)\s*$/, '').trim() || wa, kota_domisili: '-', asal_instansi: '-', label_profesi: 'Umum', dicatat_oleh: currentUserEmail }], { onConflict: 'nomor_wa', ignoreDuplicates: true });
       }
       if (editId) {
         const oldDp = dpList.find(d => d.id === editId);
@@ -1611,11 +1650,11 @@
     });
     ['closeRefundModalBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => popAndGoBack('refundModal')));
 
-    // GENERIC MODAL
+    // GENERIC MODAL (dengan Dropdown Profesi: tambah & edit)
     const PEL_FIELDS = [
       { name: 'nomor_wa', label: 'No. WA (628...)', required: true }, { name: 'nik', label: 'NIK (16 Digit)', required: true },
       { name: 'nama_lengkap_gelar', label: 'Nama Lengkap & Gelar', required: true }, { name: 'kota_domisili', label: 'Kota / Kab', list: 'indonesiaKabKotaList', required: true },
-      { name: 'asal_instansi', label: 'Asal Instansi', required: true }, { name: 'label_profesi', label: 'Profesi', required: true },
+      { name: 'asal_instansi', label: 'Asal Instansi', required: true }, { name: 'label_profesi', label: 'Profesi', type: 'profesi', required: true },
       { name: 'jenis_kelamin', label: 'Jenis Kelamin', type: 'select', options: ['', 'L', 'P'] }, { name: 'usia', label: 'Usia', type: 'number' }
     ];
     const WEB_FIELDS = [
@@ -1623,13 +1662,52 @@
       { name: 'judul_panggilan', label: 'Judul Panggilan', required: true }, { name: 'jenis_kegiatan', label: 'Jenis', type: 'select', options: ['Webinar', 'Workshop', 'Seminar'] },
       { name: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date', required: true }, { name: 'tanggal_selesai', label: 'Tanggal Selesai', type: 'date', required: true }
     ];
+
+    function renderProfesiSelectHtml(selectedVal) {
+      const opts = getProfesiOptions();
+      if (selectedVal && !opts.includes(selectedVal)) opts.unshift(selectedVal);
+      return `<option value="">-- Pilih Profesi --</option>` + opts.map(o => `<option value="${escapeHtml(o)}" ${selectedVal === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+    }
+
     function openGenericModal(table, row, onSaved, fromModalId = null) {
       editingGenericTable = table; editingGenericRow = row || null; onAfterGenericSave = onSaved || null; if (table === 'pelanggan') loadWilayah();
       document.getElementById('genericModalAlert').classList.add('hidden'); document.getElementById('genericModalTitle').textContent = row?.id ? `Edit ${table}` : `Tambah ${table}`;
       const backBtn = document.getElementById('backGenericBtn'); backBtn.classList.toggle('hidden', !fromModalId); backBtn.onclick = () => popAndGoBack('genericModal');
       const fields = table === 'pelanggan' ? PEL_FIELDS : WEB_FIELDS, wrap = document.getElementById('genericFields');
-      wrap.innerHTML = fields.map(f => f.type === 'select' ? `<div><label>${f.label}</label><select name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(o => `<option value="${escapeHtml(o)}" ${row?.[f.name] === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></div>` : `<div><label>${f.label}</label><input name="${f.name}" type="${f.type || 'text'}" ${f.list ? `list="${f.list}"` : ''} value="${escapeHtml(row?.[f.name] || '')}" ${f.required ? 'required' : ''} /></div>`).join('');
-      if (table === 'pelanggan') wrap.querySelector('[name="nik"]')?.addEventListener('input', ev => { const info = parseNikInfo(ev.target.value); if (info) { wrap.querySelector('[name="jenis_kelamin"]').value = info.jk; wrap.querySelector('[name="usia"]').value = info.usia; } });
+      wrap.innerHTML = fields.map(f => {
+        if (f.type === 'profesi') {
+          const curVal = row?.[f.name] || '';
+          return `<div><div class="label-inline"><label for="profesiSelect" style="margin:0;">${f.label}</label><span class="actions" style="gap:6px;"><button type="button" class="mini-link-btn" id="addProfesiBtn">+ Tambah</button><button type="button" class="mini-link-btn" id="editProfesiBtn">Edit</button></span></div><select id="profesiSelect" name="${f.name}" ${f.required ? 'required' : ''}>${renderProfesiSelectHtml(curVal)}</select></div>`;
+        }
+        if (f.type === 'select') {
+          return `<div><label>${f.label}</label><select name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(o => `<option value="${escapeHtml(o)}" ${row?.[f.name] === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></div>`;
+        }
+        return `<div><label>${f.label}</label><input name="${f.name}" type="${f.type || 'text'}" ${f.list ? `list="${f.list}"` : ''} value="${escapeHtml(row?.[f.name] || '')}" ${f.required ? 'required' : ''} /></div>`;
+      }).join('');
+
+      if (table === 'pelanggan') {
+        wrap.querySelector('[name="nik"]')?.addEventListener('input', ev => { const info = parseNikInfo(ev.target.value); if (info) { wrap.querySelector('[name="jenis_kelamin"]').value = info.jk; wrap.querySelector('[name="usia"]').value = info.usia; } });
+        const profSel = document.getElementById('profesiSelect');
+        document.getElementById('addProfesiBtn')?.addEventListener('click', () => {
+          const baru = prompt('Nama profesi baru:');
+          if (!baru || !baru.trim()) return;
+          const clean = baru.trim();
+          saveProfesiOptions([...getProfesiOptions(), clean]);
+          profSel.innerHTML = renderProfesiSelectHtml(clean);
+          profSel.value = clean;
+        });
+        document.getElementById('editProfesiBtn')?.addEventListener('click', () => {
+          const lama = profSel.value;
+          if (!lama) return showAlert(document.getElementById('genericModalAlert'), 'warn', 'Pilih profesi terlebih dahulu untuk diedit.');
+          const baru = prompt('Edit nama profesi:', lama);
+          if (!baru || !baru.trim()) return;
+          const clean = baru.trim();
+          const updated = getProfesiOptions().map(x => x === lama ? clean : x);
+          saveProfesiOptions(updated);
+          profSel.innerHTML = renderProfesiSelectHtml(clean);
+          profSel.value = clean;
+        });
+      }
       if (fromModalId) pushModal(fromModalId); pushModal('genericModal'); document.getElementById('genericModal').classList.remove('hidden');
     }
     document.getElementById('genericForm').addEventListener('submit', async e => {
