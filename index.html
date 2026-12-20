@@ -412,7 +412,7 @@
       </main>
     </div>
 
-    <!-- MODAL RINCIAN REFUND (KLIK BARIS MENU REFUND / HISTORY DP) -->
+    <!-- MODAL RINCIAN REFUND -->
     <div id="refundDetailModal" class="modal-backdrop layer-3 hidden">
       <div class="modal-card sm">
         <div class="modal-header">
@@ -456,7 +456,7 @@
       </div>
     </div>
 
-    <!-- MODAL DETAIL (REFUND DIHAPUS) -->
+    <!-- MODAL DETAIL -->
     <div id="detailModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-header">
@@ -862,11 +862,17 @@
       return m ? m[1].trim() : '';
     }
 
+    function extractTaggedDpIds(ket) {
+      return [...String(ket || '').matchAll(/\[DP_ID:(\d+)\]/g)]
+        .map(m => Number(m[1]))
+        .filter(Boolean);
+    }
+
     function makeUniqueKodeFaktur(attempt = 0) {
       const tgl = todayJakarta().replace(/-/g, '');
       const uid = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
-        : `${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 9999)}`;
+        : `${Date.now().toString(36).toUpperCase()}${Math.floor(1000 + Math.random() * 8999)}`;
       const rnd = Math.floor(100 + Math.random() * 899);
       const code = `INV-${tgl}-${uid}-${rnd}${attempt > 0 ? '-R' + attempt : ''}`;
       return transaksiList.some(t => normalizeInvoiceKode(t.kode_transaksi) === code) ? makeUniqueKodeFaktur(attempt + 1) : code;
@@ -943,14 +949,6 @@
       if (m) return Number(m[1] || 0);
       return Number(p.nominal || 0);
     }
-    function isDpUsed(dpRow) {
-      if (!dpRow) return false;
-      const nom = Number(dpRow.nominal || 0);
-      const sisa = Number(dpRow.sisa_saldo ?? nom);
-      if (sisa < nom) return true;
-      const tag = `[DP_ID:${dpRow.id}]`;
-      return pembayaranList.some(p => String(p.status || 'Aktif') !== 'Batal' && String(p.keterangan || '').includes(tag));
-    }
     function getRefundsForDp(dpRow) {
       if (!dpRow) return [];
       const wa = normalizeWa(dpRow.nomor_wa);
@@ -967,6 +965,96 @@
         return false;
       });
     }
+    function getDpRefundedTotal(dpRow) {
+      return getRefundsForDp(dpRow).reduce((a, r) => a + Number(r.nominal || 0), 0);
+    }
+
+    async function recalculateDpSaldoForWa(wa) {
+      const k = normalizeWa(wa);
+      if (!k) return;
+
+      const custDps = dpList
+        .filter(d => normalizeWa(d.nomor_wa) === k && String(d.status || 'Aktif') !== 'Batal')
+        .sort((a, b) => Number(a.id) - Number(b.id));
+      if (!custDps.length) return;
+
+      const activeDpPays = pembayaranList.filter(
+        p => normalizeWa(p.nomor_wa) === k &&
+             String(p.status || 'Aktif') !== 'Batal' &&
+             isDpPaymentRow(p)
+      );
+
+      const usedByDpId = new Map();
+      let untaggedUsed = 0;
+
+      for (const p of activeDpPays) {
+        const amt = extractDpUsedAmount(p);
+        if (amt <= 0) continue;
+        const taggedIds = extractTaggedDpIds(p.keterangan);
+        if (taggedIds.length) {
+          const share = Math.floor(amt / taggedIds.length);
+          let rem = amt;
+          taggedIds.forEach((id, idx) => {
+            const part = idx === taggedIds.length - 1 ? rem : share;
+            usedByDpId.set(id, (usedByDpId.get(id) || 0) + part);
+            rem -= part;
+          });
+        } else {
+          untaggedUsed += amt;
+        }
+      }
+
+      const calc = custDps.map(d => {
+        const nom = Number(d.nominal || 0);
+        const refDp = getDpRefundedTotal(d);
+        const taggedUsed = usedByDpId.get(Number(d.id)) || 0;
+        return { dp: d, sisa: Math.max(0, nom - refDp - taggedUsed) };
+      });
+
+      for (const item of calc) {
+        if (untaggedUsed <= 0) break;
+        const cut = Math.min(item.sisa, untaggedUsed);
+        item.sisa -= cut;
+        untaggedUsed -= cut;
+      }
+
+      for (const { dp, sisa } of calc) {
+        const prevSisa = Number(dp.sisa_saldo ?? dp.nominal ?? 0);
+        const cleanedKet = sisa > 0
+          ? (String(dp.keterangan || '')
+              .replace(/\s*\|\s*Refund penuh/gi, '')
+              .replace(/^Refund penuh\s*\|?\s*/gi, '')
+              .trim() || null)
+          : dp.keterangan;
+
+        if (prevSisa !== sisa || cleanedKet !== (dp.keterangan || null)) {
+          const payload = { sisa_saldo: sisa, status: 'Aktif', keterangan: cleanedKet };
+          const { error } = await updateDpSafe(dp.id, payload);
+          if (error) {
+            showToast('error', `Gagal sinkronisasi saldo DP #${dp.id}: ${error.message}`, 4000);
+          } else {
+            dp.sisa_saldo = sisa;
+            dp.keterangan = cleanedKet;
+          }
+        }
+      }
+    }
+
+    function isDpUsed(dpRow) {
+      if (!dpRow) return false;
+      const nom = Number(dpRow.nominal || 0);
+      const sisa = Number(dpRow.sisa_saldo ?? nom);
+      const refDp = getDpRefundedTotal(dpRow);
+      const tag = `[DP_ID:${dpRow.id}]`;
+      const hasActiveTaggedPay = pembayaranList.some(
+        p => String(p.status || 'Aktif') !== 'Batal' &&
+             isDpPaymentRow(p) &&
+             String(p.keterangan || '').includes(tag)
+      );
+      if (hasActiveTaggedPay) return true;
+      return sisa < Math.max(0, nom - refDp);
+    }
+
     function getTrxPaidTotal(trxId) {
       return pembayaranList.filter(p => Number(p.transaksi_id) === Number(trxId) && String(p.status || 'Aktif') !== 'Batal').reduce((a, p) => a + Number(p.nominal || 0), 0);
     }
@@ -1023,6 +1111,7 @@
         await updateDpSafe(d.id, { sisa_saldo: nextSisa, status: 'Aktif' });
         d.sisa_saldo = nextSisa; d.status = 'Aktif'; rem -= add;
       }
+      await recalculateDpSaldoForWa(wa);
     }
 
     async function syncPaymentRefundStatus(trxId) {
@@ -1162,6 +1251,11 @@
       document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
       await refreshAllCaches();
 
+      if (nav === 'dp_penjualan') {
+        const uniqueWas = [...new Set(dpList.map(d => normalizeWa(d.nomor_wa)).filter(Boolean))];
+        for (const wa of uniqueWas) await recalculateDpSaldoForWa(wa);
+      }
+
       const meta = {
         dashboard: ['Dashboard', 'Ringkasan penjualan, DP, pembayaran, dan refund', false, ''],
         pelanggan: ['Pelanggan', 'Kelola data pelanggan dan lanjut ke penjualan/pembayaran', true, '+ Input Pelanggan'],
@@ -1241,8 +1335,11 @@
       if (kind === 'pembayaran' && hasRefundForPayment(row)) {
         return showToast('error', 'Pembayaran ini sudah di-refund, sehingga tidak boleh dihapus.', 3000);
       }
-      if (kind === 'dp' && isDpUsed(row)) {
-        return showToast('error', 'Saldo DP ini sudah terpakai untuk pembayaran/potong DP, sehingga tidak boleh dihapus.', 3000);
+      if (kind === 'dp') {
+        await recalculateDpSaldoForWa(row.nomor_wa);
+        if (isDpUsed(row)) {
+          return showToast('error', 'Saldo DP ini sudah terpakai untuk pembayaran/potong DP, sehingga tidak boleh dihapus.', 3000);
+        }
       }
       if (kind === 'pelanggan') {
         const wa = normalizeWa(row.nomor_wa);
@@ -1265,28 +1362,39 @@
         await db.from('pembayaran').delete().in('transaksi_id', ids);
         await db.from('refund_penjualan').delete().in('transaksi_id', ids);
         res = await db.from('transaksi').delete().in('id', ids);
-        if (!res.error && dpRestore > 0) await restoreDpSaldoForWa(row.nomor_wa, dpRestore);
+        if (!res.error) {
+          pembayaranList = pembayaranList.filter(p => !ids.includes(p.transaksi_id));
+          if (dpRestore > 0) await restoreDpSaldoForWa(row.nomor_wa, dpRestore);
+          else await recalculateDpSaldoForWa(row.nomor_wa);
+        }
       } else if (kind === 'pembayaran') {
         const dpRestore = String(row.status || 'Aktif') !== 'Batal' ? extractDpUsedAmount(row) : 0;
         res = await db.from('pembayaran').delete().eq('id', row.id);
         if (!res.error) {
+          pembayaranList = pembayaranList.filter(p => p.id !== row.id);
           if (dpRestore > 0) await restoreDpSaldoForWa(row.nomor_wa, dpRestore);
+          else await recalculateDpSaldoForWa(row.nomor_wa);
           if (row.transaksi_id) {
             const seed = transaksiList.find(t => t.id === row.transaksi_id);
             if (seed) {
               const ids = getGroupSiblingTrxIds(seed.id);
               const groupItems = transaksiList.filter(t => ids.includes(Number(t.id)));
-              pembayaranList = pembayaranList.filter(p => p.id !== row.id);
               await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]);
             }
           }
         }
-      } else if (kind === 'dp') res = await db.from('dp_pelanggan').delete().eq('id', row.id);
-      else if (kind === 'refund') {
+      } else if (kind === 'dp') {
+        res = await db.from('dp_pelanggan').delete().eq('id', row.id);
+      } else if (kind === 'refund') {
         res = await db.from('refund_penjualan').delete().eq('id', row.id);
         if (!res.error) {
           refundList = refundList.filter(r => r.id !== row.id);
           if (row.transaksi_id) await syncPaymentRefundStatus(row.transaksi_id);
+          const dpIds = extractTaggedDpIds(row.keterangan);
+          if (dpIds.length) {
+            const dpRow = dpList.find(d => dpIds.includes(Number(d.id)));
+            if (dpRow) await recalculateDpSaldoForWa(dpRow.nomor_wa);
+          }
         }
       }
       if (res.error) return showToast('error', res.error.message, 3000);
@@ -1422,7 +1530,6 @@
       document.getElementById('dpHistoryTitle').textContent = `DP #${dpRow.id} · ${cust?.nama_lengkap_gelar || dpRow.nomor_wa}`;
       document.getElementById('dpHistorySummary').innerHTML = `<div><span>Nominal DP</span><b>Rp ${formatRibuan(dpRow.nominal) || '0'}</b></div><div><span>Sisa Saldo</span><b>Rp ${formatRibuan(sisa) || '0'}</b></div><div><span>Status</span>${badgeStatus(dpRow.status || 'Aktif')}</div>`;
 
-      // Digunakan untuk bayar: label otomatis "DP" jika dari DP, "Transaksi" jika dari pembayaran
       const usages = pembayaranList.filter(p => normalizeWa(p.nomor_wa) === normalizeWa(dpRow.nomor_wa) && String(p.status || 'Aktif') !== 'Batal');
       document.getElementById('dpUsageList').innerHTML = usages.length
         ? usages.map(u => {
@@ -1436,7 +1543,6 @@
           }).join('')
         : '<div style="font-size:12.5px;color:var(--muted);">Belum pernah digunakan untuk pembayaran faktur.</div>';
 
-      // Riwayat Refund di History Pop-up DP
       const dpRefunds = getRefundsForDp(dpRow);
       const refWrap = document.getElementById('dpRefundHistoryList');
       refWrap.innerHTML = dpRefunds.length
@@ -1509,7 +1615,7 @@
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
 
-    // DETAIL POPUP (TANPA REFUND)
+    // DETAIL POPUP
     function openDetailPopup(g) {
       activePopupGroup = g; activePopupTab = 'penjualan';
       document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'penjualan'));
@@ -1629,7 +1735,7 @@
       } catch (err) { showToast('error', err?.message || 'Gagal memproses file impor.', 3000); }
     });
 
-    // RECORD PENJUALAN + TAMBAH WEBINAR BARU DARI POPUP
+    // RECORD PENJUALAN
     let isSavingSales = false, lastSavedSalesSignature = '', lastSavedSalesFirstId = null;
     function getSalesFormSignature() {
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || document.getElementById('salesCustomerInput').value);
@@ -1793,7 +1899,7 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { goPayAfterSales = false; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
-    // PEMBAYARAN (1 TAGIHAN UNTUK MULTI-WEBINAR)
+    // PEMBAYARAN
     let payFilterWa = '', payGroupByKey = new Map();
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     const payKetInput = document.getElementById('payKeterangan');
