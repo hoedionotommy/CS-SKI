@@ -66,7 +66,6 @@
       .mobile-topbar { display: flex; }
       .container { padding: 14px 14px 36px; }
     }
-    .top-input-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
     .page-header {
       background: linear-gradient(125deg, #064e3b 0%, #059669 55%, #0284c7 100%);
       color: #ffffff; border-radius: 16px; padding: 20px 24px; margin-bottom: 18px;
@@ -317,13 +316,6 @@
       </div>
 
       <main class="container">
-        <div class="top-input-bar">
-          <div class="actions">
-            <button id="openPrimaryActionBtn" class="primary hidden" type="button">+ Tambah Data</button>
-            <button id="reloadBtn" class="secondary hidden" type="button">Muat Ulang</button>
-          </div>
-        </div>
-
         <div class="page-header">
           <div>
             <h1 id="pageHeaderTitle">Dashboard</h1>
@@ -388,6 +380,10 @@
               <button type="button" class="secondary btn-sm" id="copyAllColsBtn">Copy Semua Kolom</button>
               <button type="button" class="secondary btn-sm" id="resetColWidthBtn">Reset Lebar</button>
             </div>
+          </div>
+          <div id="menuActionBar" class="actions" style="margin-bottom:12px;">
+            <button id="openPrimaryActionBtn" class="primary hidden" type="button">+ Tambah Data</button>
+            <button id="reloadBtn" class="secondary hidden" type="button">Muat Ulang</button>
           </div>
           <div id="alertBox" class="alert info hidden"></div>
           <div class="table-wrap"><table id="mainDataTable"><thead id="dataHead"></thead><tbody id="dataBody"></tbody></table></div>
@@ -926,6 +922,7 @@
       const [title, sub, showCrud, btnLbl] = meta[nav] || [nav, '', true, '+ Input'];
       document.getElementById('pageHeaderTitle').textContent = title; document.getElementById('pageHeaderSub').textContent = sub;
       document.getElementById('openPrimaryActionBtn').textContent = btnLbl;
+      document.getElementById('menuActionBar').classList.toggle('hidden', !showCrud);
       document.getElementById('openPrimaryActionBtn').classList.toggle('hidden', !showCrud); document.getElementById('reloadBtn').classList.toggle('hidden', !showCrud);
       document.getElementById('dashboardSection').classList.toggle('hidden', showCrud); document.getElementById('crudSection').classList.toggle('hidden', !showCrud);
       if (!showCrud) renderDashboard(); else renderTable();
