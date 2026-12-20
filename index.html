@@ -822,13 +822,26 @@
       const m = String(err?.message || '');
       return err?.code === '23505' || m.includes('idx_transaksi_kode_unique') || m.includes('transaksi_kode_transaksi_key') || m.includes('duplicate key');
     }
-    function makeUniqueKodeFaktur(suffix = '', attempt = 0) {
-      const tgl = todayJakarta().replace(/-/g, '');
-      const uid = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase() : `${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 9999)}`;
-      const rnd = Math.floor(100 + Math.random() * 899);
-      const code = `INV-${tgl}-${uid}-${rnd}${suffix ? '-' + suffix : ''}${attempt > 0 ? '-R' + attempt : ''}`;
-      return transaksiList.some(t => String(t.kode_transaksi || '') === code) ? makeUniqueKodeFaktur(suffix, attempt + 1) : code;
+
+    // Normalisasi kode faktur agar -W\d+, -ITEM\d+, dan -R\d+ selalu tergabung menjadi 1 faktur/record
+    function normalizeInvoiceKode(kode) {
+      return String(kode || '')
+        .replace(/(-W\d+)+$/i, '')
+        .replace(/-ITEM\d+$/i, '')
+        .replace(/-R\d+$/i, '')
+        .trim();
     }
+
+    function makeUniqueKodeFaktur(attempt = 0) {
+      const tgl = todayJakarta().replace(/-/g, '');
+      const uid = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+        : `${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 9999)}`;
+      const rnd = Math.floor(100 + Math.random() * 899);
+      const code = `INV-${tgl}-${uid}-${rnd}${attempt > 0 ? '-R' + attempt : ''}`;
+      return transaksiList.some(t => normalizeInvoiceKode(t.kode_transaksi) === code) ? makeUniqueKodeFaktur(attempt + 1) : code;
+    }
+
     function parseNikInfo(raw) {
       const nik = String(raw || '').replace(/\D/g, ''); if (nik.length !== 16) return null;
       let dd = parseInt(nik.slice(6, 8), 10); const mm = parseInt(nik.slice(8, 10), 10), yy = parseInt(nik.slice(10, 12), 10);
@@ -901,7 +914,6 @@
       if (m) return Number(m[1] || 0);
       return Number(p.nominal || 0);
     }
-    // FIX: Cek per-DP (bukan per-pelanggan), sehingga DP baru yang belum terpakai bisa dihapus
     function isDpUsed(dpRow) {
       if (!dpRow) return false;
       const nom = Number(dpRow.nominal || 0);
@@ -953,14 +965,13 @@
       }
     }
 
-    // Sinkronkan status pembayaran terkait refund (jadi 'Refund' jika total refund >= total bayar)
     async function syncPaymentRefundStatus(trxId) {
       if (!trxId) return;
       const pays = pembayaranList.filter(p => Number(p.transaksi_id) === Number(trxId) && String(p.status || 'Aktif') !== 'Batal');
       if (!pays.length) return;
       const paidTotal = pays.reduce((a, p) => a + Number(p.nominal || 0), 0);
       const refundedTotal = getTrxRefundedTotal(trxId);
-      const nextStatus = refundedTotal > 0 && refundedTotal >= paidTotal ? 'Refund' : (refundedTotal > 0 ? 'Refund' : 'Aktif');
+      const nextStatus = refundedTotal > 0 && refundedTotal >= paidTotal ? 'Refund' : 'Aktif';
       for (const p of pays) {
         if (p.status !== nextStatus) {
           await db.from('pembayaran').update({ status: nextStatus }).eq('id', p.id);
@@ -980,17 +991,31 @@
       return res;
     }
 
+    function extractGroupMarker(ket) {
+      const m = String(ket || '').match(/\[GRP:([^\]]+)\]/);
+      return m ? m[1].trim() : '';
+    }
+
     function buildGroupedSalesRows() {
       const map = new Map();
       transaksiList.forEach(t => {
         const waKey = normalizeWa(t.nomor_wa);
         const dtKey = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10);
-        const rawKode = String(t.kode_transaksi || '').replace(/-ITEM\d+$/i, '').trim();
-        const key = rawKode ? `${rawKode}|${waKey}|${dtKey}` : `SINGLE-${t.id}`;
+        const grpMarker = extractGroupMarker(t.keterangan);
+        const rawKode = normalizeInvoiceKode(t.kode_transaksi);
+        const key = grpMarker
+          ? `GRP:${grpMarker}`
+          : (rawKode ? `${rawKode}|${waKey}|${dtKey}` : `SINGLE-${t.id}`);
         const cur = map.get(key) || {
-          key, kode_transaksi: rawKode || `SINGLE-${t.id}`, nomor_wa: t.nomor_wa,
-          tanggal_penjualan: t.tanggal_penjualan || t.created_at, lead_source: t.lead_source,
-          keterangan: t.keterangan, items: [], total_tagihan: 0, terbayar: 0
+          key,
+          kode_transaksi: rawKode || `SINGLE-${t.id}`,
+          nomor_wa: t.nomor_wa,
+          tanggal_penjualan: t.tanggal_penjualan || t.created_at,
+          lead_source: t.lead_source,
+          keterangan: String(t.keterangan || '').replace(/\[GRP:[^\]]+\]\s*/g, '').trim(),
+          items: [],
+          total_tagihan: 0,
+          terbayar: 0
         };
         cur.items.push(t);
         if (String(t.status) !== 'Batal') {
@@ -1000,6 +1025,7 @@
         map.set(key, cur);
       });
       return Array.from(map.values()).map(g => {
+        g.items.sort((a, b) => Number(a.id) - Number(b.id));
         const ids = new Set(g.items.map(t => t.id));
         const refunded = refundList.filter(r => ids.has(r.transaksi_id)).reduce((a, r) => a + Number(r.nominal || 0), 0);
         const sisa = Math.max(g.total_tagihan - g.terbayar, 0);
@@ -1197,7 +1223,8 @@
           if (row.transaksi_id) {
             const seed = transaksiList.find(t => t.id === row.transaksi_id);
             if (seed) {
-              const groupItems = transaksiList.filter(t => String(t.kode_transaksi || '').replace(/-ITEM\d+$/i, '') === String(seed.kode_transaksi || '').replace(/-ITEM\d+$/i, '') && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa));
+              const seedKode = normalizeInvoiceKode(seed.kode_transaksi);
+              const groupItems = transaksiList.filter(t => normalizeInvoiceKode(t.kode_transaksi) === seedKode && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa));
               pembayaranList = pembayaranList.filter(p => p.id !== row.id);
               await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]);
             }
@@ -1261,7 +1288,7 @@
           const t = transaksiList.find(x => x.id === r.transaksi_id);
           const p = t ? pelangganMapByWa.get(normalizeWa(t.nomor_wa)) : null;
           const w = t ? webinarMapById.get(String(t.webinar_id)) : null;
-          const label = t ? `${t.kode_transaksi || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa} (${formatWebinarLabel(w)})` : (r.keterangan || 'Refund DP');
+          const label = t ? `${normalizeInvoiceKode(t.kode_transaksi) || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa} (${formatWebinarLabel(w)})` : (r.keterangan || 'Refund DP');
           return `<tr><td class="no-cell">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-ref-edit="${i}">Edit</button><button class="btn-sm btn-del" data-ref-del="${i}">Hapus</button></div></td><td>${escapeHtml(formatDateId(r.tanggal_refund))}</td><td>${escapeHtml(label)}</td><td class="num-cell">Rp ${formatRibuan(r._nominal_bayar) || '0'}</td><td class="num-cell"><b>Rp ${formatRibuan(r.nominal) || '0'}</b></td><td>${escapeHtml(r.metode || '-')}</td><td>${escapeHtml(r.keterangan || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-ref-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.refEdit)]; openRefundModal(r.transaksi_id, r); }));
@@ -1295,7 +1322,7 @@
         ? usages.map(u => {
             const t = transaksiList.find(x => x.id === u.transaksi_id);
             const w = t ? webinarMapById.get(String(t.webinar_id)) : null;
-            return `<div class="pay-item-row clickable-row" onclick="document.getElementById('dpHistoryModal').classList.add('hidden');openPaymentModal(${u.transaksi_id},null,'dp_penjualan')"><div><b>${escapeHtml(t?.kode_transaksi || '#' + u.transaksi_id)}</b> · ${escapeHtml(formatWebinarLabel(w))} · ${escapeHtml(formatDateId(u.tanggal_bayar))}</div><b>Rp ${formatRibuan(extractDpUsedAmount(u)) || '0'}</b></div>`;
+            return `<div class="pay-item-row clickable-row" onclick="document.getElementById('dpHistoryModal').classList.add('hidden');openPaymentModal(${u.transaksi_id},null,'dp_penjualan')"><div><b>${escapeHtml(normalizeInvoiceKode(t?.kode_transaksi) || '#' + u.transaksi_id)}</b> · ${escapeHtml(formatWebinarLabel(w))} · ${escapeHtml(formatDateId(u.tanggal_bayar))}</div><b>Rp ${formatRibuan(extractDpUsedAmount(u)) || '0'}</b></div>`;
           }).join('')
         : '<div style="font-size:12.5px;color:var(--muted);">Belum pernah digunakan untuk pembayaran faktur.</div>';
 
@@ -1490,7 +1517,7 @@
       } catch (err) { showToast('error', err?.message || 'Gagal memproses file impor.', 3000); }
     });
 
-    // RECORD PENJUALAN (anti duplicate key idx_transaksi_kode_unique untuk multi-webinar)
+    // RECORD PENJUALAN (1 faktur/record untuk multi-webinar, tetap simpan per-item di transaksi dengan tag [GRP:...] agar FK webinar_id aman)
     let isSavingSales = false, lastSavedSalesSignature = '', lastSavedSalesFirstId = null;
     function getSalesFormSignature() {
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || document.getElementById('salesCustomerInput').value);
@@ -1543,15 +1570,32 @@
     document.getElementById('saveSalesOnlyBtn').addEventListener('click', () => { goPayAfterSales = false; });
     document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => { goPayAfterSales = true; document.getElementById('salesForm').requestSubmit(); });
 
-    async function insertSalesItemsUnique(items, baseMeta) {
+    async function insertSalesItemsUnique(items, baseMeta, fixedKode = null) {
       const insertedIds = [];
-      const baseKode = makeUniqueKodeFaktur();
+      const baseKode = normalizeInvoiceKode(fixedKode || makeUniqueKodeFaktur());
+      const grpId = extractGroupMarker(baseMeta.ket || '') || baseKode;
+      const ketWithGrp = `[GRP:${grpId}]${baseMeta.ket ? ' ' + baseMeta.ket : ''}`;
+
       for (let idx = 0; idx < items.length; idx++) {
         const x = items[idx];
         let done = false, lastErr = null;
         for (let a = 0; a < 8; a++) {
-          const kode = (idx === 0 && a === 0) ? baseKode : makeUniqueKodeFaktur(`W${idx + 1}`, a);
-          const row = { kode_transaksi: kode, nomor_wa: baseMeta.wa, tanggal_penjualan: baseMeta.tgl, lead_source: baseMeta.lead, webinar_id: x.webinar_id, total_tagihan: x.nominal, terbayar: 0, sisa: x.nominal, status: 'Belum Lunas', keterangan: baseMeta.ket, dicatat_oleh: currentUserEmail };
+          const kode = idx === 0
+            ? (a === 0 ? baseKode : `${baseKode}-R${a}`)
+            : `${baseKode}-ITEM${idx + 1}${a > 0 ? '-R' + a : ''}`;
+          const row = {
+            kode_transaksi: kode,
+            nomor_wa: baseMeta.wa,
+            tanggal_penjualan: baseMeta.tgl,
+            lead_source: baseMeta.lead,
+            webinar_id: x.webinar_id,
+            total_tagihan: x.nominal,
+            terbayar: 0,
+            sisa: x.nominal,
+            status: 'Belum Lunas',
+            keterangan: ketWithGrp,
+            dicatat_oleh: currentUserEmail
+          };
           const res = await db.from('transaksi').insert([row]).select('id');
           if (!res.error) { insertedIds.push(res.data?.[0]?.id); done = true; lastErr = null; break; }
           lastErr = res.error;
@@ -1590,16 +1634,24 @@
           const keepIds = new Set(items.map(i => i.id).filter(Boolean));
           const removedIds = (editingSalesGroup.items || []).map(t => t.id).filter(id => !keepIds.has(id));
           if (removedIds.length) await db.from('transaksi').delete().in('id', removedIds);
-          const kodeFaktur = editingSalesGroup.kode_transaksi || makeUniqueKodeFaktur();
+          const kodeFaktur = normalizeInvoiceKode(editingSalesGroup.kode_transaksi) || makeUniqueKodeFaktur();
+          const grpId = extractGroupMarker(editingSalesGroup.items?.[0]?.keterangan || '') || kodeFaktur;
+          const ketWithGrp = `[GRP:${grpId}]${ket ? ' ' + ket : ''}`;
           for (let idx = 0; idx < items.length; idx++) {
             const it = items[idx];
-            if (it.id) { const { error } = await db.from('transaksi').update({ nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ket }).eq('id', it.id); if (error) return showToast('error', error.message, 3000); if (!firstId) firstId = it.id; }
-            else {
-              const ins = await insertSalesItemsUnique([it], { wa, tgl, lead, ket });
+            if (it.id) {
+              const { error } = await db.from('transaksi').update({ nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ketWithGrp }).eq('id', it.id);
+              if (error) return showToast('error', error.message, 3000);
+              if (!firstId) firstId = it.id;
+            } else {
+              const ins = await insertSalesItemsUnique([it], { wa, tgl, lead, ket: grpId }, `${kodeFaktur}-ITEM${idx + 1}`);
               if (ins.error) return showToast('error', ins.error.message, 3000);
               if (!firstId) firstId = ins.ids[0];
             }
           }
+          await refreshAllCaches();
+          const updatedGroupItems = transaksiList.filter(t => (extractGroupMarker(t.keterangan) || normalizeInvoiceKode(t.kode_transaksi)) === grpId);
+          await recalculateInvoiceGroup(updatedGroupItems);
         } else {
           const ins = await insertSalesItemsUnique(items, { wa, tgl, lead, ket });
           if (ins.error) return showToast('error', ins.error.message, 3000);
@@ -1638,7 +1690,7 @@
         return `<option value="${escapeHtml(g.key)}">${escapeHtml(g.kode_transaksi)} · ${escapeHtml(g.kegiatanText)} · ${escapeHtml(nama)} · Sisa Rp ${formatRibuan(g.sisa) || '0'}</option>`;
       }).join('');
       const matchedKey = findGroupKeyByTrxId(preselectTrxId);
-      sel.value = matchedKey || '__ALL__';
+      sel.value = matchedKey || (groups.length === 1 ? groups[0].key : '__ALL__');
     }
     window.openPaymentModal = function (preselectTrxId, editPayRow, fromModalId = null) {
       document.getElementById('paymentModalAlert').classList.add('hidden');
@@ -1722,7 +1774,12 @@
         if (error) return showToast('error', error.message, 3000);
         if (oldPay?.transaksi_id) {
           const seed = transaksiList.find(t => t.id === oldPay.transaksi_id);
-          if (seed) { const groupItems = transaksiList.filter(t => String(t.kode_transaksi || '').replace(/-ITEM\d+$/i, '') === String(seed.kode_transaksi || '').replace(/-ITEM\d+$/i, '') && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa)); oldPay.nominal = nomBaru; await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]); }
+          if (seed) {
+            const seedKode = normalizeInvoiceKode(seed.kode_transaksi);
+            const groupItems = transaksiList.filter(t => normalizeInvoiceKode(t.kode_transaksi) === seedKode && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa));
+            oldPay.nominal = nomBaru;
+            await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]);
+          }
         }
         document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; navigateTo('pembayaran'); return;
       }
@@ -1848,7 +1905,7 @@
       document.getElementById('refundInfoPaid').textContent = `Rp ${formatRibuan(paid) || '0'}`; document.getElementById('refundInfoUsed').textContent = `Rp ${formatRibuan(used) || '0'}`; document.getElementById('refundInfoMax').textContent = `Rp ${formatRibuan(maxRef) || '0'}`;
       return maxRef;
     }
-    function formatTrxOption(t) { const p = pelangganMapByWa.get(normalizeWa(t.nomor_wa)), w = webinarMapById.get(String(t.webinar_id)), paid = getTrxPaidTotal(t.id); return { id: t.id, title: `${t.kode_transaksi || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa}`, sub: `${formatWebinarLabel(w)} · Bayar Rp ${formatRibuan(paid) || '0'} · Tagihan Rp ${formatRibuan(t.total_tagihan) || '0'}` }; }
+    function formatTrxOption(t) { const p = pelangganMapByWa.get(normalizeWa(t.nomor_wa)), w = webinarMapById.get(String(t.webinar_id)), paid = getTrxPaidTotal(t.id); return { id: t.id, title: `${normalizeInvoiceKode(t.kode_transaksi) || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa}`, sub: `${formatWebinarLabel(w)} · Bayar Rp ${formatRibuan(paid) || '0'} · Tagihan Rp ${formatRibuan(t.total_tagihan) || '0'}` }; }
     function showRefundSuggest() {
       const q = refundSearchEl.value.trim().toLowerCase(), matches = transaksiList.map(formatTrxOption).filter(o => !q || `${o.title} ${o.sub}`.toLowerCase().includes(q)).slice(0, 20);
       refundMenuEl.innerHTML = matches.length ? matches.map(m => `<div class="wa-suggest-item" data-id="${m.id}"><b>${escapeHtml(m.title)}</b><div class="wa-suggest-sub">${escapeHtml(m.sub)}</div></div>`).join('') : '<div class="wa-suggest-item" style="color:var(--muted);">Tidak ada transaksi cocok.</div>';
