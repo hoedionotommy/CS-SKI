@@ -84,6 +84,7 @@
     button.secondary { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.danger { background: #dc2626; color: #ffffff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.ghost-back { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
     .btn-edit { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; }
     .btn-del { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 600; }
@@ -95,7 +96,6 @@
     .alert.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
     .hidden { display: none !important; }
 
-    /* TOAST POP-UP 3 DETIK + PROGRESS BAR GESER KIRI-KANAN */
     .toast-stack { position: fixed; top: 18px; right: 18px; z-index: 200; display: flex; flex-direction: column; gap: 10px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
     .toast-popup { position: relative; overflow: hidden; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 14px 16px; box-shadow: 0 16px 36px rgba(15,23,42,0.22); pointer-events: auto; font-size: 13px; font-weight: 600; }
     .toast-popup.error { border-left: 5px solid #dc2626; background: #fef2f2; color: #991b1b; }
@@ -134,11 +134,8 @@
     .table-wrap { overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 12px; min-height: 200px; }
     table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
     th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #cbd5e1;
-      border-right: 1px solid #cbd5e1;
-      text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      user-select: text;
+      padding: 10px 12px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1;
+      text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text;
     }
     th:last-child, td:last-child { border-right: none; }
     th { position: relative; background: #f1f5f9; color: #334155; font-weight: 700; user-select: none; }
@@ -251,7 +248,7 @@
       <p id="confirmMessage" style="margin:0 0 18px;font-size:13.5px;"></p>
       <div class="actions" style="justify-content:flex-end;">
         <button type="button" id="confirmCancelBtn" class="secondary">Batal</button>
-        <button type="button" id="confirmOkBtn" class="danger">Ya, Hapus</button>
+        <button type="button" id="confirmOkBtn" class="danger">Lanjutkan</button>
       </div>
     </div>
   </div>
@@ -491,7 +488,7 @@
           </div>
           <div class="actions">
             <button type="submit" id="saveSalesOnlyBtn" class="primary">Simpan</button>
-            <button type="button" id="saveSalesAndPayBtn" class="secondary">Simpan &amp; Pembayaran</button>
+            <button type="button" id="saveSalesAndPayBtn" class="secondary">Pembayaran</button>
             <button type="button" id="cancelSalesBtn" class="secondary">Batal</button>
           </div>
         </form>
@@ -729,9 +726,10 @@
     }
 
     let confirmResolver = null;
-    function askConfirm(title, message) {
+    function askConfirm(title, message, okLabel = 'Lanjutkan') {
       document.getElementById('confirmTitle').textContent = title || 'Konfirmasi';
-      document.getElementById('confirmMessage').textContent = message || 'Yakin ingin menghapus data ini?';
+      document.getElementById('confirmMessage').textContent = message || 'Yakin ingin melanjutkan?';
+      document.getElementById('confirmOkBtn').textContent = okLabel;
       document.getElementById('confirmModal').classList.remove('hidden');
       return new Promise(resolve => { confirmResolver = resolve; });
     }
@@ -840,17 +838,30 @@
       return res;
     }
 
+    // 1 PENJUALAN = 1 FAKTUR / TAGIHAN (tidak dipecah per kegiatan)
     function buildGroupedSalesRows() {
       const map = new Map();
       transaksiList.forEach(t => {
         const waKey = normalizeWa(t.nomor_wa);
         const dtKey = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10);
-        const rawKode = String(t.kode_transaksi || '');
-        const baseKode = rawKode.replace(/-\d+$/, '') || `SINGLE-${t.id}`;
-        const key = rawKode ? `${baseKode}|${waKey}|${dtKey}` : `SINGLE-${t.id}`;
-        const cur = map.get(key) || { key, kode_transaksi: baseKode, nomor_wa: t.nomor_wa, tanggal_penjualan: t.tanggal_penjualan || t.created_at, lead_source: t.lead_source, keterangan: t.keterangan, items: [], total_tagihan: 0, terbayar: 0 };
+        const rawKode = String(t.kode_transaksi || '').trim();
+        const key = rawKode ? `${rawKode}|${waKey}|${dtKey}` : `SINGLE-${t.id}`;
+        const cur = map.get(key) || {
+          key,
+          kode_transaksi: rawKode || `SINGLE-${t.id}`,
+          nomor_wa: t.nomor_wa,
+          tanggal_penjualan: t.tanggal_penjualan || t.created_at,
+          lead_source: t.lead_source,
+          keterangan: t.keterangan,
+          items: [],
+          total_tagihan: 0,
+          terbayar: 0
+        };
         cur.items.push(t);
-        if (String(t.status) !== 'Batal') { cur.total_tagihan += Number(t.total_tagihan || 0); cur.terbayar += Number(t.terbayar || 0); }
+        if (String(t.status) !== 'Batal') {
+          cur.total_tagihan += Number(t.total_tagihan || 0);
+          cur.terbayar += Number(t.terbayar || 0);
+        }
         map.set(key, cur);
       });
       return Array.from(map.values()).map(g => {
@@ -1035,7 +1046,7 @@
       if (kind === 'webinar' && transaksiList.some(t => String(t.webinar_id) === String(row.id))) {
         return showToast('error', 'Webinar masih dipakai di transaksi penjualan, tidak boleh dihapus.', 3000);
       }
-      const ok = await askConfirm('Hapus Data', `Yakin ingin menghapus data ini dari ${currentNav.replace('_', ' ')}?`);
+      const ok = await askConfirm('Hapus Data', `Yakin ingin menghapus data ini dari ${currentNav.replace('_', ' ')}?`, 'Ya, Hapus');
       if (!ok) return;
       let res = { error: null };
       if (kind === 'pelanggan') res = await db.from('pelanggan').delete().eq('id', row.id);
@@ -1347,25 +1358,58 @@
       }
     });
 
-    // RECORD PENJUALAN
+    // RECORD PENJUALAN (1 FAKTUR, ANTI DOUBLE SAVE, KONFIRMASI GANDA)
+    let isSavingSales = false;
+    let lastSavedSalesSignature = '';
+    let lastSavedSalesFirstId = null;
+
+    function getSalesFormSignature() {
+      const wa = normalizeWa(document.getElementById('salesNomorWa').value || document.getElementById('salesCustomerInput').value);
+      const tgl = document.getElementById('salesTanggalPenjualan').value || '';
+      const lead = document.getElementById('salesLeadSource').value || '';
+      const ket = document.getElementById('salesKeterangan').value.trim();
+      const items = Array.from(document.querySelectorAll('.multi-web-row')).map(r => `${r.querySelector('.si-web').value}:${parseNum(r.querySelector('.si-nom').value)}`).join('|');
+      return `${wa}::${tgl}::${lead}::${ket}::${items}`;
+    }
+
     function addSalesItemRow(webId = '', nom = 0, trxId = null) {
       const wrap = document.getElementById('salesItemsRows'), row = document.createElement('div');
       row.className = 'multi-web-row'; row.dataset.trxId = trxId || '';
       row.innerHTML = `<div><label>Kegiatan</label><select class="si-web"><option value="">-- Pilih --</option>${webinarList.map(w => `<option value="${w.id}" ${String(w.id) === String(webId) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></div><div><label>Nominal (Rp)</label><input type="text" inputmode="numeric" class="si-nom" value="${formatRibuan(nom) || '0'}" /></div><div><button type="button" class="btn-sm btn-del si-del">Hapus</button></div>`;
-      wrap.appendChild(row); const nEl = row.querySelector('.si-nom'); attachRibuan(nEl); nEl.addEventListener('input', recalcSalesTotal);
-      row.querySelector('.si-del').addEventListener('click', () => { row.remove(); if (!wrap.children.length) addSalesItemRow(); recalcSalesTotal(); });
+      wrap.appendChild(row); const nEl = row.querySelector('.si-nom'); attachRibuan(nEl); nEl.addEventListener('input', () => { lastSavedSalesSignature = ''; recalcSalesTotal(); });
+      row.querySelector('.si-web').addEventListener('change', () => { lastSavedSalesSignature = ''; });
+      row.querySelector('.si-del').addEventListener('click', () => { row.remove(); if (!wrap.children.length) addSalesItemRow(); lastSavedSalesSignature = ''; recalcSalesTotal(); });
       recalcSalesTotal();
     }
     function recalcSalesTotal() { document.getElementById('salesTotalDisplay').textContent = `Rp ${formatRibuan(Array.from(document.querySelectorAll('.si-nom')).reduce((a, el) => a + parseNum(el.value), 0)) || '0'}`; }
     document.getElementById('addSalesItemBtn').addEventListener('click', () => addSalesItemRow());
 
+    function setSalesSavingState(flag) {
+      isSavingSales = flag;
+      document.getElementById('saveSalesOnlyBtn').disabled = flag;
+      document.getElementById('saveSalesAndPayBtn').disabled = flag;
+    }
+
     function openSalesModal(prefillCust, editGroup, fromModalId = null) {
-      editingSalesGroup = editGroup || null; document.getElementById('salesModalAlert').classList.add('hidden');
+      editingSalesGroup = editGroup || null;
+      lastSavedSalesSignature = '';
+      lastSavedSalesFirstId = null;
+      setSalesSavingState(false);
+      document.getElementById('salesModalAlert').classList.add('hidden');
       document.getElementById('salesModalTitle').textContent = editGroup ? `Edit Penjualan ${editGroup.kode_transaksi}` : 'Record Penjualan Baru';
-      const backBtn = document.getElementById('backSalesBtn'); backBtn.classList.toggle('hidden', !fromModalId); backBtn.onclick = () => popAndGoBack('salesModal');
+      const backBtn = document.getElementById('backSalesBtn');
+      backBtn.classList.toggle('hidden', !fromModalId);
+      backBtn.onclick = () => {
+        lastSavedSalesSignature = '';
+        lastSavedSalesFirstId = null;
+        popAndGoBack('salesModal');
+      };
       const cust = editGroup ? pelangganMapByWa.get(normalizeWa(editGroup.nomor_wa)) : prefillCust;
-      document.getElementById('salesNomorWa').value = cust ? normalizeWa(cust.nomor_wa) : ''; document.getElementById('salesCustomerInput').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : '';
-      document.getElementById('salesTanggalPenjualan').value = (editGroup?.tanggal_penjualan || todayJakarta()).slice(0, 10); document.getElementById('salesLeadSource').value = editGroup?.lead_source || ''; document.getElementById('salesKeterangan').value = editGroup?.keterangan || '';
+      document.getElementById('salesNomorWa').value = cust ? normalizeWa(cust.nomor_wa) : '';
+      document.getElementById('salesCustomerInput').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : '';
+      document.getElementById('salesTanggalPenjualan').value = (editGroup?.tanggal_penjualan || todayJakarta()).slice(0, 10);
+      document.getElementById('salesLeadSource').value = editGroup?.lead_source || '';
+      document.getElementById('salesKeterangan').value = editGroup?.keterangan || '';
       const wrap = document.getElementById('salesItemsRows'); wrap.innerHTML = '';
       if (editGroup?.items?.length) editGroup.items.forEach(t => addSalesItemRow(t.webinar_id, t.total_tagihan, t.id)); else addSalesItemRow();
       if (fromModalId) pushModal(fromModalId); pushModal('salesModal'); document.getElementById('salesModal').classList.remove('hidden');
@@ -1376,59 +1420,122 @@
       const q = salesCustInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
       const list = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar).toLowerCase().includes(q) || String(p.nomor_wa).includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa))).slice(0, 15);
       salesCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-add="1">+ Tambah Pelanggan Baru</div>` + list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)} · ${escapeHtml(p.kota_domisili || '-')}</div></div>`).join('');
-      salesCustMenu.querySelector('[data-add]')?.addEventListener('mousedown', ev => { ev.preventDefault(); salesCustMenu.classList.add('hidden'); openGenericModal('pelanggan', null, async () => { await refreshAllCaches(); const last = pelangganList[pelangganList.length - 1]; if (last) { document.getElementById('salesNomorWa').value = normalizeWa(last.nomor_wa); salesCustInput.value = `${last.nama_lengkap_gelar} (${last.nomor_wa})`; } }, 'salesModal'); });
-      salesCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); const c = pelangganMapByWa.get(normalizeWa(it.dataset.wa)); if (c) { document.getElementById('salesNomorWa').value = normalizeWa(c.nomor_wa); salesCustInput.value = `${c.nama_lengkap_gelar} (${c.nomor_wa})`; } salesCustMenu.classList.add('hidden'); }));
+      salesCustMenu.querySelector('[data-add]')?.addEventListener('mousedown', ev => { ev.preventDefault(); salesCustMenu.classList.add('hidden'); openGenericModal('pelanggan', null, async () => { await refreshAllCaches(); const last = pelangganList[pelangganList.length - 1]; if (last) { document.getElementById('salesNomorWa').value = normalizeWa(last.nomor_wa); salesCustInput.value = `${last.nama_lengkap_gelar} (${last.nomor_wa})`; lastSavedSalesSignature = ''; } }, 'salesModal'); });
+      salesCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); const c = pelangganMapByWa.get(normalizeWa(it.dataset.wa)); if (c) { document.getElementById('salesNomorWa').value = normalizeWa(c.nomor_wa); salesCustInput.value = `${c.nama_lengkap_gelar} (${c.nomor_wa})`; lastSavedSalesSignature = ''; } salesCustMenu.classList.add('hidden'); }));
       salesCustMenu.classList.remove('hidden');
     }
-    salesCustInput.addEventListener('focus', showSalesSuggest); salesCustInput.addEventListener('input', () => { document.getElementById('salesNomorWa').value = normalizeWa(salesCustInput.value); showSalesSuggest(); }); salesCustInput.addEventListener('blur', () => setTimeout(() => salesCustMenu.classList.add('hidden'), 150));
+    salesCustInput.addEventListener('focus', showSalesSuggest); salesCustInput.addEventListener('input', () => { document.getElementById('salesNomorWa').value = normalizeWa(salesCustInput.value); lastSavedSalesSignature = ''; showSalesSuggest(); }); salesCustInput.addEventListener('blur', () => setTimeout(() => salesCustMenu.classList.add('hidden'), 150));
 
-    let goPayAfterSales = false, bypassDuplicateWarn = false;
+    let goPayAfterSales = false;
     document.getElementById('saveSalesOnlyBtn').addEventListener('click', () => { goPayAfterSales = false; });
-    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => { goPayAfterSales = true; document.getElementById('salesForm').requestSubmit(); });
+    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => {
+      goPayAfterSales = true;
+      document.getElementById('salesForm').requestSubmit();
+    });
+
     document.getElementById('salesForm').addEventListener('submit', async e => {
       e.preventDefault();
+      if (isSavingSales) return;
+
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || salesCustInput.value);
       if (!pelangganMapByWa.has(wa)) return showToast('error', 'Pilih pelanggan terdaftar atau klik + Tambah Pelanggan Baru.', 3000);
-      const items = Array.from(document.querySelectorAll('.multi-web-row')).map(r => ({ id: r.dataset.trxId ? Number(r.dataset.trxId) : null, webinar_id: Number(r.querySelector('.si-web').value || 0), nominal: parseNum(r.querySelector('.si-nom').value) })).filter(x => x.webinar_id > 0);
+      const items = Array.from(document.querySelectorAll('.multi-web-row'))
+        .map(r => ({ id: r.dataset.trxId ? Number(r.dataset.trxId) : null, webinar_id: Number(r.querySelector('.si-web').value || 0), nominal: parseNum(r.querySelector('.si-nom').value) }))
+        .filter(x => x.webinar_id > 0);
       if (!items.length) return showToast('error', 'Pilih minimal 1 kegiatan.', 3000);
 
-      if (!editingSalesGroup && !bypassDuplicateWarn) {
+      const sig = getSalesFormSignature();
+      if (!editingSalesGroup && lastSavedSalesSignature && lastSavedSalesSignature === sig && lastSavedSalesFirstId) {
+        document.getElementById('salesModal').classList.add('hidden');
+        if (goPayAfterSales) { goPayAfterSales = false; openPaymentModal(lastSavedSalesFirstId, null, 'salesModal'); }
+        else { modalStack = []; navigateTo('record_penjualan'); }
+        return;
+      }
+
+      if (!editingSalesGroup) {
         const dup = transaksiList.filter(t => String(t.status) !== 'Batal' && normalizeWa(t.nomor_wa) === wa && items.some(it => Number(t.webinar_id) === it.webinar_id));
         if (dup.length) {
-          const ok = await askConfirm('Peringatan Pendaftaran Ganda', 'Pelanggan ini sudah terdaftar pada webinar yang sama. Tetap lanjutkan simpan?');
-          if (!ok) return;
-          bypassDuplicateWarn = true;
+          const namaDup = dup.map(t => webinarMapById.get(String(t.webinar_id))?.nama_webinar || `#${t.webinar_id}`).join(', ');
+          const ok = await askConfirm('Pendaftaran Ganda', `Pelanggan ini sudah terdaftar pada kegiatan: ${namaDup}. Pilih Batal untuk membatalkan atau Lanjutkan untuk tetap menyimpan.`, 'Lanjutkan');
+          if (!ok) { goPayAfterSales = false; return; }
         }
       }
-      bypassDuplicateWarn = false;
 
-      const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta(), lead = document.getElementById('salesLeadSource').value, ket = document.getElementById('salesKeterangan').value.trim() || null;
-      let firstId = null;
-      if (editingSalesGroup) {
-        const keepIds = new Set(items.map(i => i.id).filter(Boolean)), removedIds = (editingSalesGroup.items || []).map(t => t.id).filter(id => !keepIds.has(id));
-        if (removedIds.length) await db.from('transaksi').delete().in('id', removedIds);
-        const baseKode = editingSalesGroup.kode_transaksi || makeUniqueKodeFaktur();
-        for (let idx = 0; idx < items.length; idx++) {
-          const it = items[idx], kode = items.length > 1 ? `${baseKode}-${idx + 1}` : baseKode;
-          if (it.id) { const { error } = await db.from('transaksi').update({ kode_transaksi: kode, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ket }).eq('id', it.id); if (error) return showToast('error', error.message, 3000); if (!firstId) firstId = it.id; }
-          else { const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, terbayar: 0, sisa: it.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }]).select('id'); if (error) return showToast('error', error.message, 3000); if (!firstId) firstId = data?.[0]?.id; }
+      setSalesSavingState(true);
+      try {
+        const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta();
+        const lead = document.getElementById('salesLeadSource').value;
+        const ket = document.getElementById('salesKeterangan').value.trim() || null;
+        let firstId = null;
+
+        if (editingSalesGroup) {
+          const keepIds = new Set(items.map(i => i.id).filter(Boolean));
+          const removedIds = (editingSalesGroup.items || []).map(t => t.id).filter(id => !keepIds.has(id));
+          if (removedIds.length) await db.from('transaksi').delete().in('id', removedIds);
+          const kodeFaktur = editingSalesGroup.kode_transaksi || makeUniqueKodeFaktur();
+          for (let idx = 0; idx < items.length; idx++) {
+            const it = items[idx];
+            if (it.id) {
+              const { error } = await db.from('transaksi').update({ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ket }).eq('id', it.id);
+              if (error) return showToast('error', error.message, 3000);
+              if (!firstId) firstId = it.id;
+            } else {
+              const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, terbayar: 0, sisa: it.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }]).select('id');
+              if (error) return showToast('error', error.message, 3000);
+              if (!firstId) firstId = data?.[0]?.id;
+            }
+          }
+        } else {
+          // 1 Penjualan = 1 Kode Faktur (tidak dipecah -1, -2)
+          let lastErr = null, data = null;
+          for (let a = 0; a < 6; a++) {
+            const kodeFaktur = makeUniqueKodeFaktur('', a);
+            const payload = items.map(x => ({
+              kode_transaksi: kodeFaktur,
+              nomor_wa: wa,
+              tanggal_penjualan: tgl,
+              lead_source: lead,
+              webinar_id: x.webinar_id,
+              total_tagihan: x.nominal,
+              terbayar: 0,
+              sisa: x.nominal,
+              status: 'Belum Lunas',
+              keterangan: ket,
+              dicatat_oleh: currentUserEmail
+            }));
+            const res = await db.from('transaksi').insert(payload).select('id');
+            if (!res.error) { data = res.data; lastErr = null; break; }
+            lastErr = res.error;
+            if (!isDuplicateKodeError(res.error)) break;
+          }
+          if (lastErr) return showToast('error', lastErr.message, 3000);
+          firstId = data?.[0]?.id;
+          lastSavedSalesSignature = sig;
+          lastSavedSalesFirstId = firstId;
         }
-      } else {
-        let lastErr = null, data = null, perItem = false;
-        for (let a = 0; a < 6; a++) {
-          const base = makeUniqueKodeFaktur('', a);
-          const payload = items.map((x, idx) => ({ kode_transaksi: (items.length > 1 || perItem) ? `${base}-${idx + 1}` : base, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: x.webinar_id, total_tagihan: x.nominal, terbayar: 0, sisa: x.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }));
-          const res = await db.from('transaksi').insert(payload).select('id');
-          if (!res.error) { data = res.data; lastErr = null; break; }
-          lastErr = res.error; if (!isDuplicateKodeError(res.error)) break; perItem = true;
+
+        document.getElementById('salesModal').classList.add('hidden');
+        await refreshAllCaches();
+        if (goPayAfterSales) {
+          goPayAfterSales = false;
+          openPaymentModal(firstId, null, 'salesModal');
+        } else {
+          lastSavedSalesSignature = '';
+          lastSavedSalesFirstId = null;
+          modalStack = [];
+          navigateTo('record_penjualan');
         }
-        if (lastErr) return showToast('error', lastErr.message, 3000);
-        firstId = data?.[0]?.id;
+      } finally {
+        setSalesSavingState(false);
       }
-      document.getElementById('salesModal').classList.add('hidden'); await refreshAllCaches();
-      if (goPayAfterSales) { goPayAfterSales = false; openPaymentModal(firstId, null, 'salesModal'); } else { modalStack = []; navigateTo('record_penjualan'); }
     });
-    ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
+    ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+      goPayAfterSales = false;
+      lastSavedSalesSignature = '';
+      lastSavedSalesFirstId = null;
+      document.getElementById('salesModal').classList.add('hidden');
+      modalStack = [];
+    }));
 
     // PEMBAYARAN
     let payFilterWa = '';
