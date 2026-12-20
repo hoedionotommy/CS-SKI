@@ -116,7 +116,6 @@
     .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .io-title { font-size: 12px; font-weight: 700; color: #475569; }
     .io-date { width: auto; padding: 5px 8px; font-size: 12px; }
-    .io-select { width: auto; padding: 5px 9px; font-size: 12px; font-weight: 600; }
 
     .table-wrap { overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 12px; min-height: 200px; }
     table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
@@ -125,6 +124,7 @@
       border-bottom: 1px solid #cbd5e1;
       border-right: 1px solid #cbd5e1;
       text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      user-select: text;
     }
     th:last-child, td:last-child { border-right: none; }
     th { position: relative; background: #f1f5f9; color: #334155; font-weight: 700; user-select: none; }
@@ -138,7 +138,7 @@
     .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }
     .col-menu-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
     .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
-    .col-dropdown-menu { position: fixed; width: 290px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 90; padding: 8px; display: none; }
+    .col-dropdown-menu { position: fixed; width: 296px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 90; padding: 8px; display: none; }
     .col-dropdown-menu.show { display: block; }
     .col-opt-list { max-height: 200px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin: 6px 0; }
     .col-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
@@ -248,11 +248,12 @@
       <button type="button" class="primary btn-sm" id="colMenuApplyBtn">Terapkan</button>
     </div>
     <div class="col-opt-list" id="colOptList"></div>
-    <div class="actions" style="justify-content:space-between;">
+    <div class="actions" style="justify-content:space-between;margin-bottom:6px;">
       <button type="button" class="secondary btn-sm" id="colMenuSortAsc">↑ A-Z</button>
       <button type="button" class="secondary btn-sm" id="colMenuSortDesc">↓ Z-A</button>
       <button type="button" class="secondary btn-sm" id="colMenuClearBtn">Reset</button>
     </div>
+    <button type="button" class="primary btn-sm" style="width:100%;" id="colMenuCopyBtn">Copy 1 Kolom</button>
   </div>
 
   <!-- LOGIN -->
@@ -368,28 +369,20 @@
         <section id="crudSection" class="card hidden">
           <div class="io-bar">
             <div class="io-group">
-              <span class="io-title">Template:</span>
-              <select id="tplFormatSelect" class="io-select">
-                <option value="xlsx">Excel (.xlsx)</option>
-                <option value="csv">CSV</option>
-                <option value="pdf">PDF</option>
-              </select>
-              <button type="button" class="secondary btn-sm" id="tplDownloadBtn">Unduh</button>
+              <span class="io-title">Impor:</span>
+              <button type="button" class="secondary btn-sm" id="tplXlsBtn">Template (.xlsx)</button>
+              <button type="button" class="primary btn-sm" id="impBtn">Unggah Impor (.xlsx)</button>
+              <input id="importFileInput" type="file" accept=".xlsx,.xls" class="hidden" />
             </div>
             <div class="io-group">
-              <span class="io-title">Rentang Ekspor:</span>
+              <span class="io-title">Ekspor:</span>
               <input type="date" id="expStartDate" class="io-date" title="Dari Tanggal" />
               <span class="io-title">s/d</span>
               <input type="date" id="expEndDate" class="io-date" title="Sampai Tanggal" />
-              <select id="expFormatSelect" class="io-select">
-                <option value="xlsx">Excel (.xlsx)</option>
-                <option value="csv">CSV</option>
-                <option value="pdf">PDF</option>
-              </select>
-              <button type="button" class="secondary btn-sm" id="expDownloadBtn">Ekspor</button>
-              <button type="button" class="primary btn-sm" id="impBtn">Impor (.xlsx/.csv)</button>
+              <button type="button" class="secondary btn-sm" id="expXlsBtn">XLS</button>
+              <button type="button" class="secondary btn-sm" id="expPdfBtn">PDF</button>
+              <button type="button" class="secondary btn-sm" id="copyAllColsBtn">Copy Semua Kolom</button>
               <button type="button" class="secondary btn-sm" id="resetColWidthBtn">Reset Lebar</button>
-              <input id="importFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
             </div>
           </div>
           <div id="alertBox" class="alert info hidden"></div>
@@ -693,7 +686,6 @@
       if (prev) document.getElementById(prev).classList.remove('hidden');
     }
 
-    // KONFIRMASI HAPUS DI TENGAH LAYAR
     let confirmResolver = null;
     function askConfirm(title, message) {
       document.getElementById('confirmTitle').textContent = title || 'Konfirmasi';
@@ -739,6 +731,20 @@
         const names = Array.from(new Set(regs.flat().map(r => r.name.replace(/\b\w+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())))).sort((a, b) => a.localeCompare(b, 'id'));
         dl.innerHTML = names.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
       } catch (e) {}
+    }
+
+    async function copyToClipboard(text, msg) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showAlert(document.getElementById('alertBox'), 'success', msg || 'Berhasil disalin ke clipboard.');
     }
 
     async function refreshAllCaches() {
@@ -851,6 +857,7 @@
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const pagerState = { items: [], page: 1, size: 10 };
     const colState = { sortKey: null, sortDir: 'asc', filters: {} };
+    let activeMenuColKey = null, activeMenuColLabel = '';
 
     function getColWidths(nav) { try { return JSON.parse(localStorage.getItem(`sk_colw_${nav}`) || '{}'); } catch (e) { return {}; } }
     function saveColWidth(nav, key, w) { const cur = getColWidths(nav); cur[key] = Math.max(60, Math.round(w)); try { localStorage.setItem(`sk_colw_${nav}`, JSON.stringify(cur)); } catch (e) {} }
@@ -906,7 +913,7 @@
     function thFilter(label, key, defaultW = 150, extraClass = '') {
       const w = getColWidths(currentNav)[key] || defaultW;
       const f = (colState.filters[key] || []).length > 0, s = colState.sortKey === key;
-      return `<th data-col-key="${escapeHtml(key)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`;
+      return `<th data-col-key="${escapeHtml(key)}" data-col-label="${escapeHtml(label)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`;
     }
     function thNo() { const w = getColWidths(currentNav)._no || 68; return `<th class="no-cell" style="width:${w}px">No<span class="col-resizer" data-resize-key="_no"></span></th>`; }
     function attachColumnResizers() {
@@ -921,6 +928,19 @@
         });
       });
     }
+
+    document.getElementById('copyAllColsBtn').addEventListener('click', () => {
+      const ths = Array.from(document.querySelectorAll('#mainDataTable thead th'));
+      if (!ths.length || !currentRowsCache.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data untuk disalin.');
+      const cols = ths.map(th => {
+        const key = th.dataset.colKey || (th.classList.contains('no-cell') ? '_no_statis' : null);
+        const label = th.dataset.colLabel || (key === '_no_statis' ? 'No' : '');
+        return { key, label };
+      }).filter(c => c.key);
+      const lines = [cols.map(c => c.label).join('\t')];
+      currentRowsCache.forEach(r => lines.push(cols.map(c => c.key === '_no_statis' ? String(r._no_statis) : colVal(r, c.key)).join('\t')));
+      copyToClipboard(lines.join('\n'), `Semua kolom (${currentRowsCache.length} baris) berhasil disalin.`);
+    });
 
     async function deleteRowByMenu(kind, row) {
       const ok = await askConfirm('Hapus Data', `Yakin ingin menghapus data ini dari ${currentNav.replace('_', ' ')}?`);
@@ -989,7 +1009,7 @@
         body.querySelectorAll('[data-w-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('webinar', rows[Number(b.dataset.wDel)])));
       }
       attachColumnResizers();
-      head.querySelectorAll('.col-menu-btn').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openColMenu(b, b.dataset.col); }));
+      head.querySelectorAll('.col-menu-btn').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openColMenu(b, b.dataset.col, b.dataset.label || b.dataset.col); }));
       const total = pagerState.items.length, pages = Math.max(1, Math.ceil(total / pagerState.size));
       document.getElementById('tablePager').innerHTML = `<div class="pager"><div class="actions"><span>Tampil</span><select id="pgSize" style="width:auto;">${PAGE_SIZES.map(n => `<option value="${n}" ${n === pagerState.size ? 'selected' : ''}>${n}</option>`).join('')}</select><span>${start + 1}–${Math.min(start + pagerState.size, total)} / ${total} data</span></div><div class="actions"><button class="secondary btn-sm" id="pgPrev" ${pagerState.page <= 1 ? 'disabled' : ''}>Prev</button><button class="secondary btn-sm" id="pgNext" ${pagerState.page >= pages ? 'disabled' : ''}>Next</button></div></div>`;
       document.getElementById('pgSize').addEventListener('change', e => { pagerState.size = Number(e.target.value); pagerState.page = 1; renderPagedRows(); });
@@ -1048,7 +1068,8 @@
 
     const colMenu = document.getElementById('colDropdownMenu');
     let colSel = new Set();
-    function openColMenu(btn, key) {
+    function openColMenu(btn, key, label) {
+      activeMenuColKey = key; activeMenuColLabel = label || key;
       const vals = Array.from(new Set(currentRowsCache.map(r => colVal(r, key)))).sort();
       colSel = new Set(colState.filters[key] || []);
       document.getElementById('colMenuFilterInput').value = '';
@@ -1065,14 +1086,19 @@
       document.getElementById('colMenuSortAsc').onclick = () => { colState.sortKey = key; colState.sortDir = 'asc'; colMenu.classList.remove('show'); renderTable(); };
       document.getElementById('colMenuSortDesc').onclick = () => { colState.sortKey = key; colState.sortDir = 'desc'; colMenu.classList.remove('show'); renderTable(); };
       document.getElementById('colMenuClearBtn').onclick = () => { delete colState.filters[key]; if (colState.sortKey === key) colState.sortKey = null; colMenu.classList.remove('show'); renderTable(); };
+      document.getElementById('colMenuCopyBtn').onclick = () => {
+        const lines = [activeMenuColLabel, ...currentRowsCache.map(r => colVal(r, activeMenuColKey))];
+        colMenu.classList.remove('show');
+        copyToClipboard(lines.join('\n'), `Kolom "${activeMenuColLabel}" (${currentRowsCache.length} baris) berhasil disalin.`);
+      };
       const r = btn.getBoundingClientRect();
-      colMenu.style.left = `${Math.min(window.innerWidth - 305, Math.max(10, r.left))}px`;
-      colMenu.style.top = `${Math.min(window.innerHeight - 320, r.bottom + 4)}px`;
+      colMenu.style.left = `${Math.min(window.innerWidth - 310, Math.max(10, r.left))}px`;
+      colMenu.style.top = `${Math.min(window.innerHeight - 360, r.bottom + 4)}px`;
       colMenu.classList.add('show');
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
 
-    // DETAIL POPUP (BARIS BISA DIKLIK)
+    // DETAIL POPUP
     function openDetailPopup(g) {
       activePopupGroup = g; activePopupTab = 'penjualan';
       document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'penjualan'));
@@ -1103,7 +1129,7 @@
       }
     }
 
-    // EKSPOR & TEMPLATE DROPDOWN
+    // EKSPOR (XLS & PDF) & TEMPLATE/IMPOR (XLS)
     function inDateRange(val, start, end) { if (!val) return true; const d = String(val).slice(0, 10); if (start && d < start) return false; if (end && d > end) return false; return true; }
     function getExportSpec() {
       const start = document.getElementById('expStartDate').value || '', end = document.getElementById('expEndDate').value || '';
@@ -1142,13 +1168,6 @@
       const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click(); URL.revokeObjectURL(url);
     }
-    function exportCsvClean(spec, fileName) {
-      if (!spec.rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data.');
-      const cols = Object.keys(spec.rows[0]), esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [cols.map(esc).join(',')].concat(spec.rows.map(r => cols.map(c => esc(spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : (r[c] ?? ''))).join(',')));
-      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${fileName}.csv`; a.click(); URL.revokeObjectURL(url);
-    }
     function exportPdfClean(spec, fileName) {
       if (!spec.rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data.');
       const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape' }), cols = Object.keys(spec.rows[0]);
@@ -1158,14 +1177,9 @@
       doc.autoTable({ head: [cols], body, startY: 22, styles: { fontSize: 8.5 }, headStyles: { fillColor: [5, 150, 105] }, columnStyles: colStyles });
       doc.save(`${fileName}.pdf`);
     }
-    function runFormatAction(spec, fmt, prefix) {
-      const name = `${prefix}_${currentNav}`;
-      if (fmt === 'csv') exportCsvClean(spec, name);
-      else if (fmt === 'pdf') exportPdfClean(spec, name);
-      else exportStyledExcel(spec, name);
-    }
-    document.getElementById('tplDownloadBtn').onclick = () => runFormatAction(getTemplateSpec(), document.getElementById('tplFormatSelect').value, 'template');
-    document.getElementById('expDownloadBtn').onclick = () => runFormatAction(getExportSpec(), document.getElementById('expFormatSelect').value, 'ekspor');
+    document.getElementById('tplXlsBtn').onclick = () => exportStyledExcel(getTemplateSpec(), `template_${currentNav}`);
+    document.getElementById('expXlsBtn').onclick = () => exportStyledExcel(getExportSpec(), `ekspor_${currentNav}`);
+    document.getElementById('expPdfBtn').onclick = () => exportPdfClean(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('impBtn').onclick = () => document.getElementById('importFileInput').click();
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -1178,7 +1192,7 @@
       showAlert(document.getElementById('alertBox'), 'success', `Impor ${rows.length} baris berhasil.`); navigateTo(currentNav);
     });
 
-    // RECORD PENJUALAN (HAPUS BISA DIHAPUS SEMUA)
+    // RECORD PENJUALAN
     function addSalesItemRow(webId = '', nom = 0, trxId = null) {
       const wrap = document.getElementById('salesItemsRows'), row = document.createElement('div');
       row.className = 'multi-web-row'; row.dataset.trxId = trxId || '';
@@ -1249,7 +1263,7 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
-    // PEMBAYARAN (ALL TAGIHAN + PAKAI DP + VALIDASI BATAS)
+    // PEMBAYARAN
     let payFilterWa = '';
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     function showPayCustSuggest() {
