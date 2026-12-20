@@ -15,7 +15,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
@@ -60,7 +60,7 @@
     .mobile-right { display: flex; align-items: center; gap: 8px; }
     .container { max-width: 1360px; margin: 0 auto; padding: 18px 20px 52px; }
     @media (max-width: 860px) {
-      .sidebar { left: auto; right: 0; border-right: none; border-left: 1px solid var(--line); transform: translateX(100%); box-shadow: -12px 0 30px rgba(0,0,0,0.16); }
+      .sidebar { left: 0; right: auto; border-left: none; border-right: 1px solid var(--line); transform: translateX(-100%); box-shadow: 12px 0 30px rgba(0,0,0,0.16); }
       .sidebar.open { transform: translateX(0); }
       .main-area { margin-left: 0; }
       .mobile-topbar { display: flex; }
@@ -390,7 +390,6 @@
               <input type="date" id="expEndDate" class="io-date" title="Sampai Tanggal" />
               <button type="button" class="secondary btn-sm" id="expXlsBtn">XLS</button>
               <button type="button" class="secondary btn-sm" id="expPdfBtn">PDF</button>
-              <button type="button" class="secondary btn-sm" id="copyAllColsBtn">Copy Semua Kolom</button>
               <button type="button" class="secondary btn-sm" id="resetColWidthBtn">Reset Lebar</button>
             </div>
           </div>
@@ -675,6 +674,39 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    function loadScriptFallback(urls) {
+      return new Promise((resolve, reject) => {
+        let i = 0;
+        const next = () => {
+          if (i >= urls.length) return reject(new Error('Gagal memuat pustaka XLSX.'));
+          const s = document.createElement('script');
+          s.src = urls[i++];
+          s.onload = () => resolve();
+          s.onerror = next;
+          document.head.appendChild(s);
+        };
+        next();
+      });
+    }
+    async function ensureXlsxLoaded() {
+      if (typeof window.XLSX !== 'undefined') return window.XLSX;
+      await loadScriptFallback([
+        'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+        'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+      ]);
+      if (typeof window.XLSX === 'undefined') throw new Error('XLSX is not defined');
+      return window.XLSX;
+    }
+    async function ensureExcelJsLoaded() {
+      if (typeof window.ExcelJS !== 'undefined') return window.ExcelJS;
+      await loadScriptFallback([
+        'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+        'https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js'
+      ]);
+      return window.ExcelJS;
+    }
+
     const BRAND_OPTIONS = ['Dokter Spesial (DS)', 'Dokter Dentist (DD)', 'Global Pain Academy (GPA)', 'KI (Klinik Ilmiah)'];
     const LEAD_SOURCE_OPTIONS = ['Iklan IG', 'Organik Konten', 'Blast', 'WhatsApp', 'Instagram', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'];
     const DEFAULT_PROFESI = ['Dokter Umum', 'Dokter Spesialis', 'Dokter Subspesialis', 'Dokter Gigi', 'Dokter Gigi Spesialis', 'Perawat', 'Bidan', 'Apoteker', 'Mahasiswa', 'Umum'];
@@ -803,6 +835,25 @@
       showToast('success', msg || 'Berhasil disalin ke clipboard.', 3000);
     }
 
+    // AUTO-LOGOUT 30 MENIT TIDAK AKTIF
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    let idleTimerId = null;
+    function clearIdleTimer() { if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; } }
+    function resetIdleTimer() {
+      clearIdleTimer();
+      if (!booted) return;
+      idleTimerId = setTimeout(async () => {
+        try { await db.auth.signOut(); } catch (e) {}
+        booted = false;
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        showToast('warn', 'Sesi berakhir otomatis karena tidak aktif selama 30 menit.', 4000);
+      }, IDLE_TIMEOUT_MS);
+    }
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(ev => {
+      window.addEventListener(ev, resetIdleTimer, { passive: true });
+    });
+
     async function refreshAllCaches() {
       const [p, w, t, pay, dp, ref] = await Promise.all([
         db.from('pelanggan').select('*').order('id', { ascending: true }).limit(3000),
@@ -846,6 +897,21 @@
       return refundList.filter(r => Number(r.transaksi_id) === Number(trxId) && (!excludeRefundId || Number(r.id) !== Number(excludeRefundId))).reduce((a, r) => a + Number(r.nominal || 0), 0);
     }
 
+    // Aman terhadap check constraint dp_pelanggan_status_check (memakai 'Aktif' / 'Batal')
+    async function updateDpSafe(id, payload) {
+      const clean = { ...payload };
+      if (clean.status && !['Aktif', 'Batal'].includes(clean.status)) {
+        clean.keterangan = `${clean.keterangan ? clean.keterangan + ' ' : ''}[Status:${clean.status}]`.trim();
+        clean.status = 'Aktif';
+      }
+      let res = await db.from('dp_pelanggan').update(clean).eq('id', id);
+      if (res.error && String(res.error.message || '').includes('dp_pelanggan_status_check')) {
+        delete clean.status;
+        res = await db.from('dp_pelanggan').update(clean).eq('id', id);
+      }
+      return res;
+    }
+
     async function restoreDpSaldoForWa(wa, amountToRestore) {
       let rem = Number(amountToRestore || 0);
       if (rem <= 0) return;
@@ -861,10 +927,9 @@
         if (cap <= 0) continue;
         const add = Math.min(cap, rem);
         const nextSisa = sisa + add;
-        const nextStatus = (String(d.status) === 'Refund' && nextSisa > 0) ? 'Aktif' : (d.status || 'Aktif');
-        await db.from('dp_pelanggan').update({ sisa_saldo: nextSisa, status: nextStatus }).eq('id', d.id);
+        await updateDpSafe(d.id, { sisa_saldo: nextSisa, status: 'Aktif' });
         d.sisa_saldo = nextSisa;
-        d.status = nextStatus;
+        d.status = 'Aktif';
         rem -= add;
       }
     }
@@ -880,7 +945,6 @@
       return res;
     }
 
-    // 1 PENJUALAN = 1 FAKTUR / TAGIHAN
     function buildGroupedSalesRows() {
       const map = new Map();
       transaksiList.forEach(t => {
@@ -889,15 +953,9 @@
         const rawKode = String(t.kode_transaksi || '').trim();
         const key = rawKode ? `${rawKode}|${waKey}|${dtKey}` : `SINGLE-${t.id}`;
         const cur = map.get(key) || {
-          key,
-          kode_transaksi: rawKode || `SINGLE-${t.id}`,
-          nomor_wa: t.nomor_wa,
-          tanggal_penjualan: t.tanggal_penjualan || t.created_at,
-          lead_source: t.lead_source,
-          keterangan: t.keterangan,
-          items: [],
-          total_tagihan: 0,
-          terbayar: 0
+          key, kode_transaksi: rawKode || `SINGLE-${t.id}`, nomor_wa: t.nomor_wa,
+          tanggal_penjualan: t.tanggal_penjualan || t.created_at, lead_source: t.lead_source,
+          keterangan: t.keterangan, items: [], total_tagihan: 0, terbayar: 0
         };
         cur.items.push(t);
         if (String(t.status) !== 'Batal') {
@@ -1062,19 +1120,6 @@
       });
     }
 
-    document.getElementById('copyAllColsBtn').addEventListener('click', () => {
-      const ths = Array.from(document.querySelectorAll('#mainDataTable thead th'));
-      if (!ths.length || !currentRowsCache.length) return showToast('warn', 'Tidak ada data untuk disalin.', 3000);
-      const cols = ths.map(th => {
-        const key = th.dataset.colKey || (th.classList.contains('no-cell') ? '_no_statis' : null);
-        const label = th.dataset.colLabel || (key === '_no_statis' ? 'No' : '');
-        return { key, label };
-      }).filter(c => c.key);
-      const lines = [cols.map(c => c.label).join('\t')];
-      currentRowsCache.forEach(r => lines.push(cols.map(c => c.key === '_no_statis' ? String(r._no_statis) : colVal(r, c.key)).join('\t')));
-      copyToClipboard(lines.join('\n'), `Semua kolom (${currentRowsCache.length} baris) berhasil disalin.`);
-    });
-
     async function recalculateInvoiceGroup(items) {
       if (!items || !items.length) return;
       const ids = items.map(t => t.id);
@@ -1235,12 +1280,14 @@
       if (nom > sisa) return showToast('error', `Nominal refund melebihi sisa saldo DP (Rp ${formatRibuan(sisa)}).`, 3000);
 
       const nextSisa = sisa - nom;
-      const nextStatus = nextSisa === 0 ? 'Refund' : (activeDpRow.status || 'Aktif');
-      const { error: dpErr } = await db.from('dp_pelanggan').update({ sisa_saldo: nextSisa, status: nextStatus }).eq('id', activeDpRow.id);
+      const ketRefund = document.getElementById('dpRefundKeterangan').value.trim() || `Refund DP #${activeDpRow.id}`;
+      const dpPayload = { sisa_saldo: nextSisa, status: 'Aktif' };
+      if (nextSisa === 0) dpPayload.keterangan = `${activeDpRow.keterangan ? activeDpRow.keterangan + ' | ' : ''}Refund penuh`;
+      const { error: dpErr } = await updateDpSafe(activeDpRow.id, dpPayload);
       if (dpErr) return showToast('error', dpErr.message, 3000);
 
       const linkedTrx = transaksiList.find(t => normalizeWa(t.nomor_wa) === normalizeWa(activeDpRow.nomor_wa));
-      const refPayload = { tanggal_refund: document.getElementById('dpRefundTanggal').value, nominal: nom, metode: document.getElementById('dpRefundMetode').value, keterangan: document.getElementById('dpRefundKeterangan').value.trim() || `Refund DP #${activeDpRow.id}`, dicatat_oleh: currentUserEmail };
+      const refPayload = { tanggal_refund: document.getElementById('dpRefundTanggal').value, nominal: nom, metode: document.getElementById('dpRefundMetode').value, keterangan: ketRefund, dicatat_oleh: currentUserEmail };
       if (linkedTrx?.id) refPayload.transaksi_id = linkedTrx.id;
       const { error: refErr } = await db.from('refund_penjualan').insert([refPayload]);
       if (refErr) return showToast('error', refErr.message, 3000);
@@ -1282,7 +1329,7 @@
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
 
-    // DETAIL POPUP (tanpa tombol Bayar, nama webinar lengkap)
+    // DETAIL POPUP
     function openDetailPopup(g) {
       activePopupGroup = g; activePopupTab = 'penjualan';
       document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'penjualan'));
@@ -1333,27 +1380,36 @@
     }
     async function exportStyledExcel(spec, fileName) {
       if (!spec.rows.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
-      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data'), cols = Object.keys(spec.rows[0]);
-      const start = document.getElementById('expStartDate').value || '-', end = document.getElementById('expEndDate').value || '-';
-      ws.mergeCells(1, 1, 1, cols.length);
-      const tCell = ws.getCell(1, 1); tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`;
-      tCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }; tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } }; ws.getRow(1).height = 28;
-      ws.mergeCells(2, 1, 2, cols.length);
-      const sCell = ws.getCell(2, 1); sCell.value = `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`;
-      sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } }; sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } }; ws.getRow(2).height = 20;
-      const hdrRow = ws.getRow(4);
-      cols.forEach((c, idx) => { const cell = hdrRow.getCell(idx + 1); cell.value = c; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; cell.alignment = { vertical: 'middle', horizontal: spec.numCols.includes(c) ? 'right' : (c === 'No' ? 'center' : 'left') }; });
-      spec.rows.forEach((r, rIdx) => {
-        const row = ws.getRow(5 + rIdx), zebra = rIdx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
-        cols.forEach((c, cIdx) => { const cell = row.getCell(cIdx + 1); cell.value = r[c] ?? ''; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } }; if (spec.numCols.includes(c)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c === 'No') { cell.alignment = { horizontal: 'center', vertical: 'middle' }; } });
-      });
-      if (spec.numCols.length) {
-        const totRow = ws.getRow(5 + spec.rows.length);
-        cols.forEach((c, cIdx) => { const cell = totRow.getCell(cIdx + 1); if (cIdx === 0) cell.value = 'TOTAL'; else if (spec.numCols.includes(c)) { cell.value = spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0); cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } }; });
+      try {
+        const ExcelJS = await ensureExcelJsLoaded();
+        const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data'), cols = Object.keys(spec.rows[0]);
+        const start = document.getElementById('expStartDate').value || '-', end = document.getElementById('expEndDate').value || '-';
+        ws.mergeCells(1, 1, 1, cols.length);
+        const tCell = ws.getCell(1, 1); tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`;
+        tCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }; tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } }; ws.getRow(1).height = 28;
+        ws.mergeCells(2, 1, 2, cols.length);
+        const sCell = ws.getCell(2, 1); sCell.value = `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`;
+        sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } }; sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } }; ws.getRow(2).height = 20;
+        const hdrRow = ws.getRow(4);
+        cols.forEach((c, idx) => { const cell = hdrRow.getCell(idx + 1); cell.value = c; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; cell.alignment = { vertical: 'middle', horizontal: spec.numCols.includes(c) ? 'right' : (c === 'No' ? 'center' : 'left') }; });
+        spec.rows.forEach((r, rIdx) => {
+          const row = ws.getRow(5 + rIdx), zebra = rIdx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+          cols.forEach((c, cIdx) => { const cell = row.getCell(cIdx + 1); cell.value = r[c] ?? ''; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } }; if (spec.numCols.includes(c)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c === 'No') { cell.alignment = { horizontal: 'center', vertical: 'middle' }; } });
+        });
+        if (spec.numCols.length) {
+          const totRow = ws.getRow(5 + spec.rows.length);
+          cols.forEach((c, cIdx) => { const cell = totRow.getCell(cIdx + 1); if (cIdx === 0) cell.value = 'TOTAL'; else if (spec.numCols.includes(c)) { cell.value = spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0); cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } }; });
+        }
+        ws.columns.forEach((col, i) => { const key = cols[i]; let maxLen = String(key || '').length + 4; spec.rows.forEach(r => { const txt = spec.numCols.includes(key) ? formatRibuan(r[key]) : String(r[key] ?? ''); if (txt.length + 3 > maxLen) maxLen = Math.min(48, txt.length + 3); }); col.width = Math.max(10, maxLen); });
+        const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click(); URL.revokeObjectURL(url);
+      } catch (err) {
+        const XLSX = await ensureXlsxLoaded();
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(spec.rows);
+        XLSX.utils.book_append_sheet(wb, ws, 'Data');
+        XLSX.writeFile(wb, `${fileName}.xlsx`);
       }
-      ws.columns.forEach((col, i) => { const key = cols[i]; let maxLen = String(key || '').length + 4; spec.rows.forEach(r => { const txt = spec.numCols.includes(key) ? formatRibuan(r[key]) : String(r[key] ?? ''); if (txt.length + 3 > maxLen) maxLen = Math.min(48, txt.length + 3); }); col.width = Math.max(10, maxLen); });
-      const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click(); URL.revokeObjectURL(url);
     }
     function exportPdfClean(spec, fileName) {
       if (!spec.rows.length) return showToast('warn', 'Tidak ada data.', 3000);
@@ -1411,6 +1467,7 @@
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
       try {
+        const XLSX = await ensureXlsxLoaded();
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
         const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
         const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan';
@@ -1426,10 +1483,7 @@
     });
 
     // RECORD PENJUALAN
-    let isSavingSales = false;
-    let lastSavedSalesSignature = '';
-    let lastSavedSalesFirstId = null;
-
+    let isSavingSales = false, lastSavedSalesSignature = '', lastSavedSalesFirstId = null;
     function getSalesFormSignature() {
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || document.getElementById('salesCustomerInput').value);
       const tgl = document.getElementById('salesTanggalPenjualan').value || '';
@@ -1438,7 +1492,6 @@
       const items = Array.from(document.querySelectorAll('.multi-web-row')).map(r => `${r.querySelector('.si-web').value}:${parseNum(r.querySelector('.si-nom').value)}`).join('|');
       return `${wa}::${tgl}::${lead}::${ket}::${items}`;
     }
-
     function addSalesItemRow(webId = '', nom = 0, trxId = null) {
       const wrap = document.getElementById('salesItemsRows'), row = document.createElement('div');
       row.className = 'multi-web-row'; row.dataset.trxId = trxId || '';
@@ -1450,27 +1503,14 @@
     }
     function recalcSalesTotal() { document.getElementById('salesTotalDisplay').textContent = `Rp ${formatRibuan(Array.from(document.querySelectorAll('.si-nom')).reduce((a, el) => a + parseNum(el.value), 0)) || '0'}`; }
     document.getElementById('addSalesItemBtn').addEventListener('click', () => addSalesItemRow());
-
-    function setSalesSavingState(flag) {
-      isSavingSales = flag;
-      document.getElementById('saveSalesOnlyBtn').disabled = flag;
-      document.getElementById('saveSalesAndPayBtn').disabled = flag;
-    }
+    function setSalesSavingState(flag) { isSavingSales = flag; document.getElementById('saveSalesOnlyBtn').disabled = flag; document.getElementById('saveSalesAndPayBtn').disabled = flag; }
 
     function openSalesModal(prefillCust, editGroup, fromModalId = null) {
-      editingSalesGroup = editGroup || null;
-      lastSavedSalesSignature = '';
-      lastSavedSalesFirstId = null;
-      setSalesSavingState(false);
+      editingSalesGroup = editGroup || null; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; setSalesSavingState(false);
       document.getElementById('salesModalAlert').classList.add('hidden');
       document.getElementById('salesModalTitle').textContent = editGroup ? `Edit Penjualan ${editGroup.kode_transaksi}` : 'Record Penjualan Baru';
-      const backBtn = document.getElementById('backSalesBtn');
-      backBtn.classList.toggle('hidden', !fromModalId);
-      backBtn.onclick = () => {
-        lastSavedSalesSignature = '';
-        lastSavedSalesFirstId = null;
-        popAndGoBack('salesModal');
-      };
+      const backBtn = document.getElementById('backSalesBtn'); backBtn.classList.toggle('hidden', !fromModalId);
+      backBtn.onclick = () => { lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; popAndGoBack('salesModal'); };
       const cust = editGroup ? pelangganMapByWa.get(normalizeWa(editGroup.nomor_wa)) : prefillCust;
       document.getElementById('salesNomorWa').value = cust ? normalizeWa(cust.nomor_wa) : '';
       document.getElementById('salesCustomerInput').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : '';
@@ -1495,30 +1535,20 @@
 
     let goPayAfterSales = false;
     document.getElementById('saveSalesOnlyBtn').addEventListener('click', () => { goPayAfterSales = false; });
-    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => {
-      goPayAfterSales = true;
-      document.getElementById('salesForm').requestSubmit();
-    });
+    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => { goPayAfterSales = true; document.getElementById('salesForm').requestSubmit(); });
 
     document.getElementById('salesForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      if (isSavingSales) return;
-
+      e.preventDefault(); if (isSavingSales) return;
       const wa = normalizeWa(document.getElementById('salesNomorWa').value || salesCustInput.value);
       if (!pelangganMapByWa.has(wa)) return showToast('error', 'Pilih pelanggan terdaftar atau klik + Tambah Pelanggan Baru.', 3000);
-      const items = Array.from(document.querySelectorAll('.multi-web-row'))
-        .map(r => ({ id: r.dataset.trxId ? Number(r.dataset.trxId) : null, webinar_id: Number(r.querySelector('.si-web').value || 0), nominal: parseNum(r.querySelector('.si-nom').value) }))
-        .filter(x => x.webinar_id > 0);
+      const items = Array.from(document.querySelectorAll('.multi-web-row')).map(r => ({ id: r.dataset.trxId ? Number(r.dataset.trxId) : null, webinar_id: Number(r.querySelector('.si-web').value || 0), nominal: parseNum(r.querySelector('.si-nom').value) })).filter(x => x.webinar_id > 0);
       if (!items.length) return showToast('error', 'Pilih minimal 1 kegiatan.', 3000);
-
       const sig = getSalesFormSignature();
       if (!editingSalesGroup && lastSavedSalesSignature && lastSavedSalesSignature === sig && lastSavedSalesFirstId) {
         document.getElementById('salesModal').classList.add('hidden');
-        if (goPayAfterSales) { goPayAfterSales = false; openPaymentModal(lastSavedSalesFirstId, null, 'salesModal'); }
-        else { modalStack = []; navigateTo('record_penjualan'); }
+        if (goPayAfterSales) { goPayAfterSales = false; openPaymentModal(lastSavedSalesFirstId, null, 'salesModal'); } else { modalStack = []; navigateTo('record_penjualan'); }
         return;
       }
-
       if (!editingSalesGroup) {
         const dup = transaksiList.filter(t => String(t.status) !== 'Batal' && normalizeWa(t.nomor_wa) === wa && items.some(it => Number(t.webinar_id) === it.webinar_id));
         if (dup.length) {
@@ -1527,85 +1557,40 @@
           if (!ok) { goPayAfterSales = false; return; }
         }
       }
-
       setSalesSavingState(true);
       try {
-        const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta();
-        const lead = document.getElementById('salesLeadSource').value;
-        const ket = document.getElementById('salesKeterangan').value.trim() || null;
+        const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta(), lead = document.getElementById('salesLeadSource').value, ket = document.getElementById('salesKeterangan').value.trim() || null;
         let firstId = null;
-
         if (editingSalesGroup) {
           const keepIds = new Set(items.map(i => i.id).filter(Boolean));
           const removedIds = (editingSalesGroup.items || []).map(t => t.id).filter(id => !keepIds.has(id));
           if (removedIds.length) await db.from('transaksi').delete().in('id', removedIds);
           const kodeFaktur = editingSalesGroup.kode_transaksi || makeUniqueKodeFaktur();
-          for (let idx = 0; idx < items.length; idx++) {
-            const it = items[idx];
-            if (it.id) {
-              const { error } = await db.from('transaksi').update({ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ket }).eq('id', it.id);
-              if (error) return showToast('error', error.message, 3000);
-              if (!firstId) firstId = it.id;
-            } else {
-              const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, terbayar: 0, sisa: it.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }]).select('id');
-              if (error) return showToast('error', error.message, 3000);
-              if (!firstId) firstId = data?.[0]?.id;
-            }
+          for (const it of items) {
+            if (it.id) { const { error } = await db.from('transaksi').update({ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, keterangan: ket }).eq('id', it.id); if (error) return showToast('error', error.message, 3000); if (!firstId) firstId = it.id; }
+            else { const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: it.webinar_id, total_tagihan: it.nominal, terbayar: 0, sisa: it.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }]).select('id'); if (error) return showToast('error', error.message, 3000); if (!firstId) firstId = data?.[0]?.id; }
           }
         } else {
           let lastErr = null, data = null;
           for (let a = 0; a < 6; a++) {
             const kodeFaktur = makeUniqueKodeFaktur('', a);
-            const payload = items.map(x => ({
-              kode_transaksi: kodeFaktur,
-              nomor_wa: wa,
-              tanggal_penjualan: tgl,
-              lead_source: lead,
-              webinar_id: x.webinar_id,
-              total_tagihan: x.nominal,
-              terbayar: 0,
-              sisa: x.nominal,
-              status: 'Belum Lunas',
-              keterangan: ket,
-              dicatat_oleh: currentUserEmail
-            }));
+            const payload = items.map(x => ({ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: x.webinar_id, total_tagihan: x.nominal, terbayar: 0, sisa: x.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }));
             const res = await db.from('transaksi').insert(payload).select('id');
             if (!res.error) { data = res.data; lastErr = null; break; }
-            lastErr = res.error;
-            if (!isDuplicateKodeError(res.error)) break;
+            lastErr = res.error; if (!isDuplicateKodeError(res.error)) break;
           }
           if (lastErr) return showToast('error', lastErr.message, 3000);
-          firstId = data?.[0]?.id;
-          lastSavedSalesSignature = sig;
-          lastSavedSalesFirstId = firstId;
+          firstId = data?.[0]?.id; lastSavedSalesSignature = sig; lastSavedSalesFirstId = firstId;
         }
-
-        document.getElementById('salesModal').classList.add('hidden');
-        await refreshAllCaches();
-        if (goPayAfterSales) {
-          goPayAfterSales = false;
-          openPaymentModal(firstId, null, 'salesModal');
-        } else {
-          lastSavedSalesSignature = '';
-          lastSavedSalesFirstId = null;
-          modalStack = [];
-          navigateTo('record_penjualan');
-        }
-      } finally {
-        setSalesSavingState(false);
-      }
+        document.getElementById('salesModal').classList.add('hidden'); await refreshAllCaches();
+        if (goPayAfterSales) { goPayAfterSales = false; openPaymentModal(firstId, null, 'salesModal'); }
+        else { lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; modalStack = []; navigateTo('record_penjualan'); }
+      } finally { setSalesSavingState(false); }
     });
-    ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => {
-      goPayAfterSales = false;
-      lastSavedSalesSignature = '';
-      lastSavedSalesFirstId = null;
-      document.getElementById('salesModal').classList.add('hidden');
-      modalStack = [];
-    }));
+    ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { goPayAfterSales = false; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
     // PEMBAYARAN
-    let payFilterWa = '';
-    let payGroupByKey = new Map();
+    let payFilterWa = '', payGroupByKey = new Map();
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     function showPayCustSuggest() {
       const q = payCustInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
@@ -1618,12 +1603,9 @@
 
     function findGroupKeyByTrxId(trxId) {
       if (!trxId) return '';
-      for (const [k, g] of payGroupByKey.entries()) {
-        if (g.items.some(t => Number(t.id) === Number(trxId))) return k;
-      }
+      for (const [k, g] of payGroupByKey.entries()) { if (g.items.some(t => Number(t.id) === Number(trxId))) return k; }
       return '';
     }
-
     function rebuildPaySelect(preselectTrxId = null) {
       const sel = document.getElementById('payTrxSelect');
       const groups = buildGroupedSalesRows().filter(g => g.items.some(t => String(t.status) !== 'Batal') && (!payFilterWa || normalizeWa(g.nomor_wa) === payFilterWa));
@@ -1635,7 +1617,6 @@
       const matchedKey = findGroupKeyByTrxId(preselectTrxId);
       sel.value = matchedKey || '__ALL__';
     }
-
     window.openPaymentModal = function (preselectTrxId, editPayRow, fromModalId = null) {
       document.getElementById('paymentModalAlert').classList.add('hidden');
       const backBtn = document.getElementById('backPaymentBtn'); backBtn.classList.toggle('hidden', !fromModalId); backBtn.onclick = () => popAndGoBack('paymentModal');
@@ -1653,16 +1634,11 @@
       document.getElementById('payKeterangan').value = editPayRow?.keterangan || '';
       syncPaymentUI(true); if (fromModalId) pushModal(fromModalId); pushModal('paymentModal'); document.getElementById('paymentModal').classList.remove('hidden');
     };
-
     function getTargetTrxPool() {
       const val = document.getElementById('payTrxSelect').value;
-      if (val && val !== '__ALL__') {
-        const g = payGroupByKey.get(val);
-        return g ? g.items.filter(t => String(t.status) !== 'Batal') : [];
-      }
+      if (val && val !== '__ALL__') { const g = payGroupByKey.get(val); return g ? g.items.filter(t => String(t.status) !== 'Batal') : []; }
       return transaksiList.filter(t => String(t.status) !== 'Batal' && Number(t.total_tagihan || 0) > Number(t.terbayar || 0) && (!payFilterWa || normalizeWa(t.nomor_wa) === payFilterWa));
     }
-
     function syncPaymentUI(autoEnableDpWhenCovers = false) {
       const pool = getTargetTrxPool();
       const total = pool.reduce((a, t) => a + Number(t.total_tagihan || 0), 0);
@@ -1671,38 +1647,24 @@
       const waScope = payFilterWa || (pool[0] ? normalizeWa(pool[0].nomor_wa) : '');
       const saldoDp = waScope ? getDpSaldoByWa(waScope) : 0;
       const isEdit = Boolean(document.getElementById('payEditId').value);
-
       const dpBox = document.getElementById('dpUseBox'), dpChk = document.getElementById('payUseDpCheck'), dpInp = document.getElementById('payDpNominal'), dpHint = document.getElementById('dpHintText');
       document.getElementById('dpSaldoText').textContent = `Saldo DP: Rp ${formatRibuan(saldoDp) || '0'}`;
-
       const dpCoversAll = !isEdit && saldoDp > 0 && sisaTagihan > 0 && saldoDp >= sisaTagihan;
       if (!isEdit && saldoDp > 0 && sisaTagihan > 0) {
         dpBox.classList.remove('disabled'); dpChk.disabled = false;
-        if (autoEnableDpWhenCovers && dpCoversAll) {
-          dpChk.checked = true;
-          dpInp.value = formatRibuan(sisaTagihan);
-        }
+        if (autoEnableDpWhenCovers && dpCoversAll) { dpChk.checked = true; dpInp.value = formatRibuan(sisaTagihan); }
         dpInp.disabled = !dpChk.checked;
-        dpHint.textContent = dpCoversAll
-          ? 'Saldo DP mencukupi seluruh tagihan — bisa langsung klik Simpan Pembayaran.'
-          : `Saldo DP kurang dari sisa tagihan (kurang Rp ${formatRibuan(sisaTagihan - saldoDp) || '0'}). Isi rincian pembayaran di bawah.`;
+        dpHint.textContent = dpCoversAll ? 'Saldo DP mencukupi seluruh tagihan — bisa langsung klik Simpan Pembayaran.' : `Saldo DP kurang dari sisa tagihan (kurang Rp ${formatRibuan(sisaTagihan - saldoDp) || '0'}). Isi rincian pembayaran di bawah.`;
         dpHint.classList.remove('hidden');
-      } else {
-        dpBox.classList.add('disabled'); dpChk.checked = false; dpChk.disabled = true; dpInp.value = ''; dpInp.disabled = true;
-        dpHint.classList.add('hidden');
-      }
-
+      } else { dpBox.classList.add('disabled'); dpChk.checked = false; dpChk.disabled = true; dpInp.value = ''; dpInp.disabled = true; dpHint.classList.add('hidden'); }
       const dpPakai = dpChk.checked ? Math.min(saldoDp, sisaTagihan, parseNum(dpInp.value)) : 0;
       const nomTambahan = dpCoversAll && dpChk.checked ? 0 : parseNum(document.getElementById('payNominal').value);
       const bayarTotal = dpPakai + nomTambahan;
       const lunasPasDp = !isEdit && dpChk.checked && sisaTagihan > 0 && dpPakai >= sisaTagihan && nomTambahan === 0;
-
-      // Sembunyikan seluruh isian pembayaran (Tanggal, Jam, Nominal, Metode) jika DP melunasi total tagihan
       document.getElementById('payTanggalWrap').classList.toggle('hidden', lunasPasDp);
       document.getElementById('payJamWrap').classList.toggle('hidden', lunasPasDp);
       document.getElementById('payNominalWrap').classList.toggle('hidden', lunasPasDp);
       document.getElementById('payMetodeWrap').classList.toggle('hidden', lunasPasDp);
-
       const sisaSetelah = isEdit ? sisaTagihan : Math.max(sisaTagihan - bayarTotal, 0);
       document.getElementById('paySummaryTagihan').textContent = `Rp ${formatRibuan(total) || '0'}`;
       document.getElementById('paySummaryTerbayar').textContent = `Rp ${formatRibuan(isEdit ? terbayar : terbayar + bayarTotal) || '0'}`;
@@ -1710,29 +1672,18 @@
       const badge = document.getElementById('paySummaryStatusBadge');
       badge.textContent = sisaSetelah === 0 && total > 0 ? 'Lunas' : 'Belum Lunas';
       badge.className = `badge ${sisaSetelah === 0 && total > 0 ? 'lunas' : 'belum'}`;
-
       const ids = new Set(pool.map(t => t.id));
       const pays = pembayaranList.filter(p => ids.has(p.transaksi_id));
       document.getElementById('payHistoryList').innerHTML = pays.length ? pays.map(p => `<div class="pay-item-row clickable-row" onclick="rebuildPaySelect(${p.transaksi_id});document.getElementById('payEditId').value='${p.id}';document.getElementById('payNominal').value='${formatRibuan(p.nominal)}';document.getElementById('payTanggalBayar').value='${String(p.tanggal_bayar || '').slice(0,10)}';document.getElementById('payKeterangan').value='${escapeHtml(p.keterangan || '')}';syncPaymentUI(false);"><div><b>${escapeHtml(formatDateId(p.tanggal_bayar))}</b> ${escapeHtml(p.jam_bayar || '')} · Rp ${formatRibuan(p.nominal)} · ${escapeHtml(p.metode_pembayaran || '-')}</div>${badgeStatus(p.status || 'Aktif')}</div>`).join('') : '<div style="font-size:12px;color:var(--muted);">Belum ada pembayaran.</div>';
     }
     document.getElementById('payTrxSelect').addEventListener('change', () => syncPaymentUI(true));
     document.getElementById('payUseDpCheck').addEventListener('change', () => {
-      const pool = getTargetTrxPool();
-      const sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
-      const waScope = payFilterWa || (pool[0] ? normalizeWa(pool[0].nomor_wa) : '');
-      const saldoDp = waScope ? getDpSaldoByWa(waScope) : 0;
+      const pool = getTargetTrxPool(), sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
+      const waScope = payFilterWa || (pool[0] ? normalizeWa(pool[0].nomor_wa) : ''), saldoDp = waScope ? getDpSaldoByWa(waScope) : 0;
       if (document.getElementById('payUseDpCheck').checked) {
-        const pakai = Math.min(saldoDp, sisa);
-        document.getElementById('payDpNominal').value = formatRibuan(pakai);
-        if (saldoDp < sisa) {
-          const sisaKurang = sisa - pakai;
-          if (!parseNum(document.getElementById('payNominal').value)) {
-            document.getElementById('payNominal').value = formatRibuan(sisaKurang);
-          }
-        }
-      } else {
-        document.getElementById('payDpNominal').value = '';
-      }
+        const pakai = Math.min(saldoDp, sisa); document.getElementById('payDpNominal').value = formatRibuan(pakai);
+        if (saldoDp < sisa && !parseNum(document.getElementById('payNominal').value)) document.getElementById('payNominal').value = formatRibuan(sisa - pakai);
+      } else document.getElementById('payDpNominal').value = '';
       syncPaymentUI(false);
     });
     ['payNominal', 'payDpNominal'].forEach(id => document.getElementById(id).addEventListener('input', ev => { const d = ev.target.value.replace(/\D/g, ''); ev.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; syncPaymentUI(false); }));
@@ -1742,76 +1693,41 @@
       const editId = Number(document.getElementById('payEditId').value || 0);
       const tgl = document.getElementById('payTanggalBayar').value || todayJakarta(), jam = document.getElementById('payJamBayar').value || nowTimeJakarta(), metode = document.getElementById('payMetode').value || 'Transfer BCA', ketRaw = document.getElementById('payKeterangan').value.trim();
       if (editId) {
-        const oldPay = pembayaranList.find(p => p.id === editId);
-        const nomBaru = parseNum(document.getElementById('payNominal').value);
+        const oldPay = pembayaranList.find(p => p.id === editId), nomBaru = parseNum(document.getElementById('payNominal').value);
         if (nomBaru <= 0) return showToast('error', 'Nominal harus > 0.', 3000);
-        const statusPay = oldPay?.status || 'Aktif';
         const { error } = await db.from('pembayaran').update({ tanggal_bayar: tgl, jam_bayar: jam, nominal: nomBaru, metode_pembayaran: metode, keterangan: ketRaw || null }).eq('id', editId);
         if (error) return showToast('error', error.message, 3000);
         if (oldPay?.transaksi_id) {
           const seed = transaksiList.find(t => t.id === oldPay.transaksi_id);
-          if (seed) {
-            const groupItems = transaksiList.filter(t => String(t.kode_transaksi || '') === String(seed.kode_transaksi || '') && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa));
-            oldPay.nominal = nomBaru;
-            await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]);
-          }
+          if (seed) { const groupItems = transaksiList.filter(t => String(t.kode_transaksi || '') === String(seed.kode_transaksi || '') && normalizeWa(t.nomor_wa) === normalizeWa(seed.nomor_wa)); oldPay.nominal = nomBaru; await recalculateInvoiceGroup(groupItems.length ? groupItems : [seed]); }
         }
         document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; navigateTo('pembayaran'); return;
       }
-
-      const pool = getTargetTrxPool();
-      if (!pool.length) return showToast('error', 'Tidak ada tagihan aktif untuk dibayar.', 3000);
+      const pool = getTargetTrxPool(); if (!pool.length) return showToast('error', 'Tidak ada tagihan aktif untuk dibayar.', 3000);
       const sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
-      const waScope = payFilterWa || normalizeWa(pool[0].nomor_wa);
-      const saldoDp = getDpSaldoByWa(waScope);
-      const dpChecked = document.getElementById('payUseDpCheck').checked;
+      const waScope = payFilterWa || normalizeWa(pool[0].nomor_wa), saldoDp = getDpSaldoByWa(waScope), dpChecked = document.getElementById('payUseDpCheck').checked;
       const dpPakai = dpChecked ? Math.min(saldoDp, sisa, parseNum(document.getElementById('payDpNominal').value) || saldoDp) : 0;
-      const nomCash = (dpChecked && saldoDp >= sisa) ? 0 : parseNum(document.getElementById('payNominal').value);
-      const bayarTotal = dpPakai + nomCash;
+      const nomCash = (dpChecked && saldoDp >= sisa) ? 0 : parseNum(document.getElementById('payNominal').value), bayarTotal = dpPakai + nomCash;
       if (bayarTotal <= 0) return showToast('error', 'Isi nominal atau pakai DP.', 3000);
       if (bayarTotal > sisa) return showToast('error', `Pembayaran (Rp ${formatRibuan(bayarTotal)}) melebihi sisa tagihan (Rp ${formatRibuan(sisa)}).`, 3000);
-
-      // Update terbayar/sisa/status tiap kegiatan dalam faktur
       let remTotal = bayarTotal;
       for (const trx of pool) {
-        const trxSisa = Math.max(Number(trx.total_tagihan || 0) - Number(trx.terbayar || 0), 0);
-        if (trxSisa <= 0 || remTotal <= 0) continue;
-        const cut = Math.min(trxSisa, remTotal);
-        remTotal -= cut;
-        const nextByr = Number(trx.terbayar || 0) + cut;
+        const trxSisa = Math.max(Number(trx.total_tagihan || 0) - Number(trx.terbayar || 0), 0); if (trxSisa <= 0 || remTotal <= 0) continue;
+        const cut = Math.min(trxSisa, remTotal); remTotal -= cut; const nextByr = Number(trx.terbayar || 0) + cut;
         await db.from('transaksi').update({ terbayar: nextByr, sisa: Math.max(Number(trx.total_tagihan || 0) - nextByr, 0), status: nextByr >= Number(trx.total_tagihan || 0) ? 'Lunas' : 'Belum Lunas' }).eq('id', trx.id);
       }
-
-      // Kurangi saldo DP bila dipakai
       if (dpPakai > 0) {
         let rem = dpPakai;
         for (const d of dpList.filter(x => (!waScope || normalizeWa(x.nomor_wa) === waScope) && String(x.status || 'Aktif') !== 'Batal')) {
-          if (rem <= 0) break;
-          const cur = Number(d.sisa_saldo ?? d.nominal ?? 0), cut = Math.min(cur, rem);
-          await db.from('dp_pelanggan').update({ sisa_saldo: cur - cut }).eq('id', d.id);
-          rem -= cut;
+          if (rem <= 0) break; const cur = Number(d.sisa_saldo ?? d.nominal ?? 0), cut = Math.min(cur, rem);
+          await updateDpSafe(d.id, { sisa_saldo: cur - cut }); rem -= cut;
         }
       }
-
-      // Simpan 1 baris pembayaran saja (tidak dipisah per kegiatan)
       const metodeGabung = dpPakai > 0 && nomCash === 0 ? 'Saldo DP' : (dpPakai > 0 ? `Saldo DP + ${metode}` : metode);
       const jenisGabung = dpPakai > 0 ? 'Potong DP' : 'Pembayaran';
       const ketTag = dpPakai > 0 ? `[DP:${dpPakai}]${ketRaw ? ' ' + ketRaw : ''}` : (ketRaw || null);
-      const payRow = {
-        transaksi_id: pool[0].id,
-        nomor_wa: pool[0].nomor_wa,
-        tanggal_bayar: tgl,
-        jam_bayar: jam,
-        nominal: bayarTotal,
-        metode_pembayaran: metodeGabung,
-        jenis: jenisGabung,
-        status: 'Aktif',
-        keterangan: ketTag,
-        dicatat_oleh: currentUserEmail
-      };
-      const { error } = await insertPembayaranSafe([payRow]);
+      const { error } = await insertPembayaranSafe([{ transaksi_id: pool[0].id, nomor_wa: pool[0].nomor_wa, tanggal_bayar: tgl, jam_bayar: jam, nominal: bayarTotal, metode_pembayaran: metodeGabung, jenis: jenisGabung, status: 'Aktif', keterangan: ketTag, dicatat_oleh: currentUserEmail }]);
       if (error) return showToast('error', error.message, 3000);
-
       document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; navigateTo('pembayaran');
     });
     ['closePaymentModalBtn', 'cancelPaymentBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; }));
@@ -1819,14 +1735,9 @@
     // DP & REFUND
     const dpWaInput = document.getElementById('dpNomorWa'), dpCustMenu = document.getElementById('dpCustomerSuggest');
     function showDpCustSuggest() {
-      const raw = dpWaInput.value.trim(), q = raw.toLowerCase(), qWa = normalizeWa(raw);
-      const isFormattedCust = raw.includes('(') && raw.endsWith(')');
-      const list = pelangganList.filter(p => {
-        if (!q || isFormattedCust) return true;
-        return String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || String(p.nomor_wa || '').includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa));
-      }).slice(0, 15);
-      dpCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-add="1">+ Tambah Pelanggan Baru</div>`
-        + (list.length ? list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar || p.nomor_wa)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)} · ${escapeHtml(p.kota_domisili || '-')}</div></div>`).join('') : '<div class="wa-suggest-item" style="color:var(--muted);">Tidak ada pelanggan cocok.</div>');
+      const raw = dpWaInput.value.trim(), q = raw.toLowerCase(), qWa = normalizeWa(raw), isFormattedCust = raw.includes('(') && raw.endsWith(')');
+      const list = pelangganList.filter(p => (!q || isFormattedCust) ? true : (String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || String(p.nomor_wa || '').includes(q) || (qWa && normalizeWa(p.nomor_wa).includes(qWa)))).slice(0, 15);
+      dpCustMenu.innerHTML = `<div class="wa-suggest-item wa-suggest-add" data-add="1">+ Tambah Pelanggan Baru</div>` + (list.length ? list.map(p => `<div class="wa-suggest-item" data-wa="${escapeHtml(p.nomor_wa)}"><b>${escapeHtml(p.nama_lengkap_gelar || p.nomor_wa)}</b><div class="wa-suggest-sub">${escapeHtml(p.nomor_wa)} · ${escapeHtml(p.kota_domisili || '-')}</div></div>`).join('') : '<div class="wa-suggest-item" style="color:var(--muted);">Tidak ada pelanggan cocok.</div>');
       dpCustMenu.querySelector('[data-add]')?.addEventListener('mousedown', ev => { ev.preventDefault(); dpCustMenu.classList.add('hidden'); openGenericModal('pelanggan', null, async () => { await refreshAllCaches(); const last = pelangganList[pelangganList.length - 1]; if (last) dpWaInput.value = `${last.nama_lengkap_gelar} (${last.nomor_wa})`; }, 'dpModal'); });
       dpCustMenu.querySelectorAll('[data-wa]').forEach(it => it.addEventListener('mousedown', ev => { ev.preventDefault(); const c = pelangganMapByWa.get(normalizeWa(it.dataset.wa)); dpWaInput.value = c ? `${c.nama_lengkap_gelar} (${c.nomor_wa})` : normalizeWa(it.dataset.wa); dpCustMenu.classList.add('hidden'); }));
       dpCustMenu.classList.remove('hidden');
@@ -1839,8 +1750,7 @@
       backBtn.classList.toggle('hidden', !hasPrev); backBtn.onclick = () => popAndGoBack('dpModal');
       document.getElementById('dpEditId').value = editRow?.id ? String(editRow.id) : '';
       document.getElementById('dpModalTitle').textContent = editRow?.id ? `Edit DP #${editRow.id}` : 'Input DP';
-      const norm = normalizeWa(editRow?.nomor_wa || wa || '');
-      const cust = norm ? pelangganMapByWa.get(norm) : null;
+      const norm = normalizeWa(editRow?.nomor_wa || wa || ''), cust = norm ? pelangganMapByWa.get(norm) : null;
       document.getElementById('dpNomorWa').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : norm;
       document.getElementById('dpTanggal').value = (editRow?.tanggal_dp || todayJakarta()).slice(0, 10);
       document.getElementById('dpNominal').value = editRow ? formatRibuan(editRow.nominal) : '';
@@ -1852,19 +1762,12 @@
     document.getElementById('addDpFromPaymentBtn').addEventListener('click', () => openDpModal(payFilterWa || '', null));
     document.getElementById('dpForm').addEventListener('submit', async e => {
       e.preventDefault(); const nom = parseNum(document.getElementById('dpNominal').value); if (nom <= 0) return showToast('error', 'Nominal DP harus > 0.', 3000);
-      const editId = Number(document.getElementById('dpEditId').value || 0);
-      const rawWa = document.getElementById('dpNomorWa').value;
-      const parenMatch = rawWa.match(/\(([^)]+)\)\s*$/);
-      const wa = normalizeWa(parenMatch ? parenMatch[1] : rawWa);
+      const editId = Number(document.getElementById('dpEditId').value || 0), rawWa = document.getElementById('dpNomorWa').value, parenMatch = rawWa.match(/\(([^)]+)\)\s*$/), wa = normalizeWa(parenMatch ? parenMatch[1] : rawWa);
       if (!wa) return showToast('error', 'No. WA wajib diisi.', 3000);
-      if (!pelangganMapByWa.has(wa)) {
-        await db.from('pelanggan').upsert([{ nomor_wa: wa, nama_lengkap_gelar: rawWa.replace(/\s*\([^)]+\)\s*$/, '').trim() || wa, kota_domisili: '-', asal_instansi: '-', label_profesi: 'Umum', dicatat_oleh: currentUserEmail }], { onConflict: 'nomor_wa', ignoreDuplicates: true });
-      }
+      if (!pelangganMapByWa.has(wa)) await db.from('pelanggan').upsert([{ nomor_wa: wa, nama_lengkap_gelar: rawWa.replace(/\s*\([^)]+\)\s*$/, '').trim() || wa, kota_domisili: '-', asal_instansi: '-', label_profesi: 'Umum', dicatat_oleh: currentUserEmail }], { onConflict: 'nomor_wa', ignoreDuplicates: true });
       if (editId) {
-        const oldDp = dpList.find(d => d.id === editId);
-        const selisih = nom - Number(oldDp?.nominal || 0);
-        const nextSisa = Math.max(0, Number(oldDp?.sisa_saldo ?? oldDp?.nominal ?? 0) + selisih);
-        const { error } = await db.from('dp_pelanggan').update({ nomor_wa: wa, tanggal_dp: document.getElementById('dpTanggal').value, nominal: nom, sisa_saldo: nextSisa, metode: document.getElementById('dpMetode').value, keterangan: document.getElementById('dpKeterangan').value.trim() || null }).eq('id', editId);
+        const oldDp = dpList.find(d => d.id === editId), selisih = nom - Number(oldDp?.nominal || 0), nextSisa = Math.max(0, Number(oldDp?.sisa_saldo ?? oldDp?.nominal ?? 0) + selisih);
+        const { error } = await updateDpSafe(editId, { nomor_wa: wa, tanggal_dp: document.getElementById('dpTanggal').value, nominal: nom, sisa_saldo: nextSisa, metode: document.getElementById('dpMetode').value, keterangan: document.getElementById('dpKeterangan').value.trim() || null });
         if (error) return showToast('error', error.message, 3000);
       } else {
         const { error } = await db.from('dp_pelanggan').insert([{ nomor_wa: wa, tanggal_dp: document.getElementById('dpTanggal').value, nominal: nom, sisa_saldo: nom, metode: document.getElementById('dpMetode').value, status: 'Aktif', keterangan: document.getElementById('dpKeterangan').value.trim() || null, dicatat_oleh: currentUserEmail }]);
@@ -1876,21 +1779,12 @@
 
     const refundSearchEl = document.getElementById('refundTrxSearch'), refundIdEl = document.getElementById('refundTrxId'), refundMenuEl = document.getElementById('refundTrxSuggest');
     function syncRefundLimitInfo() {
-      const trxId = Number(refundIdEl.value || 0);
-      const editId = Number(document.getElementById('refundEditId').value || 0);
-      const paid = trxId ? getTrxPaidTotal(trxId) : 0;
-      const used = trxId ? getTrxRefundedTotal(trxId, editId || null) : 0;
-      const maxRef = Math.max(0, paid - used);
-      document.getElementById('refundInfoPaid').textContent = `Rp ${formatRibuan(paid) || '0'}`;
-      document.getElementById('refundInfoUsed').textContent = `Rp ${formatRibuan(used) || '0'}`;
-      document.getElementById('refundInfoMax').textContent = `Rp ${formatRibuan(maxRef) || '0'}`;
+      const trxId = Number(refundIdEl.value || 0), editId = Number(document.getElementById('refundEditId').value || 0);
+      const paid = trxId ? getTrxPaidTotal(trxId) : 0, used = trxId ? getTrxRefundedTotal(trxId, editId || null) : 0, maxRef = Math.max(0, paid - used);
+      document.getElementById('refundInfoPaid').textContent = `Rp ${formatRibuan(paid) || '0'}`; document.getElementById('refundInfoUsed').textContent = `Rp ${formatRibuan(used) || '0'}`; document.getElementById('refundInfoMax').textContent = `Rp ${formatRibuan(maxRef) || '0'}`;
       return maxRef;
     }
-    function formatTrxOption(t) {
-      const p = pelangganMapByWa.get(normalizeWa(t.nomor_wa)), w = webinarMapById.get(String(t.webinar_id));
-      const paid = getTrxPaidTotal(t.id);
-      return { id: t.id, title: `${t.kode_transaksi || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa}`, sub: `${formatWebinarLabel(w)} · Bayar Rp ${formatRibuan(paid) || '0'} · Tagihan Rp ${formatRibuan(t.total_tagihan) || '0'}` };
-    }
+    function formatTrxOption(t) { const p = pelangganMapByWa.get(normalizeWa(t.nomor_wa)), w = webinarMapById.get(String(t.webinar_id)), paid = getTrxPaidTotal(t.id); return { id: t.id, title: `${t.kode_transaksi || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa}`, sub: `${formatWebinarLabel(w)} · Bayar Rp ${formatRibuan(paid) || '0'} · Tagihan Rp ${formatRibuan(t.total_tagihan) || '0'}` }; }
     function showRefundSuggest() {
       const q = refundSearchEl.value.trim().toLowerCase(), matches = transaksiList.map(formatTrxOption).filter(o => !q || `${o.title} ${o.sub}`.toLowerCase().includes(q)).slice(0, 20);
       refundMenuEl.innerHTML = matches.length ? matches.map(m => `<div class="wa-suggest-item" data-id="${m.id}"><b>${escapeHtml(m.title)}</b><div class="wa-suggest-sub">${escapeHtml(m.sub)}</div></div>`).join('') : '<div class="wa-suggest-item" style="color:var(--muted);">Tidak ada transaksi cocok.</div>';
@@ -1917,20 +1811,12 @@
     };
     attachRibuan(document.getElementById('refundNominal'));
     document.getElementById('refundForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      const trxId = Number(refundIdEl.value || 0);
-      if (!trxId) return showToast('error', 'Pilih transaksi dari daftar suggestion.', 3000);
-      const nom = parseNum(document.getElementById('refundNominal').value);
-      if (nom <= 0) return showToast('error', 'Nominal refund harus > 0.', 3000);
-      const maxRef = syncRefundLimitInfo();
-      if (maxRef <= 0) return showToast('error', 'Transaksi ini belum memiliki nominal pembayaran aktif untuk direfund.', 3000);
+      e.preventDefault(); const trxId = Number(refundIdEl.value || 0); if (!trxId) return showToast('error', 'Pilih transaksi dari daftar suggestion.', 3000);
+      const nom = parseNum(document.getElementById('refundNominal').value); if (nom <= 0) return showToast('error', 'Nominal refund harus > 0.', 3000);
+      const maxRef = syncRefundLimitInfo(); if (maxRef <= 0) return showToast('error', 'Transaksi ini belum memiliki nominal pembayaran aktif untuk direfund.', 3000);
       if (nom > maxRef) return showToast('error', `Nominal refund (Rp ${formatRibuan(nom)}) tidak boleh melebihi batas maksimal pembayaran/DP (Rp ${formatRibuan(maxRef)}).`, 3000);
-
-      const editId = Number(document.getElementById('refundEditId').value || 0);
-      const payload = { transaksi_id: trxId, tanggal_refund: document.getElementById('refundTanggal').value, nominal: nom, metode: document.getElementById('refundMetode').value, keterangan: document.getElementById('refundKeterangan').value.trim() || null };
-      const res = editId
-        ? await db.from('refund_penjualan').update(payload).eq('id', editId)
-        : await db.from('refund_penjualan').insert([{ ...payload, dicatat_oleh: currentUserEmail }]);
+      const editId = Number(document.getElementById('refundEditId').value || 0), payload = { transaksi_id: trxId, tanggal_refund: document.getElementById('refundTanggal').value, nominal: nom, metode: document.getElementById('refundMetode').value, keterangan: document.getElementById('refundKeterangan').value.trim() || null };
+      const res = editId ? await db.from('refund_penjualan').update(payload).eq('id', editId) : await db.from('refund_penjualan').insert([{ ...payload, dicatat_oleh: currentUserEmail }]);
       if (res.error) return showToast('error', res.error.message, 3000);
       popAndGoBack('refundModal'); navigateTo('refund_penjualan');
     });
@@ -1948,51 +1834,25 @@
       { name: 'judul_panggilan', label: 'Judul Panggilan', required: true }, { name: 'jenis_kegiatan', label: 'Jenis', type: 'select', options: ['Webinar', 'Workshop', 'Seminar'] },
       { name: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date', required: true }, { name: 'tanggal_selesai', label: 'Tanggal Selesai', type: 'date', required: true }
     ];
-
     function renderProfesiSelectHtml(selectedVal) {
-      const opts = getProfesiOptions();
-      if (selectedVal && !opts.includes(selectedVal)) opts.unshift(selectedVal);
+      const opts = getProfesiOptions(); if (selectedVal && !opts.includes(selectedVal)) opts.unshift(selectedVal);
       return `<option value="">-- Pilih Profesi --</option>` + opts.map(o => `<option value="${escapeHtml(o)}" ${selectedVal === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
     }
-
     function openGenericModal(table, row, onSaved, fromModalId = null) {
       editingGenericTable = table; editingGenericRow = row || null; onAfterGenericSave = onSaved || null; if (table === 'pelanggan') loadWilayah();
       document.getElementById('genericModalAlert').classList.add('hidden'); document.getElementById('genericModalTitle').textContent = row?.id ? `Edit ${table}` : `Tambah ${table}`;
       const backBtn = document.getElementById('backGenericBtn'); backBtn.classList.toggle('hidden', !fromModalId); backBtn.onclick = () => popAndGoBack('genericModal');
       const fields = table === 'pelanggan' ? PEL_FIELDS : WEB_FIELDS, wrap = document.getElementById('genericFields');
       wrap.innerHTML = fields.map(f => {
-        if (f.type === 'profesi') {
-          const curVal = row?.[f.name] || '';
-          return `<div><div class="label-inline"><label for="profesiSelect" style="margin:0;">${f.label}</label><span class="actions" style="gap:6px;"><button type="button" class="mini-link-btn" id="addProfesiBtn">+ Tambah</button><button type="button" class="mini-link-btn" id="editProfesiBtn">Edit</button></span></div><select id="profesiSelect" name="${f.name}" ${f.required ? 'required' : ''}>${renderProfesiSelectHtml(curVal)}</select></div>`;
-        }
-        if (f.type === 'select') {
-          return `<div><label>${f.label}</label><select name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(o => `<option value="${escapeHtml(o)}" ${row?.[f.name] === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></div>`;
-        }
+        if (f.type === 'profesi') { const curVal = row?.[f.name] || ''; return `<div><div class="label-inline"><label for="profesiSelect" style="margin:0;">${f.label}</label><span class="actions" style="gap:6px;"><button type="button" class="mini-link-btn" id="addProfesiBtn">+ Tambah</button><button type="button" class="mini-link-btn" id="editProfesiBtn">Edit</button></span></div><select id="profesiSelect" name="${f.name}" ${f.required ? 'required' : ''}>${renderProfesiSelectHtml(curVal)}</select></div>`; }
+        if (f.type === 'select') return `<div><label>${f.label}</label><select name="${f.name}" ${f.required ? 'required' : ''}>${f.options.map(o => `<option value="${escapeHtml(o)}" ${row?.[f.name] === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></div>`;
         return `<div><label>${f.label}</label><input name="${f.name}" type="${f.type || 'text'}" ${f.list ? `list="${f.list}"` : ''} value="${escapeHtml(row?.[f.name] || '')}" ${f.required ? 'required' : ''} /></div>`;
       }).join('');
-
       if (table === 'pelanggan') {
         wrap.querySelector('[name="nik"]')?.addEventListener('input', ev => { const info = parseNikInfo(ev.target.value); if (info) { wrap.querySelector('[name="jenis_kelamin"]').value = info.jk; wrap.querySelector('[name="usia"]').value = info.usia; } });
         const profSel = document.getElementById('profesiSelect');
-        document.getElementById('addProfesiBtn')?.addEventListener('click', () => {
-          const baru = prompt('Nama profesi baru:');
-          if (!baru || !baru.trim()) return;
-          const clean = baru.trim();
-          saveProfesiOptions([...getProfesiOptions(), clean]);
-          profSel.innerHTML = renderProfesiSelectHtml(clean);
-          profSel.value = clean;
-        });
-        document.getElementById('editProfesiBtn')?.addEventListener('click', () => {
-          const lama = profSel.value;
-          if (!lama) return showToast('warn', 'Pilih profesi terlebih dahulu untuk diedit.', 3000);
-          const baru = prompt('Edit nama profesi:', lama);
-          if (!baru || !baru.trim()) return;
-          const clean = baru.trim();
-          const updated = getProfesiOptions().map(x => x === lama ? clean : x);
-          saveProfesiOptions(updated);
-          profSel.innerHTML = renderProfesiSelectHtml(clean);
-          profSel.value = clean;
-        });
+        document.getElementById('addProfesiBtn')?.addEventListener('click', () => { const baru = prompt('Nama profesi baru:'); if (!baru || !baru.trim()) return; const clean = baru.trim(); saveProfesiOptions([...getProfesiOptions(), clean]); profSel.innerHTML = renderProfesiSelectHtml(clean); profSel.value = clean; });
+        document.getElementById('editProfesiBtn')?.addEventListener('click', () => { const lama = profSel.value; if (!lama) return showToast('warn', 'Pilih profesi terlebih dahulu untuk diedit.', 3000); const baru = prompt('Edit nama profesi:', lama); if (!baru || !baru.trim()) return; const clean = baru.trim(); saveProfesiOptions(getProfesiOptions().map(x => x === lama ? clean : x)); profSel.innerHTML = renderProfesiSelectHtml(clean); profSel.value = clean; });
       }
       if (fromModalId) pushModal(fromModalId); pushModal('genericModal'); document.getElementById('genericModal').classList.remove('hidden');
     }
@@ -2021,7 +1881,8 @@
     async function showApp(session) {
       currentUserEmail = session?.user?.email || 'system'; document.getElementById('userEmailPill').textContent = currentUserEmail;
       document.getElementById('loginView').classList.add('hidden'); document.getElementById('appView').classList.remove('hidden');
-      if (!booted) { booted = true; loadWilayah(); navigateTo('dashboard'); }
+      const firstBoot = !booted; booted = true; resetIdleTimer();
+      if (firstBoot) { loadWilayah(); navigateTo('dashboard'); }
     }
     document.getElementById('loginForm').addEventListener('submit', async e => {
       e.preventDefault(); const email = document.getElementById('loginEmail').value.trim(), password = document.getElementById('loginPassword').value;
@@ -2029,8 +1890,8 @@
       else if (authMode === 'register') { const { data, error } = await db.auth.signUp({ email, password }); if (error) return setAuthMode('register', error.message); if (data?.session) showApp(data.session); else setAuthMode('login', 'Akun terdaftar.', 'success'); }
       else { const { data, error } = await db.auth.signInWithPassword({ email, password }); if (error) return setAuthMode('login', error.message); showApp(data.session); }
     });
-    document.getElementById('logoutBtn').addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
-    db.auth.onAuthStateChange((_ev, s) => { if (s) showApp(s); });
+    document.getElementById('logoutBtn').addEventListener('click', async () => { clearIdleTimer(); booted = false; await db.auth.signOut(); location.reload(); });
+    db.auth.onAuthStateChange((_ev, s) => { if (s) showApp(s); else { clearIdleTimer(); booted = false; } });
     (async () => { const { data: { session } } = await db.auth.getSession(); if (session) showApp(session); })();
   </script>
 </body>
