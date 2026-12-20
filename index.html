@@ -465,7 +465,7 @@
             <div><label for="salesLeadSource">Lead Source <span class="req">*</span></label><select id="salesLeadSource" required></select></div>
           </div>
           <div class="multi-web-box">
-            <div class="multi-web-head"><strong>Kegiatan (Webinar / Workshop) &amp; Nominal (1 Faktur = 1 Baris) <span class="req">*</span></strong><button type="button" id="addSalesItemBtn" class="secondary btn-sm">+ Tambah Kegiatan</button></div>
+            <div class="multi-web-head"><strong>Kegiatan (Webinar / Workshop) &amp; Nominal <span class="req">*</span></strong><button type="button" id="addSalesItemBtn" class="secondary btn-sm">+ Tambah Kegiatan</button></div>
             <div id="salesItemsRows"></div>
             <div class="hint-note">Total Tagihan: <strong id="salesTotalDisplay">Rp 0</strong></div>
           </div>
@@ -703,12 +703,25 @@
     function showAlert(el, type, msg) { el.className = `alert ${type}`; el.textContent = msg; el.classList.remove('hidden'); }
     function setMainAlert(type, msg) { const el = document.getElementById('alertBox'); if (!msg) { el.classList.add('hidden'); return; } el.className = `alert ${type}`; el.textContent = msg; el.classList.remove('hidden'); }
 
-    function makeUniqueKodeFaktur() {
-      const now = new Date();
+    function makeUniqueKodeFaktur(suffix = '', attempt = 0) {
       const tgl = todayJakarta().replace(/-/g, '');
-      const ms = String(now.getMilliseconds()).padStart(3, '0');
-      const rnd = Math.floor(10000 + Math.random() * 90000);
-      return `INV-${tgl}-${ms}${rnd}`;
+      const timeStr = nowTimeJakarta().replace(/:/g, '');
+      const uuidPart = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+        : `${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 999999)}`;
+      const extra = suffix ? `-${suffix}` : '';
+      const retry = attempt > 0 ? `-R${attempt}` : '';
+      const code = `INV-${tgl}-${timeStr}-${uuidPart}${extra}${retry}`;
+      if (transaksiList.some(t => String(t.kode_transaksi || '') === code)) {
+        return makeUniqueKodeFaktur(suffix, attempt + 1);
+      }
+      return code;
+    }
+
+    function isDuplicateKodeError(err) {
+      if (!err) return false;
+      const msg = String(err.message || '');
+      return err.code === '23505' || msg.includes('transaksi_kode_transaksi_key') || msg.includes('duplicate key');
     }
 
     function openConfirmModal({ title, message, okText = 'Ya', cancelText = 'Batal', showOk = true, danger = true }) {
@@ -796,7 +809,6 @@
       });
     }
 
-    // Method Add / Edit Modal
     document.querySelectorAll('[data-add-method]').forEach(btn => btn.addEventListener('click', () => {
       methodModalMode = 'add'; methodTargetSelectId = btn.dataset.addMethod; methodOldValue = '';
       document.getElementById('methodModalTitle').textContent = 'Tambah Metode Pembayaran';
@@ -816,11 +828,8 @@
       e.preventDefault();
       const val = document.getElementById('methodNameInput').value.trim();
       if (!val) return;
-      if (methodModalMode === 'edit' && methodOldValue) {
-        savePaymentMethods(paymentMethods.map(m => m === methodOldValue ? val : m));
-      } else {
-        savePaymentMethods([...paymentMethods, val]);
-      }
+      if (methodModalMode === 'edit' && methodOldValue) savePaymentMethods(paymentMethods.map(m => m === methodOldValue ? val : m));
+      else savePaymentMethods([...paymentMethods, val]);
       refreshMethodSelects({ [methodTargetSelectId]: val });
       document.getElementById('methodModal').classList.add('hidden');
     });
@@ -869,7 +878,6 @@
       else openGenericModal(currentNav, null);
     });
 
-    // ================= DASHBOARD =================
     const tooltipEl = document.getElementById('chartTooltip');
     function showTooltip(ev, text) { tooltipEl.textContent = text; tooltipEl.style.display = 'block'; tooltipEl.style.left = `${Math.min(window.innerWidth - 220, ev.clientX + 12)}px`; tooltipEl.style.top = `${Math.max(10, ev.clientY - 40)}px`; }
     function hideTooltip() { tooltipEl.style.display = 'none'; }
@@ -924,7 +932,6 @@
     document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
     document.getElementById('refreshDashBtn').addEventListener('click', async () => { await refreshAllCaches(); renderDashboard(); });
 
-    // ================= GROUPED SALES =================
     function buildGroupedSalesRows() {
       const groups = new Map();
       transaksiList.forEach(t => {
@@ -943,7 +950,6 @@
       });
     }
 
-    // ================= POPUP RINCIAN =================
     function openDetailPopup(group, tab = 'penjualan') {
       activePopupGroup = group; activePopupTab = tab;
       document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === tab));
@@ -1002,7 +1008,6 @@
       }
     }
 
-    // ================= TABLES =================
     function colVal(r, k) {
       if (k === '_pelanggan') return pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa || '';
       if (k === '_webinar') return Array.isArray(r.items) ? r.items.map(t => webinarMapById.get(String(t.webinar_id))?.nama_webinar || '').join(', ') : (webinarMapById.get(String(r.webinar_id))?.nama_webinar || '');
@@ -1116,7 +1121,6 @@
       await db.from('transaksi').delete().in('id', ids); navigateTo('record_penjualan');
     }
 
-    // ================= RECORD PENJUALAN =================
     function addSalesItemRow(webinarId = '', nominal = 0) {
       const container = document.getElementById('salesItemsRows'), row = document.createElement('div');
       row.className = 'multi-web-row';
@@ -1183,14 +1187,30 @@
 
       const tgl = document.getElementById('salesTanggalPenjualan').value || todayJakarta(), lead = document.getElementById('salesLeadSource').value, ket = document.getElementById('salesKeterangan').value.trim() || null;
       let insertedData = null, lastError = null;
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const kodeFaktur = makeUniqueKodeFaktur();
-        const rows = items.map(x => ({ kode_transaksi: kodeFaktur, nomor_wa: wa, tanggal_penjualan: tgl, lead_source: lead, webinar_id: x.webinar_id, total_tagihan: x.nominal, terbayar: 0, sisa: x.nominal, status: 'Belum Lunas', keterangan: ket, dicatat_oleh: currentUserEmail }));
+      let perItemUniqueMode = false;
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const baseKode = makeUniqueKodeFaktur('', attempt);
+        const rows = items.map((x, idx) => ({
+          kode_transaksi: perItemUniqueMode ? `${baseKode}-${idx + 1}` : baseKode,
+          nomor_wa: wa,
+          tanggal_penjualan: tgl,
+          lead_source: lead,
+          webinar_id: x.webinar_id,
+          total_tagihan: x.nominal,
+          terbayar: 0,
+          sisa: x.nominal,
+          status: 'Belum Lunas',
+          keterangan: ket,
+          dicatat_oleh: currentUserEmail
+        }));
         const { data, error } = await db.from('transaksi').insert(rows).select('id');
         if (!error) { insertedData = data; lastError = null; break; }
         lastError = error;
-        if (!String(error.message || '').includes('duplicate key') && error.code !== '23505') break;
+        if (!isDuplicateKodeError(error)) break;
+        if (items.length > 1 && attempt >= 1) perItemUniqueMode = true;
       }
+
       if (lastError) return showAlert(document.getElementById('salesModalAlert'), 'error', lastError.message);
       document.getElementById('salesModal').classList.add('hidden');
       await refreshAllCaches();
@@ -1198,7 +1218,6 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('salesModal').classList.add('hidden')));
 
-    // ================= DP =================
     function openDpModal(preselectWa, editRow) {
       editingDpRow = editRow || null;
       document.getElementById('dpModalAlert').classList.add('hidden');
@@ -1242,7 +1261,6 @@
     ['closeDpModalBtn', 'cancelDpBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('dpModal').classList.add('hidden')));
     document.getElementById('addDpFromPaymentBtn').addEventListener('click', () => { const v = document.getElementById('payTrxSelect').value; const trx = transaksiList.find(t => t.id === Number(v || 0)); openDpModal(trx?.nomor_wa || '', null); });
 
-    // ================= PEMBAYARAN =================
     async function recalcTransaksi(trxId) {
       if (!trxId) return;
       const { data: trx } = await db.from('transaksi').select('*').eq('id', trxId).single(); if (!trx) return;
@@ -1332,11 +1350,7 @@
     document.getElementById('paymentForm').addEventListener('submit', async e => {
       e.preventDefault();
       const selVal = document.getElementById('payTrxSelect').value;
-      if (selVal === 'DP') {
-        document.getElementById('paymentModal').classList.add('hidden');
-        openDpModal('', null);
-        return;
-      }
+      if (selVal === 'DP') { document.getElementById('paymentModal').classList.add('hidden'); openDpModal('', null); return; }
       const trx = transaksiList.find(t => t.id === Number(selVal || 0)); if (!trx) return;
       const saldoDp = getDpSaldoByWa(trx.nomor_wa), dpPakai = (!editingPaymentRow && document.getElementById('payUseDpCheck').checked) ? Math.min(saldoDp, parseNum(document.getElementById('payDpNominal').value)) : 0, nomCash = parseNum(document.getElementById('payNominal').value);
       if (!editingPaymentRow && (nomCash + dpPakai) <= 0) return showAlert(document.getElementById('paymentModalAlert'), 'error', 'Isi nominal atau pakai DP.');
@@ -1365,7 +1379,6 @@
     });
     ['closePaymentModalBtn', 'cancelPaymentBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('paymentModal').classList.add('hidden')));
 
-    // ================= REFUND =================
     function openRefundModal(preselectTrxId, editRow) {
       editingRefundRow = editRow || null;
       document.getElementById('refundModalAlert').classList.add('hidden');
@@ -1393,7 +1406,6 @@
     });
     ['closeRefundModalBtn', 'cancelRefundBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('refundModal').classList.add('hidden')));
 
-    // ================= GENERIC MODAL =================
     function openGenericModal(table, row, onSaved) {
       editingGenericTable = table; editingGenericRow = row || null; onAfterGenericSave = onSaved || null;
       document.getElementById('genericModalAlert').classList.add('hidden'); document.getElementById('genericModalTitle').textContent = row?.id ? `Edit ${table} #${row.id}` : `Tambah ${table}`;
@@ -1415,7 +1427,6 @@
     });
     ['closeGenericModalBtn', 'cancelGenericBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('genericModal').classList.add('hidden')));
 
-    // ================= AUTH =================
     let authMode = 'login';
     function setAuthMode(mode, msg, type = 'error') {
       authMode = mode;
