@@ -15,7 +15,7 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
@@ -183,6 +183,7 @@
     .summary-bar div b { font-size: 15px; }
     .dp-use-box { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .dp-use-box.disabled { background: #f1f5f9; border-color: #cbd5e1; opacity: 0.78; }
+    .dp-hint { font-size: 11.5px; color: var(--brand-dark); margin-top: 2px; }
     .wa-suggest-wrap { position: relative; }
     .wa-suggest-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 24px rgba(0,0,0,0.14); max-height: 240px; overflow-y: auto; z-index: 120; }
     .wa-suggest-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; }
@@ -510,7 +511,10 @@
             </div>
           </div>
           <div id="dpUseBox" class="dp-use-box disabled">
-            <div><strong id="dpSaldoText">Saldo DP: Rp 0</strong></div>
+            <div>
+              <strong id="dpSaldoText">Saldo DP: Rp 0</strong>
+              <div id="dpHintText" class="dp-hint hidden"></div>
+            </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <label style="margin:0;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
                 <input type="checkbox" id="payUseDpCheck" style="width:auto;" disabled />
@@ -526,9 +530,9 @@
             <div><span>Status</span><span id="paySummaryStatusBadge" class="badge belum">Belum Lunas</span></div>
           </div>
           <div class="form-grid">
-            <div><label>Tanggal Bayar <span class="req">*</span></label><input id="payTanggalBayar" type="date" required /></div>
+            <div id="payTanggalWrap"><label>Tanggal Bayar <span class="req">*</span></label><input id="payTanggalBayar" type="date" required /></div>
             <div id="payJamWrap"><label>Jam Bayar</label><input id="payJamBayar" type="time" /></div>
-            <div><label>Nominal Pembayaran (Rp)</label><input id="payNominal" type="text" inputmode="numeric" placeholder="0" /></div>
+            <div id="payNominalWrap"><label>Nominal Pembayaran (Rp)</label><input id="payNominal" type="text" inputmode="numeric" placeholder="0" /></div>
             <div id="payMetodeWrap">
               <div class="label-inline"><label for="payMetode">Metode Bayar</label><button type="button" class="mini-link-btn" id="addMethodBtn">+ Baru</button></div>
               <select id="payMetode"></select>
@@ -1350,8 +1354,9 @@
     });
     ['closeSalesModalBtn', 'cancelSalesBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; }));
 
-    // PEMBAYARAN (langsung mengurangi total tagihan, tanpa isian Status)
+    // PEMBAYARAN (1 tagihan gabungan per faktur + nama webinar + auto-DP jika sama/lebih)
     let payFilterWa = '';
+    let payGroupByKey = new Map();
     const payCustInput = document.getElementById('payCustomerInput'), payCustMenu = document.getElementById('payCustomerSuggest');
     function showPayCustSuggest() {
       const q = payCustInput.value.trim().toLowerCase(), qWa = normalizeWa(q);
@@ -1362,11 +1367,24 @@
     }
     payCustInput.addEventListener('focus', showPayCustSuggest); payCustInput.addEventListener('input', () => { payFilterWa = normalizeWa(payCustInput.value); rebuildPaySelect(); syncPaymentUI(); showPayCustSuggest(); }); payCustInput.addEventListener('blur', () => setTimeout(() => payCustMenu.classList.add('hidden'), 150));
 
-    function rebuildPaySelect(preselectId = null) {
+    function findGroupKeyByTrxId(trxId) {
+      if (!trxId) return '';
+      for (const [k, g] of payGroupByKey.entries()) {
+        if (g.items.some(t => Number(t.id) === Number(trxId))) return k;
+      }
+      return '';
+    }
+
+    function rebuildPaySelect(preselectTrxId = null) {
       const sel = document.getElementById('payTrxSelect');
-      const pool = transaksiList.filter(t => String(t.status) !== 'Batal' && (!payFilterWa || normalizeWa(t.nomor_wa) === payFilterWa));
-      sel.innerHTML = `<option value="__ALL__">All Tagihan (${pool.length} transaksi)</option>` + pool.map(t => `<option value="${t.id}">${escapeHtml(t.kode_transaksi || '#' + t.id)} · ${escapeHtml(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)} · Sisa Rp ${formatRibuan(Math.max(Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0)) || '0'}</option>`).join('');
-      sel.value = preselectId ? String(preselectId) : '__ALL__';
+      const groups = buildGroupedSalesRows().filter(g => g.items.some(t => String(t.status) !== 'Batal') && (!payFilterWa || normalizeWa(g.nomor_wa) === payFilterWa));
+      payGroupByKey = new Map(groups.map(g => [g.key, g]));
+      sel.innerHTML = `<option value="__ALL__">All Tagihan (${groups.length} faktur)</option>` + groups.map(g => {
+        const nama = pelangganMapByWa.get(normalizeWa(g.nomor_wa))?.nama_lengkap_gelar || g.nomor_wa;
+        return `<option value="${escapeHtml(g.key)}">${escapeHtml(g.kode_transaksi)} · ${escapeHtml(g.kegiatanText)} · ${escapeHtml(nama)} · Sisa Rp ${formatRibuan(g.sisa) || '0'}</option>`;
+      }).join('');
+      const matchedKey = findGroupKeyByTrxId(preselectTrxId);
+      sel.value = matchedKey || '__ALL__';
     }
 
     window.openPaymentModal = function (preselectTrxId, editPayRow, fromModalId = null) {
@@ -1375,7 +1393,7 @@
       const preTrx = preselectTrxId ? transaksiList.find(t => t.id === Number(preselectTrxId)) : null;
       payFilterWa = preTrx ? normalizeWa(preTrx.nomor_wa) : '';
       payCustInput.value = preTrx ? `${pelangganMapByWa.get(payFilterWa)?.nama_lengkap_gelar || payFilterWa} (${payFilterWa})` : '';
-      rebuildPaySelect(preTrx?.id || '__ALL__');
+      rebuildPaySelect(preTrx?.id || null);
       document.getElementById('payEditId').value = editPayRow?.id ? String(editPayRow.id) : '';
       document.getElementById('paymentModalTitle').textContent = editPayRow?.id ? `Edit Pembayaran #${editPayRow.id}` : 'Pembayaran';
       document.getElementById('payTanggalBayar').value = (editPayRow?.tanggal_bayar || todayJakarta()).slice(0, 10);
@@ -1384,19 +1402,19 @@
       if (editPayRow?.metode_pembayaran && paymentMethods.includes(editPayRow.metode_pembayaran)) document.getElementById('payMetode').value = editPayRow.metode_pembayaran;
       document.getElementById('payDpNominal').value = ''; document.getElementById('payUseDpCheck').checked = false;
       document.getElementById('payKeterangan').value = editPayRow?.keterangan || '';
-      syncPaymentUI(); if (fromModalId) pushModal(fromModalId); pushModal('paymentModal'); document.getElementById('paymentModal').classList.remove('hidden');
+      syncPaymentUI(true); if (fromModalId) pushModal(fromModalId); pushModal('paymentModal'); document.getElementById('paymentModal').classList.remove('hidden');
     };
 
     function getTargetTrxPool() {
       const val = document.getElementById('payTrxSelect').value;
       if (val && val !== '__ALL__') {
-        const one = transaksiList.find(t => t.id === Number(val));
-        return one ? [one] : [];
+        const g = payGroupByKey.get(val);
+        return g ? g.items.filter(t => String(t.status) !== 'Batal') : [];
       }
       return transaksiList.filter(t => String(t.status) !== 'Batal' && Number(t.total_tagihan || 0) > Number(t.terbayar || 0) && (!payFilterWa || normalizeWa(t.nomor_wa) === payFilterWa));
     }
 
-    function syncPaymentUI() {
+    function syncPaymentUI(autoEnableDpWhenCovers = false) {
       const pool = getTargetTrxPool();
       const total = pool.reduce((a, t) => a + Number(t.total_tagihan || 0), 0);
       const terbayar = pool.reduce((a, t) => a + Number(t.terbayar || 0), 0);
@@ -1405,18 +1423,33 @@
       const saldoDp = waScope ? getDpSaldoByWa(waScope) : 0;
       const isEdit = Boolean(document.getElementById('payEditId').value);
 
-      const dpBox = document.getElementById('dpUseBox'), dpChk = document.getElementById('payUseDpCheck'), dpInp = document.getElementById('payDpNominal');
+      const dpBox = document.getElementById('dpUseBox'), dpChk = document.getElementById('payUseDpCheck'), dpInp = document.getElementById('payDpNominal'), dpHint = document.getElementById('dpHintText');
       document.getElementById('dpSaldoText').textContent = `Saldo DP: Rp ${formatRibuan(saldoDp) || '0'}`;
+
+      const dpCoversAll = !isEdit && saldoDp > 0 && sisaTagihan > 0 && saldoDp >= sisaTagihan;
       if (!isEdit && saldoDp > 0 && sisaTagihan > 0) {
-        dpBox.classList.remove('disabled'); dpChk.disabled = false; dpInp.disabled = !dpChk.checked;
+        dpBox.classList.remove('disabled'); dpChk.disabled = false;
+        if (autoEnableDpWhenCovers && dpCoversAll) {
+          dpChk.checked = true;
+          dpInp.value = formatRibuan(sisaTagihan);
+        }
+        dpInp.disabled = !dpChk.checked;
+        dpHint.textContent = dpCoversAll
+          ? 'Saldo DP mencukupi seluruh tagihan — bisa langsung klik Simpan Pembayaran.'
+          : `Saldo DP kurang dari sisa tagihan (kurang Rp ${formatRibuan(sisaTagihan - saldoDp) || '0'}). Isi rincian pembayaran di bawah.`;
+        dpHint.classList.remove('hidden');
       } else {
         dpBox.classList.add('disabled'); dpChk.checked = false; dpChk.disabled = true; dpInp.value = ''; dpInp.disabled = true;
+        dpHint.classList.add('hidden');
       }
+
       const dpPakai = dpChk.checked ? Math.min(saldoDp, sisaTagihan, parseNum(dpInp.value)) : 0;
-      const nomTambahan = parseNum(document.getElementById('payNominal').value);
+      const nomTambahan = dpCoversAll && dpChk.checked ? 0 : parseNum(document.getElementById('payNominal').value);
       const bayarTotal = dpPakai + nomTambahan;
       const lunasPasDp = dpChk.checked && sisaTagihan > 0 && dpPakai >= sisaTagihan && nomTambahan === 0;
+
       document.getElementById('payJamWrap').classList.toggle('hidden', lunasPasDp);
+      document.getElementById('payNominalWrap').classList.toggle('hidden', lunasPasDp);
       document.getElementById('payMetodeWrap').classList.toggle('hidden', lunasPasDp);
 
       const sisaSetelah = isEdit ? sisaTagihan : Math.max(sisaTagihan - bayarTotal, 0);
@@ -1429,18 +1462,29 @@
 
       const ids = new Set(pool.map(t => t.id));
       const pays = pembayaranList.filter(p => ids.has(p.transaksi_id));
-      document.getElementById('payHistoryList').innerHTML = pays.length ? pays.map(p => `<div class="pay-item-row clickable-row" onclick="rebuildPaySelect(${p.transaksi_id});document.getElementById('payEditId').value='${p.id}';document.getElementById('payNominal').value='${formatRibuan(p.nominal)}';document.getElementById('payTanggalBayar').value='${String(p.tanggal_bayar || '').slice(0,10)}';document.getElementById('payKeterangan').value='${escapeHtml(p.keterangan || '')}';syncPaymentUI();"><div><b>${escapeHtml(formatDateId(p.tanggal_bayar))}</b> ${escapeHtml(p.jam_bayar || '')} · Rp ${formatRibuan(p.nominal)} · ${escapeHtml(p.metode_pembayaran || '-')}</div>${badgeStatus(p.status || 'Aktif')}</div>`).join('') : '<div style="font-size:12px;color:var(--muted);">Belum ada pembayaran.</div>';
+      document.getElementById('payHistoryList').innerHTML = pays.length ? pays.map(p => `<div class="pay-item-row clickable-row" onclick="rebuildPaySelect(${p.transaksi_id});document.getElementById('payEditId').value='${p.id}';document.getElementById('payNominal').value='${formatRibuan(p.nominal)}';document.getElementById('payTanggalBayar').value='${String(p.tanggal_bayar || '').slice(0,10)}';document.getElementById('payKeterangan').value='${escapeHtml(p.keterangan || '')}';syncPaymentUI(false);"><div><b>${escapeHtml(formatDateId(p.tanggal_bayar))}</b> ${escapeHtml(p.jam_bayar || '')} · Rp ${formatRibuan(p.nominal)} · ${escapeHtml(p.metode_pembayaran || '-')}</div>${badgeStatus(p.status || 'Aktif')}</div>`).join('') : '<div style="font-size:12px;color:var(--muted);">Belum ada pembayaran.</div>';
     }
-    document.getElementById('payTrxSelect').addEventListener('change', syncPaymentUI);
+    document.getElementById('payTrxSelect').addEventListener('change', () => syncPaymentUI(true));
     document.getElementById('payUseDpCheck').addEventListener('change', () => {
       const pool = getTargetTrxPool();
       const sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
       const waScope = payFilterWa || (pool[0] ? normalizeWa(pool[0].nomor_wa) : '');
       const saldoDp = waScope ? getDpSaldoByWa(waScope) : 0;
-      document.getElementById('payDpNominal').value = document.getElementById('payUseDpCheck').checked ? formatRibuan(Math.min(saldoDp, sisa)) : '';
-      syncPaymentUI();
+      if (document.getElementById('payUseDpCheck').checked) {
+        const pakai = Math.min(saldoDp, sisa);
+        document.getElementById('payDpNominal').value = formatRibuan(pakai);
+        if (saldoDp < sisa) {
+          const sisaKurang = sisa - pakai;
+          if (!parseNum(document.getElementById('payNominal').value)) {
+            document.getElementById('payNominal').value = formatRibuan(sisaKurang);
+          }
+        }
+      } else {
+        document.getElementById('payDpNominal').value = '';
+      }
+      syncPaymentUI(false);
     });
-    ['payNominal', 'payDpNominal'].forEach(id => document.getElementById(id).addEventListener('input', ev => { const d = ev.target.value.replace(/\D/g, ''); ev.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; syncPaymentUI(); }));
+    ['payNominal', 'payDpNominal'].forEach(id => document.getElementById(id).addEventListener('input', ev => { const d = ev.target.value.replace(/\D/g, ''); ev.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; syncPaymentUI(false); }));
 
     document.getElementById('paymentForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -1469,8 +1513,9 @@
       const sisa = Math.max(pool.reduce((a, t) => a + Number(t.total_tagihan || 0) - Number(t.terbayar || 0), 0), 0);
       const waScope = payFilterWa || normalizeWa(pool[0].nomor_wa);
       const saldoDp = getDpSaldoByWa(waScope);
-      const dpPakai = document.getElementById('payUseDpCheck').checked ? Math.min(saldoDp, parseNum(document.getElementById('payDpNominal').value)) : 0;
-      const nomCash = parseNum(document.getElementById('payNominal').value);
+      const dpChecked = document.getElementById('payUseDpCheck').checked;
+      const dpPakai = dpChecked ? Math.min(saldoDp, sisa, parseNum(document.getElementById('payDpNominal').value) || saldoDp) : 0;
+      const nomCash = (dpChecked && saldoDp >= sisa) ? 0 : parseNum(document.getElementById('payNominal').value);
       const bayarTotal = dpPakai + nomCash;
       if (bayarTotal <= 0) return showAlert(document.getElementById('paymentModalAlert'), 'error', 'Isi nominal atau pakai DP.');
       if (bayarTotal > sisa) return showAlert(document.getElementById('paymentModalAlert'), 'error', `Pembayaran (Rp ${formatRibuan(bayarTotal)}) melebihi sisa tagihan (Rp ${formatRibuan(sisa)}).`);
@@ -1581,7 +1626,7 @@
         const { error } = await db.from('dp_pelanggan').insert([{ nomor_wa: wa, tanggal_dp: document.getElementById('dpTanggal').value, nominal: nom, sisa_saldo: nom, metode: document.getElementById('dpMetode').value, status: 'Aktif', keterangan: document.getElementById('dpKeterangan').value.trim() || null, dicatat_oleh: currentUserEmail }]);
         if (error) return showAlert(document.getElementById('dpModalAlert'), 'error', error.message);
       }
-      await refreshAllCaches(); popAndGoBack('dpModal'); if (!document.getElementById('paymentModal').classList.contains('hidden')) syncPaymentUI(); else navigateTo('dp_penjualan');
+      await refreshAllCaches(); popAndGoBack('dpModal'); if (!document.getElementById('paymentModal').classList.contains('hidden')) { rebuildPaySelect(); syncPaymentUI(true); } else navigateTo('dp_penjualan');
     });
     ['closeDpModalBtn', 'cancelDpBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => popAndGoBack('dpModal')));
 
