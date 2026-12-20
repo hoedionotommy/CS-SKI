@@ -14,13 +14,14 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root {
-      --bg: #f4f6f9; --card: #ffffff; --ink: #161b22; --muted: #5b6575; --line: #e3e8ef;
-      --brand: #059669; --brand-dark: #047857; --brand-soft: #ecfdf5; --sidebar-w: 268px;
+      --bg: #eef2f6; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
+      --brand: #059669; --brand-dark: #047857; --brand-soft: #ecfdf5; --accent: #1d4ed8; --sidebar-w: 268px;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
@@ -39,15 +40,15 @@
     .status-pill-green { font-size: 11.5px; font-weight: 600; color: var(--brand-dark); background: var(--brand-soft); border: 1px solid #a7f3d0; padding: 5px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
     .sidebar nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .nav-btn { width: 100%; text-align: left; background: transparent; color: #374151; border: 1px solid transparent; padding: 10px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
-    .nav-btn:hover { background: #f3f4f6; }
+    .nav-btn { width: 100%; text-align: left; background: transparent; color: #334155; border: 1px solid transparent; padding: 10px 12px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+    .nav-btn:hover { background: #f1f5f9; }
     .nav-btn.active { background: var(--brand); color: #ffffff; }
     .nav-group { display: flex; flex-direction: column; gap: 4px; }
     .nav-submenu { display: none; flex-direction: column; gap: 3px; padding-left: 14px; margin-left: 8px; border-left: 2px solid var(--line); }
     .nav-group.open .nav-submenu { display: flex; }
     @media (hover: hover) and (min-width: 861px) { .nav-group:hover .nav-submenu { display: flex; } }
-    .sub-nav-btn { width: 100%; text-align: left; background: transparent; color: #4b5563; border: 1px solid transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .sub-nav-btn:hover { background: #f3f4f6; }
+    .sub-nav-btn { width: 100%; text-align: left; background: transparent; color: #475569; border: 1px solid transparent; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .sub-nav-btn:hover { background: #f1f5f9; }
     .sub-nav-btn.active { background: var(--brand-soft); color: var(--brand-dark); border-color: #a7f3d0; }
     .sidebar-footer { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
     .user-pill { font-size: 12px; color: #374151; background: #f3f4f6; border: 1px solid #d1d5db; padding: 7px 10px; border-radius: 8px; word-break: break-all; }
@@ -57,7 +58,7 @@
     .main-area { flex: 1; margin-left: var(--sidebar-w); min-width: 0; }
     .mobile-topbar { display: none; background: #ffffff; border-bottom: 1px solid var(--line); padding: 10px 16px; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 30; }
     .mobile-right { display: flex; align-items: center; gap: 8px; }
-    .container { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
+    .container { max-width: 1360px; margin: 0 auto; padding: 24px 20px 52px; }
     @media (max-width: 860px) {
       .sidebar { left: auto; right: 0; border-right: none; border-left: 1px solid var(--line); transform: translateX(100%); box-shadow: -12px 0 30px rgba(0,0,0,0.16); }
       .sidebar.open { transform: translateX(0); }
@@ -66,21 +67,21 @@
       .container { padding: 16px 14px 36px; }
     }
     .page-header {
-      background: linear-gradient(120deg, #065f46 0%, #059669 58%, #0f766e 100%);
-      color: #ffffff; border-radius: 14px; padding: 18px 22px; margin-bottom: 18px;
+      background: linear-gradient(125deg, #064e3b 0%, #059669 55%, #0284c7 100%);
+      color: #ffffff; border-radius: 16px; padding: 20px 24px; margin-bottom: 18px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-      box-shadow: 0 8px 22px rgba(5,150,105,0.16);
+      box-shadow: 0 12px 28px rgba(5,150,105,0.2);
     }
-    .page-header h1 { margin: 0; font-size: 20px; font-weight: 800; }
-    .page-header p { margin: 3px 0 0; font-size: 12.5px; opacity: 0.92; }
-    .card { background: #ffffff; border-radius: 12px; padding: 18px 20px; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,0.03); margin-bottom: 18px; }
-    .dash-hero { background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%); }
-    .dash-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+    .page-header h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
+    .page-header p { margin: 4px 0 0; font-size: 12.5px; opacity: 0.92; }
+    .card { background: #ffffff; border-radius: 14px; padding: 18px 20px; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(15,23,42,0.04); margin-bottom: 18px; }
+    .dash-hero { background: linear-gradient(145deg, #ffffff 0%, #ecfdf5 65%, #eff6ff 100%); }
+    .dash-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; background: rgba(255,255,255,0.92); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
     .dash-filter-item { display: flex; flex-direction: column; gap: 4px; min-width: 155px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button.primary { background: var(--brand); color: #ffffff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.primary:hover { background: var(--brand-dark); }
-    button.secondary { background: #ffffff; color: #374151; border: 1px solid #d1d5db; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.danger { background: #dc2626; color: #ffffff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     button.ghost-back { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
     .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; cursor: pointer; }
@@ -100,31 +101,35 @@
     .widget-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 10px; flex-wrap: wrap; }
     .widget-title-row h3 { margin: 0; font-size: 15px; }
     .widget-tag, .cashflow-total-pill { font-size: 12px; font-weight: 700; color: var(--brand-dark); background: var(--brand-soft); border: 1px solid #a7f3d0; padding: 3px 10px; border-radius: 999px; }
-    .chart-hover-box { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    .chart-hover-box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
     .chart-scroll-wrap { overflow-x: auto; width: 100%; }
-    .cashflow-svg { height: 240px; display: block; }
-    .cashflow-bar { cursor: pointer; }
-    .chart-tooltip { position: fixed; pointer-events: none; z-index: 120; background: #111827; color: #ffffff; border: 1px solid #374151; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; display: none; white-space: nowrap; }
-    .rank-item { display: flex; flex-direction: column; gap: 5px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
-    .rank-top { display: flex; justify-content: space-between; font-size: 13px; }
-    .rank-bar { height: 7px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
-    .rank-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #059669, #34d399); }
-    .breakdown-row, .activity-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .cashflow-svg { height: 245px; display: block; }
+    .cashflow-bar { cursor: pointer; transition: opacity 0.15s ease; }
+    .cashflow-bar:hover { opacity: 0.82; }
+    .chart-tooltip { position: fixed; pointer-events: none; z-index: 120; background: #0f172a; color: #ffffff; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; display: none; white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,0.22); }
+    .rank-item { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .rank-top { display: flex; justify-content: space-between; font-size: 13px; gap: 8px; }
+    .rank-bar { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .rank-bar > i { display: block; height: 100%; background: linear-gradient(90deg, #059669, #0284c7); }
+    .breakdown-row, .activity-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 
-    .io-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+    .io-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
     .io-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .io-title { font-size: 12px; font-weight: 700; color: #475569; }
-    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 10px; min-height: 200px; }
+    .io-date { width: auto; padding: 5px 8px; font-size: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px; min-height: 200px; }
     table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
-    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     th { position: relative; background: #f8fafc; color: #334155; font-weight: 700; user-select: none; }
     th.col-filtered { background: #d1fae5; color: #065f46; box-shadow: inset 0 -3px 0 var(--brand); }
+    td.num-cell, th.num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+    td.no-cell, th.no-cell { text-align: center; font-weight: 700; color: var(--muted); background: rgba(248,250,252,0.75); }
     tr.clickable-row { cursor: pointer; }
     tr.clickable-row:hover td { background: #f0fdf4; }
     .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-right: 8px; }
     .col-resizer { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
     .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }
-    .col-menu-btn { background: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
+    .col-menu-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
     .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
     .col-dropdown-menu { position: fixed; width: 290px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 90; padding: 8px; display: none; }
     .col-dropdown-menu.show { display: block; }
@@ -132,14 +137,17 @@
     .col-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
     .col-opt input { width: auto; }
 
-    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-    .stat-card { background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .stat-value { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; }
+    .stat-card { background: #ffffff; border: 1px solid var(--line); border-top: 4px solid var(--brand); border-radius: 12px; padding: 15px 17px; box-shadow: 0 2px 8px rgba(15,23,42,0.03); }
+    .stat-card.blue { border-top-color: var(--accent); }
+    .stat-card.amber { border-top-color: #d97706; }
+    .stat-card.slate { border-top-color: #475569; }
+    .stat-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .stat-value { font-size: 21px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
     .stat-value.green { color: var(--brand-dark); }
     .stat-value.amber { color: #b45309; }
-    .prog-track { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
-    .prog-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981); }
+    .prog-track { height: 11px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981, #0284c7); }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge.lunas, .badge.aktif { background: #ecfdf5; color: #047857; }
     .badge.belum { background: #fef3c7; color: #92400e; }
@@ -193,8 +201,9 @@
 
     [data-theme="dark"] { --bg: #0f141a; --card: #161c24; --ink: #e5e9f0; --muted: #9aa5b5; --line: #2a323d; --brand: #10b981; --brand-dark: #34d399; --brand-soft: #0f2e25; color-scheme: dark; }
     [data-theme="dark"] .sidebar, [data-theme="dark"] .mobile-topbar, [data-theme="dark"] .card, [data-theme="dark"] .dash-filter-bar, [data-theme="dark"] .stat-card, [data-theme="dark"] .modal-card, [data-theme="dark"] .login-card, [data-theme="dark"] .wa-suggest-menu, [data-theme="dark"] .col-dropdown-menu, [data-theme="dark"] .detail-stage { background: #161c24; border-color: #2a323d; }
+    [data-theme="dark"] .dash-hero { background: linear-gradient(145deg, #161c24 0%, #0f2e25 75%, #111f35 100%); }
     [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background: #0f141a; border-color: #364152; color: #e5e9f0; }
-    [data-theme="dark"] .io-bar, [data-theme="dark"] .summary-bar, [data-theme="dark"] .multi-web-box, [data-theme="dark"] .pay-item-row, [data-theme="dark"] th, [data-theme="dark"] .detail-side-rail, [data-theme="dark"] .detail-rail-btn, [data-theme="dark"] .auth-tabs, [data-theme="dark"] .user-pill { background: #1d2530; border-color: #2a323d; color: #e5e9f0; }
+    [data-theme="dark"] .io-bar, [data-theme="dark"] .summary-bar, [data-theme="dark"] .multi-web-box, [data-theme="dark"] .pay-item-row, [data-theme="dark"] th, [data-theme="dark"] td.no-cell, [data-theme="dark"] .detail-side-rail, [data-theme="dark"] .detail-rail-btn, [data-theme="dark"] .auth-tabs, [data-theme="dark"] .user-pill { background: #1d2530; border-color: #2a323d; color: #e5e9f0; }
     [data-theme="dark"] .ghost-back { background: #1e293b; color: #f1f5f9; border-color: #334155; }
     [data-theme="dark"] .nav-btn, [data-theme="dark"] .sub-nav-btn { color: #cbd5e1; }
     [data-theme="dark"] tr.clickable-row:hover td { background: #0f2e25; }
@@ -318,10 +327,10 @@
             </div>
             <div id="dashProgMount"></div>
             <div class="dash-grid">
-              <div class="stat-card"><div class="stat-label">Total Tagihan</div><div class="stat-value" id="statTagihan">Rp 0</div></div>
+              <div class="stat-card slate"><div class="stat-label">Total Tagihan</div><div class="stat-value" id="statTagihan">Rp 0</div></div>
               <div class="stat-card"><div class="stat-label">Terbayar</div><div class="stat-value green" id="statTerbayar">Rp 0</div></div>
-              <div class="stat-card"><div class="stat-label">Sisa Tagihan</div><div class="stat-value amber" id="statSisa">Rp 0</div></div>
-              <div class="stat-card"><div class="stat-label">Saldo DP</div><div class="stat-value" id="statDp">Rp 0</div></div>
+              <div class="stat-card amber"><div class="stat-label">Sisa Tagihan</div><div class="stat-value amber" id="statSisa">Rp 0</div></div>
+              <div class="stat-card blue"><div class="stat-label">Saldo DP</div><div class="stat-value" id="statDp">Rp 0</div></div>
             </div>
           </div>
 
@@ -351,17 +360,20 @@
           <div class="io-bar">
             <div class="io-group">
               <span class="io-title">Template:</span>
-              <button type="button" class="secondary btn-sm" id="tplXlsxBtn">Excel</button>
+              <button type="button" class="secondary btn-sm" id="tplXlsxBtn">Excel (.xlsx)</button>
               <button type="button" class="secondary btn-sm" id="tplCsvBtn">CSV</button>
               <button type="button" class="secondary btn-sm" id="tplPdfBtn">PDF</button>
             </div>
             <div class="io-group">
-              <span class="io-title">Ekspor:</span>
-              <button type="button" class="secondary btn-sm" id="expXlsxBtn">Excel</button>
+              <span class="io-title">Rentang Ekspor:</span>
+              <input type="date" id="expStartDate" class="io-date" title="Dari Tanggal" />
+              <span class="io-title">s/d</span>
+              <input type="date" id="expEndDate" class="io-date" title="Sampai Tanggal" />
+              <button type="button" class="secondary btn-sm" id="expXlsxBtn">Excel (.xlsx)</button>
               <button type="button" class="secondary btn-sm" id="expCsvBtn">CSV</button>
               <button type="button" class="secondary btn-sm" id="expPdfBtn">PDF</button>
               <button type="button" class="primary btn-sm" id="impBtn">Impor (.xlsx/.csv)</button>
-              <button type="button" class="secondary btn-sm" id="resetColWidthBtn">Reset Lebar Kolom</button>
+              <button type="button" class="secondary btn-sm" id="resetColWidthBtn">Reset Lebar</button>
               <input id="importFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
             </div>
           </div>
@@ -520,7 +532,7 @@
       </div>
     </div>
 
-    <!-- MODAL REFUND (DENGAN AUTOCOMPLETE RINCIAAN) -->
+    <!-- MODAL REFUND -->
     <div id="refundModal" class="modal-backdrop layer-3 hidden">
       <div class="modal-card sm">
         <div class="modal-header">
@@ -634,9 +646,9 @@
 
     function escapeHtml(v) { return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
     function normalizeWa(v) { let d = String(v || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); else if (d.startsWith('8')) d = '62' + d; return d; }
-    function formatRibuan(v) { const d = String(v ?? '').replace(/\D/g, ''); return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; }
+    function formatRibuan(v) { const n = Number(String(v ?? '').replace(/[^\d-]/g, '')); if (Number.isNaN(n)) return ''; return Math.trunc(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
     function parseNum(v) { const d = String(v ?? '').replace(/\D/g, ''); return d ? Number(d) : 0; }
-    function attachRibuan(el) { if (el) el.addEventListener('input', () => { el.value = formatRibuan(el.value); }); }
+    function attachRibuan(el) { if (el) el.addEventListener('input', () => { const d = el.value.replace(/\D/g, ''); el.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; }); }
     function todayJakarta() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()); }
     function startOfMonthJakarta() { return todayJakarta().slice(0, 8) + '01'; }
     function nowTimeJakarta() { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()); }
@@ -739,8 +751,11 @@
     // DASHBOARD + CHART
     document.getElementById('dashStartDate').value = startOfMonthJakarta();
     document.getElementById('dashEndDate').value = todayJakarta();
+    document.getElementById('expStartDate').value = startOfMonthJakarta();
+    document.getElementById('expEndDate').value = todayJakarta();
+
     const tooltipEl = document.getElementById('chartTooltip');
-    function showTooltip(ev, txt) { tooltipEl.textContent = txt; tooltipEl.style.display = 'block'; tooltipEl.style.left = `${Math.min(window.innerWidth - 220, ev.clientX + 12)}px`; tooltipEl.style.top = `${Math.max(10, ev.clientY - 36)}px`; }
+    function showTooltip(ev, txt) { tooltipEl.textContent = txt; tooltipEl.style.display = 'block'; tooltipEl.style.left = `${Math.min(window.innerWidth - 240, ev.clientX + 12)}px`; tooltipEl.style.top = `${Math.max(10, ev.clientY - 36)}px`; }
     function hideTooltip() { tooltipEl.style.display = 'none'; }
 
     function renderDashboard() {
@@ -761,19 +776,19 @@
       document.getElementById('statSisa').textContent = `Rp ${formatRibuan(sisa) || '0'}`;
       document.getElementById('statDp').textContent = `Rp ${formatRibuan(dpSaldo) || '0'}`;
       const pct = tag ? Math.round((byr / tag) * 100) : 100;
-      document.getElementById('dashProgMount').innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px;"><span>Pelunasan</span><span>${pct}%</span></div><div class="prog-track"><div class="prog-fill" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
+      document.getElementById('dashProgMount').innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px;"><span>Rasio Pelunasan</span><span>${pct}%</span></div><div class="prog-track"><div class="prog-fill" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
 
       const pays = pembayaranList.filter(p => { if (String(p.status || 'Aktif') === 'Batal') return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       const dayMap = new Map(); let cash = 0;
       pays.forEach(p => { const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); const n = Number(p.nominal || 0); cash += n; dayMap.set(dt, (dayMap.get(dt) || 0) + n); });
       document.getElementById('cashflowTotalPill').textContent = `Rp ${formatRibuan(cash) || '0'}`;
       const keys = Array.from(dayMap.keys()).sort();
-      if (!keys.length) document.getElementById('cashflowChartMount').innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">Belum ada arus kas.</div>';
+      if (!keys.length) document.getElementById('cashflowChartMount').innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);">Belum ada arus kas pada rentang tanggal ini.</div>';
       else {
-        const maxV = Math.max(1, ...keys.map(k => dayMap.get(k) || 0)), colW = 62, svgW = Math.max(360, keys.length * colW + 20), svgH = 235;
+        const maxV = Math.max(1, ...keys.map(k => dayMap.get(k) || 0)), colW = 64, svgW = Math.max(380, keys.length * colW + 24), svgH = 242;
         const bars = keys.map((k, i) => {
-          const v = dayMap.get(k) || 0, h = (v / maxV) * 155, x = 14 + i * colW, y = 200 - h;
-          return `<rect class="cashflow-bar" x="${x}" y="${y}" width="32" height="${Math.max(2, h)}" rx="4" fill="#10b981" data-tip="${escapeHtml(`${k}: Rp ${formatRibuan(v)}`)}" /><text x="${x + 16}" y="220" text-anchor="middle" font-size="10" fill="#6b7280">${escapeHtml(k.slice(5))}</text>`;
+          const v = dayMap.get(k) || 0, h = (v / maxV) * 160, x = 16 + i * colW, y = 204 - h;
+          return `<rect class="cashflow-bar" x="${x}" y="${y}" width="34" height="${Math.max(3, h)}" rx="6" fill="#059669" data-tip="${escapeHtml(`${formatDateId(k)}: Rp ${formatRibuan(v)}`)}" /><text x="${x + 17}" y="226" text-anchor="middle" font-size="10.5" fill="#64748b">${escapeHtml(k.slice(5))}</text>`;
         }).join('');
         const mount = document.getElementById('cashflowChartMount');
         mount.innerHTML = `<div class="chart-scroll-wrap"><svg class="cashflow-svg" style="width:${svgW}px" viewBox="0 0 ${svgW} ${svgH}">${bars}</svg></div>`;
@@ -783,7 +798,7 @@
       const webAgg = new Map();
       filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => { const w = webinarMapById.get(String(t.webinar_id)); const k = String(t.webinar_id); const cur = webAgg.get(k) || { name: w?.nama_webinar || `#${k}`, total: 0 }; cur.total += Number(t.total_tagihan || 0); webAgg.set(k, cur); });
       const topWeb = Array.from(webAgg.values()).sort((a, b) => b.total - a.total).slice(0, 5), maxW = Math.max(1, ...topWeb.map(x => x.total));
-      document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map(w => `<div class="rank-item"><div class="rank-top"><b>${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
+      document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
 
       const pmAgg = new Map();
       pays.forEach(p => { const k = p.metode_pembayaran || 'Lainnya'; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
@@ -793,7 +808,7 @@
     ['dashBrandFilter', 'dashStartDate', 'dashEndDate'].forEach(id => document.getElementById(id).addEventListener('change', renderDashboard));
     document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
 
-    // NAV & TABLE + RESIZABLE COLUMNS + FILTER/SORT + PAGINATION
+    // NAV & TABLE + RESIZABLE COLUMNS + FILTER/SORT + PAGINATION + STATIC ROW NUMBER
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const pagerState = { items: [], page: 1, size: 10 };
     const colState = { sortKey: null, sortDir: 'asc', filters: {} };
@@ -802,7 +817,7 @@
       try { return JSON.parse(localStorage.getItem(`sk_colw_${nav}`) || '{}'); } catch (e) { return {}; }
     }
     function saveColWidth(nav, key, w) {
-      const cur = getColWidths(nav); cur[key] = Math.max(70, Math.round(w));
+      const cur = getColWidths(nav); cur[key] = Math.max(60, Math.round(w));
       try { localStorage.setItem(`sk_colw_${nav}`, JSON.stringify(cur)); } catch (e) {}
     }
     document.getElementById('resetColWidthBtn').addEventListener('click', () => {
@@ -821,7 +836,7 @@
       const meta = {
         dashboard: ['Dashboard', 'Ringkasan penjualan, DP, pembayaran, dan refund', false, ''],
         pelanggan: ['Pelanggan', 'Kelola data pelanggan dan lanjut ke penjualan/pembayaran', true, '+ Tambah Pelanggan'],
-        record_penjualan: ['Record Penjualan', 'Multi-kegiatan digabung dalam 1 baris faktur, kolom bisa digeser', true, '+ Record Penjualan'],
+        record_penjualan: ['Record Penjualan', 'Multi-kegiatan digabung dalam 1 baris faktur, nomor statis & kolom bisa digeser', true, '+ Record Penjualan'],
         dp_penjualan: ['DP / Uang Muka', 'Kelola saldo DP pelanggan', true, '+ Input DP'],
         pembayaran: ['Pembayaran', 'Catat dan pantau pembayaran faktur', true, '+ Input Pembayaran'],
         refund_penjualan: ['Refund', 'Kelola pengembalian dana', true, '+ Input Refund'],
@@ -856,15 +871,20 @@
     }
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? [...pembayaranList] : [...refundList];
+      rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1 }));
       Object.keys(colState.filters).forEach(k => { if (colState.filters[k]?.length) rows = rows.filter(r => colState.filters[k].includes(colVal(r, k))); });
       if (colState.sortKey) { const d = colState.sortDir === 'desc' ? -1 : 1; rows.sort((a, b) => colVal(a, colState.sortKey).localeCompare(colVal(b, colState.sortKey), 'id', { numeric: true }) * d); }
       currentRowsCache = rows; pagerState.items = rows; pagerState.page = 1;
       renderPagedRows();
     }
-    function thFilter(label, key, defaultW = 150) {
+    function thFilter(label, key, defaultW = 150, extraClass = '') {
       const w = getColWidths(currentNav)[key] || defaultW;
       const f = (colState.filters[key] || []).length > 0, s = colState.sortKey === key;
-      return `<th data-col-key="${escapeHtml(key)}" style="width:${w}px" class="${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`;
+      return `<th data-col-key="${escapeHtml(key)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`;
+    }
+    function thNo() {
+      const w = getColWidths(currentNav)._no || 68;
+      return `<th class="no-cell" style="width:${w}px">No<span class="col-resizer" data-resize-key="_no"></span></th>`;
     }
     function attachColumnResizers() {
       document.querySelectorAll('#mainDataTable .col-resizer').forEach(handle => {
@@ -873,7 +893,7 @@
           const th = handle.parentElement, key = handle.dataset.resizeKey;
           const startX = ev.clientX, startW = th.getBoundingClientRect().width;
           handle.classList.add('resizing');
-          const onMove = me => { th.style.width = `${Math.max(70, startW + (me.clientX - startX))}px`; };
+          const onMove = me => { th.style.width = `${Math.max(60, startW + (me.clientX - startX))}px`; };
           const onUp = () => {
             handle.classList.remove('resizing');
             saveColWidth(currentNav, key, th.getBoundingClientRect().width);
@@ -890,43 +910,43 @@
       const actW = getColWidths(currentNav)._aksi || 135;
 
       if (currentNav === 'pelanggan') {
-        head.innerHTML = `<tr><th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Nama', '_pelanggan', 220)}${thFilter('No. WA', 'nomor_wa', 150)}${thFilter('Kota', 'kota_domisili', 160)}${thFilter('Profesi', 'label_profesi', 170)}</tr>`;
-        body.innerHTML = rows.map((p, i) => `<tr><td><div class="row-actions"><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm primary" data-p-jual="${i}">Jual</button></div></td><td><b>${escapeHtml(p.nama_lengkap_gelar)}</b></td><td>${escapeHtml(p.nomor_wa)}</td><td>${escapeHtml(p.kota_domisili || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Nama', '_pelanggan', 220)}${thFilter('No. WA', 'nomor_wa', 150)}${thFilter('Kota', 'kota_domisili', 160)}${thFilter('Profesi', 'label_profesi', 170)}</tr>`;
+        body.innerHTML = rows.map((p, i) => `<tr><td class="no-cell">${p._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm primary" data-p-jual="${i}">Jual</button></div></td><td><b>${escapeHtml(p.nama_lengkap_gelar)}</b></td><td>${escapeHtml(p.nomor_wa)}</td><td>${escapeHtml(p.kota_domisili || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
         body.querySelectorAll('[data-p-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('pelanggan', rows[Number(b.dataset.pEdit)])));
         body.querySelectorAll('[data-p-jual]').forEach(b => b.addEventListener('click', () => openSalesModal(rows[Number(b.dataset.pJual)], null, 'pelanggan')));
       } else if (currentNav === 'record_penjualan') {
-        head.innerHTML = `<tr><th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Faktur', 'kode_transaksi', 190)}${thFilter('Status', 'status', 120)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Pelanggan', '_pelanggan', 210)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Tagihan', 'total_tagihan', 135)}${thFilter('Terbayar', 'terbayar', 135)}${thFilter('Sisa', 'sisa', 135)}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Faktur', 'kode_transaksi', 190)}${thFilter('Status', 'status', 120)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Pelanggan', '_pelanggan', 210)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Tagihan', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}</tr>`;
         body.innerHTML = rows.map((g, i) => {
           const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa));
-          return `<tr class="clickable-row" data-g-open="${i}"><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm primary" data-g-pay="${i}">Bayar</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td>Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td>Rp ${formatRibuan(g.terbayar) || '0'}</td><td>Rp ${formatRibuan(g.sisa) || '0'}</td></tr>`;
+          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm primary" data-g-pay="${i}">Bayar</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-g-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openDetailPopup(rows[Number(tr.dataset.gOpen)]); }));
         body.querySelectorAll('[data-g-edit]').forEach(b => b.addEventListener('click', () => openSalesModal(null, rows[Number(b.dataset.gEdit)], 'record_penjualan')));
         body.querySelectorAll('[data-g-pay]').forEach(b => b.addEventListener('click', () => openPaymentModal(rows[Number(b.dataset.gPay)].items[0]?.id, null, 'record_penjualan')));
       } else if (currentNav === 'pembayaran') {
-        head.innerHTML = `<tr><th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Jam', 'jam_bayar', 95)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 140)}${thFilter('Metode', 'metode_pembayaran', 140)}${thFilter('Status', 'status', 110)}</tr>`;
-        body.innerHTML = rows.map(r => `<tr><td><button class="btn-sm btn-edit" onclick="openPaymentModal(${r.transaksi_id}, null, 'pembayaran')">Bayar</button></td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td>${escapeHtml(r.jam_bayar || '-')}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td>Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${badgeStatus(r.status || 'Aktif')}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Jam', 'jam_bayar', 95)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Metode', 'metode_pembayaran', 140)}${thFilter('Status', 'status', 110)}</tr>`;
+        body.innerHTML = rows.map(r => `<tr><td class="no-cell">${r._no_statis}</td><td><button class="btn-sm btn-edit" onclick="openPaymentModal(${r.transaksi_id}, null, 'pembayaran')">Bayar</button></td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td>${escapeHtml(r.jam_bayar || '-')}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${badgeStatus(r.status || 'Aktif')}</td></tr>`).join('');
       } else if (currentNav === 'dp_penjualan') {
-        head.innerHTML = `<tr>${thFilter('Tanggal', 'tanggal_dp', 130)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 140)}${thFilter('Sisa Saldo', 'sisa_saldo', 140)}${thFilter('Metode', 'metode', 135)}${thFilter('Status', 'status', 110)}</tr>`;
-        body.innerHTML = rows.map(d => `<tr><td>${escapeHtml(formatDateId(d.tanggal_dp))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa)}</td><td>Rp ${formatRibuan(d.nominal) || '0'}</td><td><b>Rp ${formatRibuan(d.sisa_saldo ?? d.nominal) || '0'}</b></td><td>${escapeHtml(d.metode || '-')}</td><td>${badgeStatus(d.status || 'Aktif')}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}${thFilter('Tanggal', 'tanggal_dp', 130)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Sisa Saldo', 'sisa_saldo', 145, 'num-cell')}${thFilter('Metode', 'metode', 135)}${thFilter('Status', 'status', 110)}</tr>`;
+        body.innerHTML = rows.map(d => `<tr><td class="no-cell">${d._no_statis}</td><td>${escapeHtml(formatDateId(d.tanggal_dp))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(d.nominal) || '0'}</td><td class="num-cell"><b>Rp ${formatRibuan(d.sisa_saldo ?? d.nominal) || '0'}</b></td><td>${escapeHtml(d.metode || '-')}</td><td>${badgeStatus(d.status || 'Aktif')}</td></tr>`).join('');
       } else if (currentNav === 'refund_penjualan') {
-        head.innerHTML = `<tr>${thFilter('Tanggal', 'tanggal_refund', 130)}${thFilter('Transaksi', 'transaksi_id', 260)}${thFilter('Nominal', 'nominal', 140)}${thFilter('Metode', 'metode', 135)}<th>Keterangan</th></tr>`;
+        head.innerHTML = `<tr>${thNo()}${thFilter('Tanggal', 'tanggal_refund', 130)}${thFilter('Transaksi', 'transaksi_id', 260)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Metode', 'metode', 135)}<th>Keterangan</th></tr>`;
         body.innerHTML = rows.map(r => {
           const t = transaksiList.find(x => x.id === r.transaksi_id);
           const p = t ? pelangganMapByWa.get(normalizeWa(t.nomor_wa)) : null;
           const w = t ? webinarMapById.get(String(t.webinar_id)) : null;
           const label = t ? `${t.kode_transaksi || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa} (${w?.nama_webinar || ''})` : `#${r.transaksi_id}`;
-          return `<tr><td>${escapeHtml(formatDateId(r.tanggal_refund))}</td><td>${escapeHtml(label)}</td><td>Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode || '-')}</td><td>${escapeHtml(r.keterangan || '-')}</td></tr>`;
+          return `<tr><td class="no-cell">${r._no_statis}</td><td>${escapeHtml(formatDateId(r.tanggal_refund))}</td><td>${escapeHtml(label)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode || '-')}</td><td>${escapeHtml(r.keterangan || '-')}</td></tr>`;
         }).join('');
       } else if (currentNav === 'webinar') {
-        head.innerHTML = `<tr><th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 280)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Mulai', 'tanggal_mulai', 130)}</tr>`;
-        body.innerHTML = rows.map((w, i) => `<tr><td><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 280)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Mulai', 'tanggal_mulai', 130)}</tr>`;
+        body.innerHTML = rows.map((w, i) => `<tr><td class="no-cell">${w._no_statis}</td><td><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td></tr>`).join('');
         body.querySelectorAll('[data-w-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('webinar', rows[Number(b.dataset.wEdit)])));
       }
       attachColumnResizers();
       head.querySelectorAll('.col-menu-btn').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openColMenu(b, b.dataset.col); }));
       const total = pagerState.items.length, pages = Math.max(1, Math.ceil(total / pagerState.size));
-      document.getElementById('tablePager').innerHTML = `<div class="pager"><div class="actions"><span>Tampil</span><select id="pgSize" style="width:auto;">${PAGE_SIZES.map(n => `<option value="${n}" ${n === pagerState.size ? 'selected' : ''}>${n}</option>`).join('')}</select><span>${start + 1}–${Math.min(start + pagerState.size, total)} / ${total}</span></div><div class="actions"><button class="secondary btn-sm" id="pgPrev" ${pagerState.page <= 1 ? 'disabled' : ''}>Prev</button><button class="secondary btn-sm" id="pgNext" ${pagerState.page >= pages ? 'disabled' : ''}>Next</button></div></div>`;
+      document.getElementById('tablePager').innerHTML = `<div class="pager"><div class="actions"><span>Tampil</span><select id="pgSize" style="width:auto;">${PAGE_SIZES.map(n => `<option value="${n}" ${n === pagerState.size ? 'selected' : ''}>${n}</option>`).join('')}</select><span>${start + 1}–${Math.min(start + pagerState.size, total)} / ${total} data</span></div><div class="actions"><button class="secondary btn-sm" id="pgPrev" ${pagerState.page <= 1 ? 'disabled' : ''}>Prev</button><button class="secondary btn-sm" id="pgNext" ${pagerState.page >= pages ? 'disabled' : ''}>Next</button></div></div>`;
       document.getElementById('pgSize').addEventListener('change', e => { pagerState.size = Number(e.target.value); pagerState.page = 1; renderPagedRows(); });
       document.getElementById('pgPrev').addEventListener('click', () => { pagerState.page--; renderPagedRows(); });
       document.getElementById('pgNext').addEventListener('click', () => { pagerState.page++; renderPagedRows(); });
@@ -987,42 +1007,206 @@
       }
     }
 
-    // EKSPOR / TEMPLATE / IMPOR
-    function getExportRows() {
-      if (currentNav === 'pelanggan') return pelangganList.map(p => ({ nama_lengkap_gelar: p.nama_lengkap_gelar, nomor_wa: p.nomor_wa, nik: p.nik, kota_domisili: p.kota_domisili, asal_instansi: p.asal_instansi, label_profesi: p.label_profesi }));
-      if (currentNav === 'record_penjualan') return buildGroupedSalesRows().map(g => ({ kode_transaksi: g.kode_transaksi, nomor_wa: g.nomor_wa, tanggal_penjualan: g.tanggal_penjualan, lead_source: g.lead_source, kegiatan: g.kegiatanText, total_tagihan: g.total_tagihan, terbayar: g.terbayar, sisa: g.sisa, status: g.status }));
-      if (currentNav === 'pembayaran') return pembayaranList.map(p => ({ transaksi_id: p.transaksi_id, nomor_wa: p.nomor_wa, tanggal_bayar: p.tanggal_bayar, jam_bayar: p.jam_bayar, nominal: p.nominal, metode_pembayaran: p.metode_pembayaran, status: p.status }));
-      if (currentNav === 'dp_penjualan') return dpList.map(d => ({ nomor_wa: d.nomor_wa, tanggal_dp: d.tanggal_dp, nominal: d.nominal, sisa_saldo: d.sisa_saldo ?? d.nominal, metode: d.metode, status: d.status }));
-      return webinarList.map(w => ({ brand: w.brand, nama_webinar: w.nama_webinar, judul_panggilan: w.judul_panggilan, jenis_kegiatan: w.jenis_kegiatan, tanggal_mulai: w.tanggal_mulai, tanggal_selesai: w.tanggal_selesai }));
+    // EKSPOR & TEMPLATE RAPI (EXCELJS + CSV + PDF + RENTANG TANGGAL + NOMINAL PEMISAH)
+    function inDateRange(val, start, end) {
+      if (!val) return true;
+      const d = String(val).slice(0, 10);
+      if (start && d < start) return false;
+      if (end && d > end) return false;
+      return true;
     }
-    function exportRows(rows, name, fmt) {
-      if (!rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data.');
-      if (fmt === 'pdf') {
-        const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: 'landscape' });
-        const cols = Object.keys(rows[0]); doc.text(name, 14, 14);
-        doc.autoTable({ head: [cols], body: rows.map(r => cols.map(c => r[c] ?? '')), startY: 20 });
-        doc.save(`${name}.pdf`); return;
+    function getExportSpec() {
+      const start = document.getElementById('expStartDate').value || '';
+      const end = document.getElementById('expEndDate').value || '';
+      if (currentNav === 'pelanggan') {
+        const rows = pelangganList.filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({
+          No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': p.nomor_wa, NIK: p.nik, Kota: p.kota_domisili, Instansi: p.asal_instansi, Profesi: p.label_profesi
+        }));
+        return { title: 'Data Pelanggan', rows, numCols: [] };
       }
-      const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Data');
-      XLSX.writeFile(wb, fmt === 'csv' ? `${name}.csv` : `${name}.xlsx`);
+      if (currentNav === 'record_penjualan') {
+        const rows = buildGroupedSalesRows().filter(g => inDateRange(g.tanggal_penjualan, start, end)).map((g, i) => ({
+          No: i + 1, Faktur: g.kode_transaksi, Tanggal: String(g.tanggal_penjualan || '').slice(0, 10), Pelanggan: pelangganMapByWa.get(normalizeWa(g.nomor_wa))?.nama_lengkap_gelar || g.nomor_wa, 'No. WA': g.nomor_wa, Kegiatan: g.kegiatanText, Tagihan: Number(g.total_tagihan || 0), Terbayar: Number(g.terbayar || 0), Sisa: Number(g.sisa || 0), Status: g.status
+        }));
+        return { title: 'Record Penjualan', rows, numCols: ['Tagihan', 'Terbayar', 'Sisa'] };
+      }
+      if (currentNav === 'pembayaran') {
+        const rows = pembayaranList.filter(p => inDateRange(p.tanggal_bayar, start, end)).map((p, i) => ({
+          No: i + 1, Tanggal: String(p.tanggal_bayar || '').slice(0, 10), Jam: p.jam_bayar || '', Pelanggan: pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, Nominal: Number(p.nominal || 0), Metode: p.metode_pembayaran || '', Status: p.status || 'Aktif'
+        }));
+        return { title: 'Riwayat Pembayaran', rows, numCols: ['Nominal'] };
+      }
+      if (currentNav === 'dp_penjualan') {
+        const rows = dpList.filter(d => inDateRange(d.tanggal_dp, start, end)).map((d, i) => ({
+          No: i + 1, Tanggal: String(d.tanggal_dp || '').slice(0, 10), Pelanggan: pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa, 'No. WA': d.nomor_wa, Nominal: Number(d.nominal || 0), 'Sisa Saldo': Number(d.sisa_saldo ?? d.nominal ?? 0), Metode: d.metode || '', Status: d.status || 'Aktif'
+        }));
+        return { title: 'DP / Uang Muka', rows, numCols: ['Nominal', 'Sisa Saldo'] };
+      }
+      if (currentNav === 'refund_penjualan') {
+        const rows = refundList.filter(r => inDateRange(r.tanggal_refund, start, end)).map((r, i) => ({
+          No: i + 1, Tanggal: String(r.tanggal_refund || '').slice(0, 10), 'ID Transaksi': r.transaksi_id, Nominal: Number(r.nominal || 0), Metode: r.metode || '', Keterangan: r.keterangan || ''
+        }));
+        return { title: 'Refund Penjualan', rows, numCols: ['Nominal'] };
+      }
+      const rows = webinarList.filter(w => inDateRange(w.tanggal_mulai, start, end)).map((w, i) => ({
+        No: i + 1, Brand: w.brand || '', 'Nama Kegiatan': w.nama_webinar, Panggilan: w.judul_panggilan || '', Jenis: w.jenis_kegiatan || '', Mulai: String(w.tanggal_mulai || '').slice(0, 10), Selesai: String(w.tanggal_selesai || '').slice(0, 10)
+      }));
+      return { title: 'Daftar Webinar', rows, numCols: [] };
     }
-    function getSampleRows() {
-      return currentNav === 'webinar'
-        ? [{ brand: 'Dokter Spesial (DS)', nama_webinar: 'Webinar Contoh', judul_panggilan: 'WC-2026', jenis_kegiatan: 'Webinar', tanggal_mulai: '2026-12-25', tanggal_selesai: '2026-12-25' }]
-        : [{ nama_lengkap_gelar: 'dr. Contoh, Sp.PD', nomor_wa: '6281234567890', nik: '3573000000000001', kota_domisili: 'Kota Malang', asal_instansi: 'RSUD', label_profesi: 'Dokter Spesialis' }];
+
+    function getTemplateSpec() {
+      if (currentNav === 'webinar') {
+        return {
+          title: 'Template Impor Webinar',
+          numCols: [],
+          rows: [
+            { No: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Webinar Contoh', judul_panggilan: 'WC-2026', jenis_kegiatan: 'Webinar', tanggal_mulai: '2026-12-25', tanggal_selesai: '2026-12-25' }
+          ]
+        };
+      }
+      return {
+        title: 'Template Impor Pelanggan',
+        numCols: [],
+        rows: [
+          { No: 1, nama_lengkap_gelar: 'dr. Contoh, Sp.PD', nomor_wa: '6281234567890', nik: '3573000000000001', kota_domisili: 'Kota Malang', asal_instansi: 'RSUD', label_profesi: 'Dokter Spesialis' }
+        ]
+      };
     }
-    document.getElementById('tplXlsxBtn').onclick = () => exportRows(getSampleRows(), `template_${currentNav}`, 'xlsx');
-    document.getElementById('tplCsvBtn').onclick = () => exportRows(getSampleRows(), `template_${currentNav}`, 'csv');
-    document.getElementById('tplPdfBtn').onclick = () => exportRows(getSampleRows(), `template_${currentNav}`, 'pdf');
-    document.getElementById('expXlsxBtn').onclick = () => exportRows(getExportRows(), `ekspor_${currentNav}`, 'xlsx');
-    document.getElementById('expCsvBtn').onclick = () => exportRows(getExportRows(), `ekspor_${currentNav}`, 'csv');
-    document.getElementById('expPdfBtn').onclick = () => exportRows(getExportRows(), `ekspor_${currentNav}`, 'pdf');
+
+    async function exportStyledExcel(spec, fileName) {
+      if (!spec.rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data untuk diekspor.');
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Data');
+      const cols = Object.keys(spec.rows[0]);
+      const start = document.getElementById('expStartDate').value || '-';
+      const end = document.getElementById('expEndDate').value || '-';
+
+      ws.mergeCells(1, 1, 1, cols.length);
+      const tCell = ws.getCell(1, 1);
+      tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`;
+      tCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+      tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } };
+      tCell.alignment = { vertical: 'middle', horizontal: 'left' };
+      ws.getRow(1).height = 28;
+
+      ws.mergeCells(2, 1, 2, cols.length);
+      const sCell = ws.getCell(2, 1);
+      sCell.value = `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`;
+      sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } };
+      sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+      ws.getRow(2).height = 20;
+
+      const hdrRow = ws.getRow(4);
+      cols.forEach((c, idx) => {
+        const cell = hdrRow.getCell(idx + 1);
+        cell.value = c;
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+        cell.alignment = { vertical: 'middle', horizontal: spec.numCols.includes(c) ? 'right' : (c === 'No' ? 'center' : 'left') };
+        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      hdrRow.height = 24;
+
+      spec.rows.forEach((r, rIdx) => {
+        const row = ws.getRow(5 + rIdx);
+        const zebra = rIdx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+        cols.forEach((c, cIdx) => {
+          const cell = row.getCell(cIdx + 1);
+          const val = r[c] ?? '';
+          cell.value = val;
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
+          cell.border = { top: { style: 'thin', color: { argb: 'FFE2E8F0' } }, bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } }, left: { style: 'thin', color: { argb: 'FFE2E8F0' } }, right: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+          if (spec.numCols.includes(c)) {
+            cell.numFmt = '#,##0';
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          } else if (c === 'No') {
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          } else {
+            cell.alignment = { horizontal: 'left', vertical: 'middle' };
+          }
+        });
+      });
+
+      if (spec.numCols.length) {
+        const totRowIdx = 5 + spec.rows.length;
+        const totRow = ws.getRow(totRowIdx);
+        cols.forEach((c, cIdx) => {
+          const cell = totRow.getCell(cIdx + 1);
+          if (cIdx === 0) cell.value = 'TOTAL';
+          else if (spec.numCols.includes(c)) {
+            cell.value = spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0);
+            cell.numFmt = '#,##0';
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          }
+          cell.font = { bold: true };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+          cell.border = { top: { style: 'medium' }, bottom: { style: 'double' } };
+        });
+      }
+
+      ws.columns.forEach((col, i) => {
+        const key = cols[i];
+        let maxLen = String(key || '').length + 4;
+        spec.rows.forEach(r => {
+          const v = r[key];
+          const txt = spec.numCols.includes(key) ? formatRibuan(v) : String(v ?? '');
+          if (txt.length + 3 > maxLen) maxLen = Math.min(48, txt.length + 3);
+        });
+        col.width = Math.max(10, maxLen);
+      });
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCsvClean(spec, fileName) {
+      if (!spec.rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data.');
+      const cols = Object.keys(spec.rows[0]);
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [cols.map(esc).join(',')];
+      spec.rows.forEach(r => {
+        lines.push(cols.map(c => esc(spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : (r[c] ?? ''))).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${fileName}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportPdfClean(spec, fileName) {
+      if (!spec.rows.length) return showAlert(document.getElementById('alertBox'), 'warn', 'Tidak ada data.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape' });
+      const cols = Object.keys(spec.rows[0]);
+      const start = document.getElementById('expStartDate').value || '-';
+      const end = document.getElementById('expEndDate').value || '-';
+      doc.setFontSize(13); doc.text(`PT. SONO KLUB INDONESIA — ${spec.title}`, 14, 14);
+      doc.setFontSize(9.5); doc.text(`Rentang: ${start} s/d ${end} | Total: ${spec.rows.length} baris`, 14, 20);
+      const body = spec.rows.map(r => cols.map(c => spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : String(r[c] ?? '')));
+      if (spec.numCols.length) {
+        body.push(cols.map((c, idx) => idx === 0 ? 'TOTAL' : (spec.numCols.includes(c) ? (formatRibuan(spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0)) || '0') : '')));
+      }
+      const colStyles = {};
+      cols.forEach((c, idx) => { if (spec.numCols.includes(c)) colStyles[idx] = { halign: 'right' }; if (c === 'No') colStyles[idx] = { halign: 'center' }; });
+      doc.autoTable({ head: [cols], body, startY: 25, styles: { fontSize: 8.5 }, headStyles: { fillColor: [5, 150, 105] }, columnStyles: colStyles });
+      doc.save(`${fileName}.pdf`);
+    }
+
+    document.getElementById('tplXlsxBtn').onclick = () => exportStyledExcel(getTemplateSpec(), `template_${currentNav}`);
+    document.getElementById('tplCsvBtn').onclick = () => exportCsvClean(getTemplateSpec(), `template_${currentNav}`);
+    document.getElementById('tplPdfBtn').onclick = () => exportPdfClean(getTemplateSpec(), `template_${currentNav}`);
+    document.getElementById('expXlsxBtn').onclick = () => exportStyledExcel(getExportSpec(), `ekspor_${currentNav}`);
+    document.getElementById('expCsvBtn').onclick = () => exportCsvClean(getExportSpec(), `ekspor_${currentNav}`);
+    document.getElementById('expPdfBtn').onclick = () => exportPdfClean(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('impBtn').onclick = () => document.getElementById('importFileInput').click();
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const rows = rawRows.map(r => { const copy = { ...r }; delete copy.No; delete copy.no; return copy; });
       if (!rows.length) return showAlert(document.getElementById('alertBox'), 'error', 'File kosong.');
       const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan';
       const { error } = await db.from(target).insert(rows);
@@ -1175,7 +1359,7 @@
       document.getElementById('payDpNominal').value = document.getElementById('payUseDpCheck').checked ? formatRibuan(Math.min(saldoDp, sisa)) : '';
       syncPaymentUI();
     });
-    ['payNominal', 'payDpNominal'].forEach(id => document.getElementById(id).addEventListener('input', ev => { ev.target.value = formatRibuan(ev.target.value); syncPaymentUI(); }));
+    ['payNominal', 'payDpNominal'].forEach(id => document.getElementById(id).addEventListener('input', ev => { const d = ev.target.value.replace(/\D/g, ''); ev.target.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; syncPaymentUI(); }));
     document.getElementById('paymentForm').addEventListener('submit', async e => {
       e.preventDefault();
       const trx = transaksiList.find(t => t.id === Number(document.getElementById('payTrxSelect').value || 0)); if (!trx) return;
@@ -1204,7 +1388,7 @@
     });
     ['closePaymentModalBtn', 'cancelPaymentBtn'].forEach(id => document.getElementById(id).addEventListener('click', () => { document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; }));
 
-    // DP & REFUND (DENGAN AUTOCOMPLETE RINCIAAN)
+    // DP & REFUND
     function openDpModal(wa, _edit) {
       document.getElementById('dpModalAlert').classList.add('hidden');
       const backBtn = document.getElementById('backDpBtn');
