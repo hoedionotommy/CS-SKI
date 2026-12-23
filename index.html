@@ -310,16 +310,34 @@
     .doc-totals td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
     .doc-totals tr.grand td { font-weight: 800; font-size: 14px; background: #ecfdf5; color: #065f46; }
     .doc-sign { display: flex; justify-content: space-between; gap: 24px; margin-top: 28px; font-size: 12.5px; text-align: center; }
-    .doc-sign > div { flex: 1; }
+    .doc-sign > div { flex: 0 0 240px; margin-left: auto; }
     .doc-sign-line { margin-top: 56px; border-top: 1px solid #475569; padding-top: 4px; font-weight: 700; }
 
+    /* TAMPILAN DOKUMEN */
+    .doc-paper, [data-theme="dark"] .doc-paper { background:#fff; color:#0f172a; padding:32px; border-top:8px solid #1f3f8f; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .doc-paper .doc-top { align-items:center; border-bottom:3px solid #1f3f8f; box-shadow:0 3px 0 -1px #e11d2e; }
+    .doc-paper .doc-top > div:last-child > div:first-child { color:#1f3f8f !important; font-size:24px !important; }
+    .doc-paper .doc-box { background:#f4f7fd; border:0; border-left:5px solid #1f3f8f; padding:12px 16px; }
+    .doc-paper .doc-section-title { color:#1f3f8f; }
+    .doc-paper .table-wrap { border:0; border-radius:0; overflow:visible; }
+    .doc-paper table.detail-table { width:100%; min-width:0; border-collapse:collapse; color:#0f172a; }
+    .doc-paper table.detail-table th { background:#1f3f8f !important; color:#fff !important; border:1px solid #1f3f8f; padding:9px 10px; position:static; }
+    .doc-paper table.detail-table td { background:#fff !important; color:#0f172a !important; border:1px solid #d5ddec; padding:9px 10px; }
+    .doc-paper .doc-totals td { border:0; }
+    .doc-paper .doc-totals tr.grand td { background:#1f3f8f; color:#fff; font-size:15px; padding:10px 14px; }
+    .doc-paper .doc-sign { margin-top:36px; break-inside:avoid; }
+    .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
+    .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
+    .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
+
     @media print {
-      body * { visibility: hidden !important; }
-      #docPrintModal, #docPrintModal * { visibility: visible !important; }
-      #docPrintModal { position: fixed; inset: 0; background: #ffffff; padding: 0; z-index: 9999; }
-      .modal-card.doc { max-width: 100%; max-height: none; border: none; box-shadow: none; padding: 0; }
-      .no-print { display: none !important; }
-      .doc-paper { border: none; padding: 8px; }
+      @page { size:A4; margin:0; }
+      html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; min-height:0 !important; }
+      body > *:not(#docPrintModal):not(:has(#docPrintModal)) { display:none !important; }
+      #docPrintModal { position:static !important; display:block !important; inset:auto; background:#fff !important; padding:0 !important; overflow:visible !important; }
+      #docPrintModal .modal-card.doc { display:block; width:100% !important; max-width:100% !important; max-height:none !important; margin:0 !important; border:0; box-shadow:none; padding:0 !important; overflow:visible !important; background:#fff !important; }
+      .no-print { display:none !important; }
+      .doc-paper { border-width:8px 0 0 !important; border-radius:0 !important; margin:0; padding:14mm 14mm !important; }
     }
 
     [data-theme="dark"] { --bg: #0f141a; --card: #161c24; --ink: #e5e9f0; --muted: #9aa5b5; --line: #2a323d; --brand: #10b981; --brand-dark: #34d399; --brand-soft: #0f2e25; color-scheme: dark; }
@@ -1346,8 +1364,31 @@
 
     const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
     let idleTimerId = null, booted = false, currentUserEmail = 'system', currentNav = 'dashboard';
-    function clearIdleTimer() { if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; } }
-    function resetIdleTimer() { clearIdleTimer(); if (!booted) return; idleTimerId = setTimeout(async () => { try { await db.auth.signOut(); } catch (e) {} booted = false; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); showToast('warn', 'Sesi berakhir otomatis karena tidak aktif selama 30 menit.', 4000); }, IDLE_TIMEOUT_MS); }
+    // AUTO LOGOUT: memakai jam aktivitas terakhir, jadi tetap berlaku walau HP tidur atau tab ditutup
+    let aktifMemori = Date.now();
+    function bacaAktif() { try { return Number(localStorage.getItem('sk_last_active')) || 0; } catch (e) { return aktifMemori; } }
+    function simpanAktif() { aktifMemori = Date.now(); try { localStorage.setItem('sk_last_active', String(aktifMemori)); } catch (e) {} }
+    function sudahKedaluwarsa() { const t = bacaAktif(); return t > 0 && Date.now() - t >= IDLE_TIMEOUT_MS; }
+    function clearIdleTimer() { if (idleTimerId) { clearInterval(idleTimerId); idleTimerId = null; } }
+    async function keluarAplikasi(pesan = '') {
+      clearIdleTimer(); booted = false; currentNav = 'dashboard';
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+      modalStack = [];
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarOverlay').classList.remove('show');
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      setAuthMode('login', pesan, 'info');
+      try { await db.auth.signOut(); } catch (e) {}
+    }
+    function cekIdle() { if (booted && sudahKedaluwarsa()) keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.'); }
+    function resetIdleTimer() {
+      if (!booted) return;
+      if (sudahKedaluwarsa()) return cekIdle();
+      simpanAktif();
+      if (!idleTimerId) idleTimerId = setInterval(cekIdle, 15000);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) cekIdle(); });
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
 
     let authMode = 'login';
@@ -1447,12 +1488,14 @@
         setLoginAlert('Server belum memberikan sesi login. Silakan coba kembali.');
         return;
       }
+      if (sudahKedaluwarsa()) return keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.');
       currentUserEmail = session.user.email || 'user';
       document.getElementById('userEmailPill').textContent = currentUserEmail;
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appView').classList.remove('hidden');
       booted = true;
       resetIdleTimer();
+      simpanAktif();
       muatTtd().catch(e => console.error(e));
       await navigateTo(currentNav || 'dashboard');
     }
@@ -1539,6 +1582,8 @@
           return;
         }
 
+        try { localStorage.removeItem('sk_last_active'); } catch (e) {}
+        aktifMemori = Date.now();
         const { data, error } = await db.auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (data?.session?.user) {
@@ -1576,6 +1621,7 @@
       } else if (booted) {
         clearIdleTimer();
         booted = false;
+        currentNav = 'dashboard';
         document.getElementById('appView').classList.add('hidden');
         document.getElementById('loginView').classList.remove('hidden');
       }
@@ -1597,7 +1643,7 @@
       }
     })();
 
-    document.getElementById('logoutBtn').addEventListener('click', async () => { clearIdleTimer(); try { await db.auth.signOut(); } catch (e) {} booted = false; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); setLoginAlert(''); });
+    document.getElementById('logoutBtn').addEventListener('click', () => keluarAplikasi());
 
     function updateTodayBell() {
       const today = todayJakarta();
@@ -1770,6 +1816,12 @@
         : '<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada pembayaran tercatat.</td></tr>';
 
       const logoHtml = document.getElementById('sonoKlubLogoTpl').innerHTML;
+      const logoSrc = document.getElementById('sonoKlubLogoTpl').content.querySelector('img')?.src || '';
+      const stempelHtml = `<svg class="doc-stempel" viewBox="0 0 120 120" aria-label="Stempel PT Sono Klub Indonesia">
+        <circle cx="60" cy="60" r="57" fill="none" stroke="#1f3f8f" stroke-width="3"/><circle cx="60" cy="60" r="41" fill="none" stroke="#1f3f8f" stroke-width="1.5"/>
+        <path id="stpAtas" d="M 13 60 A 47 47 0 0 1 107 60" fill="none"/><path id="stpBawah" d="M 8 60 A 52 52 0 0 0 112 60" fill="none"/>
+        <g fill="#1f3f8f" font-size="10" font-weight="800" text-anchor="middle"><text><textPath href="#stpAtas" startOffset="50%">PT. SONO KLUB</textPath></text><text><textPath href="#stpBawah" startOffset="50%">★ INDONESIA ★</textPath></text></g>
+        <image href="${logoSrc}" x="24" y="37" width="72" height="46" preserveAspectRatio="xMidYMid meet"/></svg>`;
 
       const totalsHtml = isKw
         ? `<div class="doc-section-title">Rincian Pembayaran</div>
@@ -1812,9 +1864,9 @@
         </div>`}
         ${totalsHtml}
         <div class="doc-sign" style="display:flex;justify-content:flex-end;">
-          <div style="text-align:center;min-width:220px;">
+          <div style="text-align:center;">
             <div>Hormat Kami,</div>
-            <div style="height:80px;display:flex;align-items:center;justify-content:center;">${ttdFinance.gambar.startsWith('data:image/') ? `<img src="${escapeHtml(ttdFinance.gambar)}" alt="Tanda tangan finance" style="max-height:80px;max-width:220px;">` : ''}</div>
+            <div class="doc-ttd-area">${stempelHtml}${ttdFinance.gambar.startsWith('data:image/') ? `<img src="${escapeHtml(ttdFinance.gambar)}" alt="Tanda tangan finance">` : ''}</div>
             <div style="border-top:1px solid #334155;padding-top:4px;font-weight:700;">${escapeHtml(ttdFinance.nama || '(Nama Finance)')}</div>
             <div style="font-size:12px;">Finance</div>
           </div>
