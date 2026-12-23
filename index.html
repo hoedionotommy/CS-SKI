@@ -1014,7 +1014,11 @@
 
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let muatTerakhir = 0;
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: (url, opt) => {
+      const ubah = String(url).includes('/rest/v1/') && opt?.method && !['GET', 'HEAD'].includes(opt.method);
+      return fetch(url, opt).finally(() => { if (ubah) muatTerakhir = 0; });
+    } } });
 
     function loadScriptFallback(urls) {
       return new Promise((resolve, reject) => {
@@ -1317,6 +1321,30 @@
       const code = `${prefix}${String(seq).padStart(3, '0')}`;
       return transaksiList.some(t => normalizeInvoiceKode(t.kode_transaksi) === code) ? makeUniqueKodeFaktur(attempt + 1) : code;
     }
+    let kanal = null, jedaUbah = null;
+    function pantauPerubahan() {
+      if (kanal || !db.channel) return;
+      const terapkan = () => {
+        if (!booted) return;
+        const sibuk = document.querySelector('.modal-backdrop:not(.hidden)') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+        if (sibuk) { jedaUbah = setTimeout(terapkan, 5000); return; }
+        muatTerakhir = 0; navigateTo(currentNav, true).catch(e => console.error(e));
+      };
+      kanal = db.channel('perubahan-data').on('postgres_changes', { event: '*', schema: 'public' }, () => { muatTerakhir = 0; clearTimeout(jedaUbah); jedaUbah = setTimeout(terapkan, 2000); }).subscribe();
+    }
+    let sedangSimpan = false;
+    async function sekaliSaja(fn) {
+      if (sedangSimpan) return null;
+      sedangSimpan = true;
+      try { return await fn(); }
+      catch (e) { showToast('error', e?.message || 'Gagal menyimpan.', 4000); return null; }
+      finally { sedangSimpan = false; }
+    }
+    function pasangSubmit(id, fn) { document.getElementById(id).addEventListener('submit', e => { e.preventDefault(); sekaliSaja(() => fn(e)); }); }
+    async function ambilKodeFaktur() {
+      const { data, error } = await db.rpc('nomor_faktur_baru');
+      return !error && data ? data : makeUniqueKodeFaktur();
+    }
     function getNextReusedGroupCode() {
       const tgl = todayJakarta().replace(/-/g, '');
       const prefix = `GRP-${tgl}-`;
@@ -1504,6 +1532,7 @@
       booted = true;
       resetIdleTimer();
       simpanAktif();
+      pantauPerubahan();
       muatTtd().catch(e => console.error(e));
       await navigateTo(currentNav || 'dashboard');
     }
@@ -1673,15 +1702,17 @@
     });
     document.getElementById('closeTodayEventsBtn').addEventListener('click', () => document.getElementById('todayEventsModal').classList.add('hidden'));
 
+    async function ambilSemua(tabel) {
+      const ukuran = 1000, halaman = i => db.from(tabel).select('*', i ? {} : { count: 'exact' }).order('id', { ascending: false }).range(i * ukuran, (i + 1) * ukuran - 1);
+      const awal = await halaman(0); if (awal.error) throw awal.error;
+      const sisa = await Promise.all(Array.from({ length: Math.max(0, Math.ceil((awal.count || 0) / ukuran) - 1) }, (_, i) => halaman(i + 1)));
+      const gagal = sisa.find(r => r.error); if (gagal) throw gagal.error;
+      return { data: Array.from(new Map([awal, ...sisa].flatMap(r => r.data).map(x => [x.id, x])).values()) };
+    }
     async function refreshAllCaches() {
-      const [p, w, t, pay, dp, ref] = await Promise.all([
-        db.from('pelanggan').select('*').order('id', { ascending: false }).limit(3000),
-        db.from('webinar').select('*').order('id', { ascending: false }).limit(2000),
-        db.from('transaksi').select('*').order('id', { ascending: false }).limit(3000),
-        db.from('pembayaran').select('*').order('id', { ascending: false }).limit(5000),
-        db.from('dp_pelanggan').select('*').order('id', { ascending: false }).limit(3000),
-        db.from('refund_penjualan').select('*').order('id', { ascending: false }).limit(3000)
-      ]);
+      const mulai = Date.now();
+      const [p, w, t, pay, dp, ref] = await Promise.all(['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'].map(ambilSemua));
+      muatTerakhir = mulai;
       pelangganList = p.data || []; pelangganMapByWa = new Map(pelangganList.map(x => [normalizeWa(x.nomor_wa), x]));
       webinarList = w.data || []; webinarMapById = new Map(webinarList.map(x => [String(x.id), x]));
       transaksiList = t.data || []; pembayaranList = pay.data || []; dpList = dp.data || []; refundList = ref.data || [];
@@ -2015,12 +2046,12 @@
       webinar: { title: 'Kegiatan', badge: '🎓 MENU · KEGIATAN', desc: 'Master webinar, workshop, seminar, brand, dan jadwal.', accent: '#d97706', soft: '#fffbeb', showCrud: true, btn: '+ Input Kegiatan' }
     };
 
-    async function navigateTo(nav) {
-      currentNav = nav; colState.sortKey = null; colState.filters = {};
+    async function navigateTo(nav, diam = false) {
+      currentNav = nav; if (!diam) { colState.sortKey = null; colState.filters = {}; }
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
       document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
-      await refreshAllCaches();
-      if (nav === 'dp_penjualan') { for (const wa of [...new Set(dpList.map(d => normalizeWa(d.nomor_wa)).filter(Boolean))]) await recalculateDpSaldoForWa(wa); }
+      if (Date.now() - muatTerakhir > 30000) await refreshAllCaches();
+      if (!diam && nav === 'dp_penjualan') { for (const wa of [...new Set(dpList.map(d => normalizeWa(d.nomor_wa)).filter(Boolean))]) await recalculateDpSaldoForWa(wa); }
       const meta = MENU_THEME_META[nav] || MENU_THEME_META.dashboard;
       document.documentElement.style.setProperty('--menu-accent', meta.accent);
       document.documentElement.style.setProperty('--menu-soft', meta.soft);
@@ -2459,8 +2490,9 @@
           if (!existing) pelangganList.push(pel);
           const tagihan = isFree ? 0 : Number(r.tagihan || 0), bayar = isFree ? 0 : Math.min(tagihan || Number(r.payAmount || 0), Number(r.payAmount || 0));
           const status = (isFree || (tagihan > 0 && bayar >= tagihan)) ? 'Lunas' : 'Belum Lunas';
-          const kode = makeUniqueKodeFaktur(), ket = `[PKG:${pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}`.trim();
+          const kode = await ambilKodeFaktur(), ket = `[PKG:${pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}`.trim();
           const { data: trxIns, error: tErr } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: waKey, webinar_id: webId, tanggal_penjualan: r.tanggal || todayJakarta(), lead_source: r.leadSource || 'Organik Konten', total_tagihan: tagihan, terbayar: bayar, sisa: Math.max(0, tagihan - bayar), status, keterangan: ket, dicatat_oleh: currentUserEmail }]).select('*').single();
+          if (tErr && String(tErr.message).includes('DOUBLE')) continue;
           if (tErr) throw tErr;
           if (!firstTrxId) firstTrxId = trxIns.id;
           if (!isFree && bayar > 0) { const { error: pErr } = await insertPembayaranSafe([{ transaksi_id: trxIns.id, nomor_wa: waKey, tanggal_bayar: r.tanggal || todayJakarta(), jam_bayar: formatTime24(r.jam) || nowTimeJakarta(), nominal: bayar, nominal_dp: 0, metode_pembayaran: r.metode || 'Transfer BRI', jenis: 'Pelunasan', status: 'Aktif', keterangan: 'Auto-paste', dicatat_oleh: currentUserEmail }]); if (pErr) throw pErr; }
@@ -2497,12 +2529,12 @@
         return;
       }
       const dupItems = items.filter(it => transaksiList.some(t => normalizeWa(t.nomor_wa) === wa && Number(t.webinar_id) === it.webId && (!editingSalesGroup || !editingSalesGroup.items.some(et => et.id === t.id))));
-      if (dupItems.length) { const okDup = await askConfirm('Peringatan Pendaftaran Ganda', `Pelanggan ${wa} sudah terdaftar pada kegiatan yang sama. Tetap lanjutkan simpan?`, 'Tetap Simpan'); if (!okDup) return; }
+      if (dupItems.length) return showToast('error', 'Pelanggan ini sudah terdaftar pada kegiatan tersebut. Edit data yang sudah ada.', 5000);
       setSalesSavingState(true);
       try {
         const existingGrpMarker = editingSalesGroup ? extractGroupMarker(editingSalesGroup.items?.[0]?.keterangan) : '';
         const grpMarker = existingGrpMarker || (items.length > 1 ? getNextReusedGroupCode() : '');
-        const baseKode = editingSalesGroup ? normalizeInvoiceKode(editingSalesGroup.kode_transaksi) : makeUniqueKodeFaktur();
+        const baseKode = editingSalesGroup ? normalizeInvoiceKode(editingSalesGroup.kode_transaksi) : await ambilKodeFaktur();
         const ketWithTag = `[PKG:${pkgMode}]${grpMarker ? `[GRP:${grpMarker}]` : ''} ${ketRaw}`.trim();
         let firstTrxId = null;
         for (let i = 0; i < items.length; i++) {
@@ -2529,8 +2561,8 @@
       } catch (err) { alertEl.className = 'alert error'; alertEl.textContent = err.message; alertEl.classList.remove('hidden'); showToast('error', err.message, 3000); }
       finally { setSalesSavingState(false); }
     }
-    document.getElementById('salesForm').addEventListener('submit', e => { e.preventDefault(); saveSalesRecord(false); });
-    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => saveSalesRecord(true));
+    document.getElementById('salesForm').addEventListener('submit', e => { e.preventDefault(); sekaliSaja(() => saveSalesRecord(false)); });
+    document.getElementById('saveSalesAndPayBtn').addEventListener('click', () => sekaliSaja(() => saveSalesRecord(true)));
     document.getElementById('cancelSalesBtn').addEventListener('click', handleBackFromSalesModal);
     document.getElementById('closeSalesModalBtn').addEventListener('click', () => { document.getElementById('salesModal').classList.add('hidden'); modalStack = []; returnToSalesAutoAfterPay = false; clearDraftDirty(); });
 
@@ -2620,7 +2652,7 @@
     document.getElementById('cancelPaymentBtn').addEventListener('click', handleBackFromPaymentModal);
     document.getElementById('closePaymentModalBtn').addEventListener('click', () => { document.getElementById('paymentModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
 
-    document.getElementById('paymentForm').addEventListener('submit', async e => {
+    pasangSubmit('paymentForm', async e => {
       e.preventDefault(); const alertEl = document.getElementById('paymentModalAlert'); alertEl.classList.add('hidden');
       const mode = document.getElementById('payPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(mode);
       const trxId = Number(document.getElementById('payTrxSelect').value || 0), grp = buildGroupedSalesRows().find(g => g.items.some(t => Number(t.id) === trxId));
@@ -2669,7 +2701,7 @@
     }
     document.getElementById('cancelDpBtn').addEventListener('click', handleBackFromDpModal);
     document.getElementById('closeDpModalBtn').addEventListener('click', () => { document.getElementById('dpModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
-    document.getElementById('dpForm').addEventListener('submit', async e => {
+    pasangSubmit('dpForm', async e => {
       e.preventDefault(); const wa = normalizeWa(document.getElementById('dpNomorWa').value), tgl = document.getElementById('dpTanggal').value, jam = formatTime24(document.getElementById('dpJamBayar').value) || nowTimeJakarta(), nom = parseNum(dpNomEl.value), metode = document.getElementById('dpMetode').value, ket = document.getElementById('dpKeterangan').value.trim(), editId = document.getElementById('dpEditId').value;
       const teksDp = document.getElementById('dpNomorWa').value.trim();
       if (teksDp && !pelangganMapByWa.has(wa)) return tawarkanPelangganBaru(teksDp, 'dpModal', p => { document.getElementById('dpNomorWa').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; });
@@ -2734,7 +2766,7 @@
     }
     document.getElementById('cancelRefundBtn').addEventListener('click', handleBackFromRefundModal);
     document.getElementById('closeRefundModalBtn').addEventListener('click', () => { document.getElementById('refundModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
-    document.getElementById('refundForm').addEventListener('submit', async e => {
+    pasangSubmit('refundForm', async e => {
       e.preventDefault(); const tgl = document.getElementById('refundTanggal').value || todayJakarta(), nom = parseNum(refNomEl.value), editId = document.getElementById('refundEditId').value;
       if (nom <= 0) return showToast('error', 'Nominal refund harus lebih dari 0.', 3000);
       try {
@@ -2811,7 +2843,7 @@
     }
     document.getElementById('cancelGenericBtn').addEventListener('click', handleBackFromGenericModal);
     document.getElementById('closeGenericModalBtn').addEventListener('click', () => { document.getElementById('genericModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
-    document.getElementById('genericForm').addEventListener('submit', async e => {
+    pasangSubmit('genericForm', async e => {
       e.preventDefault(); const alertEl = document.getElementById('genericModalAlert'); alertEl.classList.add('hidden');
       try {
         if (editingGenericTable === 'pelanggan') {
@@ -2819,6 +2851,10 @@
           const kotaNormalized = normalizeKotaDomisili(document.getElementById('gf_kota').value.trim());
           const payload = { nama_lengkap_gelar: document.getElementById('gf_nama').value.trim(), nomor_wa: normalizeWa(document.getElementById('gf_wa').value), nik: nikVal || null, jenis_kelamin: document.getElementById('gf_jk').value || nikInfo?.jk || null, usia: document.getElementById('gf_usia').value !== '' ? Number(document.getElementById('gf_usia').value) : (nikInfo?.usia ?? null), email_plataran: document.getElementById('gf_email').value.trim() || null, kota_domisili: kotaNormalized || null, asal_instansi: document.getElementById('gf_inst').value.trim() || null, label_profesi: document.getElementById('gf_prof').value || 'Umum', dicatat_oleh: currentUserEmail };
           const specVal = document.getElementById('gf_spec')?.value || '';
+          if (editingGenericRow?.id && editingGenericRow.updated_at) {
+            const { data: kini } = await db.from('pelanggan').select('updated_at').eq('id', editingGenericRow.id).single();
+            if (kini && kini.updated_at !== editingGenericRow.updated_at) { muatTerakhir = 0; throw new Error('Data ini baru saja diubah pengguna lain. Tutup form, lalu buka lagi.'); }
+          }
           let res = editingGenericRow?.id ? await db.from('pelanggan').update(payload).eq('id', editingGenericRow.id) : await db.from('pelanggan').insert([payload]);
           if (res.error && specVal) { payload.keterangan = `${payload.keterangan ? payload.keterangan + ' ' : ''}[Spesialis:${specVal}]`.trim(); res = editingGenericRow?.id ? await db.from('pelanggan').update(payload).eq('id', editingGenericRow.id) : await db.from('pelanggan').insert([payload]); }
           if (res.error) throw res.error;
