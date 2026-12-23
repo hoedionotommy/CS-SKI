@@ -1351,51 +1351,66 @@
     const confirmGroupEl = document.getElementById('confirmPasswordGroup');
     const confirmInputEl = document.getElementById('confirmPassword');
     const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+    const loginEmailEl = document.getElementById('loginEmail');
+    const forgotPasswordLinkEl = document.getElementById('forgotPasswordLink');
 
     function setLoginAlert(msg, type = 'error') {
-      if (!msg) {
-        loginAlertEl.className = 'alert error hidden';
-        loginAlertEl.textContent = '';
-        return;
-      }
-      loginAlertEl.className = `alert ${type}`;
-      loginAlertEl.textContent = msg;
-      loginAlertEl.classList.remove('hidden');
+      loginAlertEl.className = 'alert ' + type + (msg ? '' : ' hidden');
+      loginAlertEl.textContent = msg || '';
+      if (msg) loginAlertEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     function friendlyAuthError(error, mode) {
       const code = String(error?.code || '').toLowerCase();
       const msg = String(error?.message || '').toLowerCase();
-      if (code === 'user_not_found' || msg.includes('user not found') || msg.includes('no user found'))
-        return 'Akun dengan email tersebut belum terdaftar. Silakan pilih menu Daftar.';
-      if (code === 'invalid_credentials' || msg.includes('invalid login credentials'))
-        return 'Email atau kata sandi salah. Periksa kembali email dan kata sandi Anda.';
-      if (code === 'email_not_confirmed' || msg.includes('email not confirmed'))
-        return 'Email belum diverifikasi. Silakan cek kotak masuk atau folder Spam.';
-      if (code === 'user_already_exists' || msg.includes('user already registered') || msg.includes('already been registered'))
-        return 'Email ini sudah terdaftar. Silakan masuk atau gunakan menu Lupa Sandi.';
-      if (code === 'weak_password' || msg.includes('password should be'))
-        return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter atau ikuti ketentuan yang ditampilkan.';
-      if (msg.includes('rate limit') || msg.includes('too many requests'))
-        return 'Terlalu banyak percobaan. Tunggu beberapa saat, lalu coba kembali.';
-      if (msg.includes('network') || msg.includes('fetch'))
-        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
-      if (mode === 'forgot')
-        return 'Link reset belum dapat dikirim. Periksa alamat email dan coba lagi.';
-      return 'Proses gagal. Periksa data Anda lalu coba kembali. Jika masih gagal, hubungi administrator.';
+      const status = Number(error?.status || 0);
+
+      if (code === 'user_already_exists' || msg.includes('user already registered') ||
+          msg.includes('already been registered') || msg.includes('email already')) {
+        return 'Email ini sudah terdaftar. Silakan pilih Login atau Lupa kata sandi.';
+      }
+      if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
+        return 'Email belum diverifikasi. Silakan cek Inbox atau folder Spam, lalu klik tautan verifikasi.';
+      }
+      if (code === 'weak_password' || msg.includes('password should be') || msg.includes('password is too weak')) {
+        return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.';
+      }
+      if (code === 'over_email_send_rate_limit' || msg.includes('rate limit') || msg.includes('too many requests')) {
+        return 'Terlalu banyak percobaan atau pengiriman email. Tunggu beberapa saat sebelum mencoba lagi.';
+      }
+      if (code === 'signup_disabled' || msg.includes('signups not allowed') || msg.includes('signup is disabled')) {
+        return 'Pendaftaran akun sedang dinonaktifkan di pengaturan Supabase. Administrator perlu mengaktifkan Sign Ups.';
+      }
+      if (code === 'invalid_credentials' || msg.includes('invalid login credentials') ||
+          msg.includes('invalid_credentials')) {
+        return 'Email atau kata sandi salah, atau akun belum terdaftar. Periksa kembali data Anda. Jika belum punya akun, pilih Daftar Akun.';
+      }
+      if (code === 'user_not_found' || msg.includes('user not found') || msg.includes('no user found')) {
+        return 'Akun dengan email tersebut belum terdaftar. Silakan pilih Daftar Akun.';
+      }
+      if (mode === 'forgot') {
+        return 'Permintaan reset kata sandi gagal. Periksa email dan koneksi internet, lalu coba lagi.';
+      }
+      if (status === 0 || msg.includes('failed to fetch') || msg.includes('network') || msg.includes('fetch')) {
+        return 'Tidak dapat terhubung ke Supabase. Periksa koneksi internet, URL, dan konfigurasi Supabase.';
+      }
+      return 'Gagal: ' + (error?.message || 'Terjadi kesalahan yang tidak diketahui.') +
+        ' Jika masalah berlanjut, kirimkan pesan ini kepada administrator.';
     }
 
-    function setAuthMode(mode) {
+    function setAuthMode(mode, message = '', messageType = 'error') {
       authMode = mode;
       const isForgot = mode === 'forgot';
       const isReset = mode === 'reset';
+      const isRegister = mode === 'register';
       const needsPassword = !isForgot;
-      const needsConfirm = mode === 'register' || isReset;
-      authTabsEl.classList.toggle('hidden', isReset);
+      const needsConfirm = isRegister || isReset;
+
       document.getElementById('tabLoginBtn').classList.toggle('active', mode === 'login');
-      document.getElementById('tabRegisterBtn').classList.toggle('active', mode === 'register');
-      const forgotLink = document.getElementById('forgotPasswordLink');
-      if (forgotLink) forgotLink.classList.toggle('hidden', mode !== 'login');
+      document.getElementById('tabRegisterBtn').classList.toggle('active', isRegister);
+      authTabsEl.classList.toggle('hidden', isReset);
+      forgotPasswordLinkEl.classList.toggle('hidden', mode !== 'login');
+
       passwordGroupEl.classList.toggle('hidden', !needsPassword);
       passwordInputEl.required = needsPassword;
       passwordInputEl.value = '';
@@ -1403,93 +1418,158 @@
       confirmInputEl.required = needsConfirm;
       confirmInputEl.value = '';
       passwordInputEl.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-      if (mode === 'forgot') loginSubmitBtn.textContent = 'Kirim Link Reset Sandi';
-      else if (mode === 'register') loginSubmitBtn.textContent = 'Daftar Akun';
-      else if (isReset) loginSubmitBtn.textContent = 'Simpan Kata Sandi Baru';
-      else loginSubmitBtn.textContent = 'Masuk';
-      setLoginAlert('');
+
+      loginSubmitBtn.textContent = isForgot ? 'Kirim Link Reset Sandi' :
+        isRegister ? 'Daftar Akun' : isReset ? 'Simpan Kata Sandi Baru' : 'Masuk';
+
+      const title = document.querySelector('#loginView h2');
+      if (title) title.textContent = isForgot ? 'Lupa Kata Sandi' :
+        isRegister ? 'Daftar Akun Database CS SKI' :
+        isReset ? 'Buat Kata Sandi Baru' : 'Login Database CS SKI';
+
+      setLoginAlert(message, messageType);
     }
 
-    document.getElementById('forgotPasswordLink').addEventListener('click', () => setAuthMode('forgot'));
-    // Delegasi klik tambahan agar tombol Daftar tetap responsif pada semua ukuran layar.
-    document.querySelector('.auth-tabs').addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if (!button) return;
-      if (button.id === 'tabLoginBtn') setAuthMode('login');
-      if (button.id === 'tabRegisterBtn') setAuthMode('register');
-    });
+    // Listener langsung pada masing-masing tombol (lebih andal daripada delegasi klik).
+    document.getElementById('tabLoginBtn').addEventListener('click', () => setAuthMode('login'));
+    document.getElementById('tabRegisterBtn').addEventListener('click', () => setAuthMode('register'));
+    forgotPasswordLinkEl.addEventListener('click', () => setAuthMode('forgot'));
 
     async function enterAppWithSession(session) {
-      if (!session?.user) return;
+      if (!session?.user) {
+        setLoginAlert('Server belum memberikan sesi login. Silakan coba kembali.');
+        return;
+      }
       currentUserEmail = session.user.email || 'user';
       document.getElementById('userEmailPill').textContent = currentUserEmail;
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appView').classList.remove('hidden');
-      booted = true; resetIdleTimer();
+      booted = true;
+      resetIdleTimer();
       await navigateTo(currentNav || 'dashboard');
     }
 
-    document.getElementById('loginForm').addEventListener('submit', async e => {
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       setLoginAlert('');
-      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+
+      const email = loginEmailEl.value.trim().toLowerCase();
       const password = passwordInputEl.value;
       const confirmPassword = confirmInputEl.value;
+      const submittedMode = authMode;
+
+      if (!email) {
+        setLoginAlert('Email wajib diisi.');
+        loginEmailEl.focus();
+        return;
+      }
+      if (!loginEmailEl.checkValidity()) {
+        setLoginAlert('Format email belum benar. Contoh: nama@email.com.');
+        loginEmailEl.focus();
+        return;
+      }
+      if (submittedMode !== 'forgot' && password.length < 6) {
+        setLoginAlert('Kata sandi minimal 6 karakter.');
+        passwordInputEl.focus();
+        return;
+      }
+      if ((submittedMode === 'register' || submittedMode === 'reset') && password !== confirmPassword) {
+        setLoginAlert('Kata sandi dan ulangi kata sandi tidak sama.');
+        confirmInputEl.focus();
+        return;
+      }
+
+      const originalText = loginSubmitBtn.textContent;
       loginSubmitBtn.disabled = true;
-      const oldText = loginSubmitBtn.textContent;
       loginSubmitBtn.textContent = 'Memproses...';
+
       try {
-        if (!email) return setLoginAlert('Email wajib diisi.');
-        if (authMode === 'forgot') {
+        if (!window.supabase || !db?.auth) {
+          throw new Error('Pustaka Supabase belum berhasil dimuat. Muat ulang halaman dan coba lagi.');
+        }
+
+        if (submittedMode === 'forgot') {
           const { error } = await db.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}${window.location.pathname}`
+            redirectTo: window.location.origin + window.location.pathname
           });
-          if (error) return setLoginAlert(friendlyAuthError(error, 'forgot'));
+          if (error) throw error;
           setLoginAlert('Jika email tersebut terdaftar, link reset kata sandi akan dikirim. Periksa Inbox dan folder Spam.', 'success');
           return;
         }
 
-        if (password.length < 6) return setLoginAlert('Kata sandi minimal 6 karakter.');
-        if ((authMode === 'register' || authMode === 'reset') && password !== confirmPassword)
-          return setLoginAlert('Kata sandi dan ulangi kata sandi tidak sama.');
-
-        if (authMode === 'reset') {
+        if (submittedMode === 'reset') {
           const { error } = await db.auth.updateUser({ password });
-          if (error) return setLoginAlert(friendlyAuthError(error, 'reset'));
-          setAuthMode('login');
-          setLoginAlert('Kata sandi berhasil diperbarui. Silakan masuk menggunakan kata sandi baru.', 'success');
+          if (error) throw error;
+          setAuthMode('login', 'Kata sandi berhasil diperbarui. Silakan login dengan kata sandi baru.', 'success');
           return;
         }
 
-        if (authMode === 'register') {
+        if (submittedMode === 'register') {
           const { data, error } = await db.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+            options: {
+              emailRedirectTo: window.location.origin + window.location.pathname
+            }
           });
-          if (error) return setLoginAlert(friendlyAuthError(error, 'register'));
-          if (data?.session) await enterAppWithSession(data.session);
-          else setLoginAlert('Pendaftaran berhasil. Silakan cek email untuk verifikasi sebelum login.', 'success');
+          if (error) throw error;
+
+          if (data?.session?.user) {
+            await enterAppWithSession(data.session);
+          } else {
+            setAuthMode('login',
+              'Permintaan pendaftaran berhasil. Silakan cek email untuk verifikasi akun sebelum login. Jika email tidak masuk, periksa folder Spam.',
+              'success');
+          }
           return;
         }
 
         const { data, error } = await db.auth.signInWithPassword({ email, password });
-        if (error) return setLoginAlert(friendlyAuthError(error, 'login'));
-        if (data?.session) await enterAppWithSession(data.session);
-        else setLoginAlert('Login belum berhasil. Silakan coba kembali.');
+        if (error) throw error;
+        if (data?.session?.user) {
+          await enterAppWithSession(data.session);
+        } else {
+          setLoginAlert('Login belum berhasil karena sesi tidak diterima. Silakan coba kembali.');
+        }
       } catch (error) {
-        console.error('Kesalahan autentikasi:', error);
-        setLoginAlert(friendlyAuthError(error, authMode));
+        console.error('Kesalahan autentikasi Supabase:', error);
+        setLoginAlert(friendlyAuthError(error, submittedMode), 'error');
       } finally {
         loginSubmitBtn.disabled = false;
-        loginSubmitBtn.textContent = oldText;
-        // Pulihkan label sesuai mode, karena mode bisa berubah saat reset sandi berhasil.
-        if (authMode === 'login') loginSubmitBtn.textContent = 'Masuk';
-        else if (authMode === 'register') loginSubmitBtn.textContent = 'Daftar Akun';
-        else if (authMode === 'forgot') loginSubmitBtn.textContent = 'Kirim Link Reset Sandi';
-        else if (authMode === 'reset') loginSubmitBtn.textContent = 'Simpan Kata Sandi Baru';
+        if (authMode === submittedMode) loginSubmitBtn.textContent = originalText;
+        else loginSubmitBtn.textContent = authMode === 'login' ? 'Masuk' :
+          authMode === 'register' ? 'Daftar Akun' :
+          authMode === 'forgot' ? 'Kirim Link Reset Sandi' : 'Simpan Kata Sandi Baru';
       }
     });
+
+    // Tangani callback pemulihan kata sandi dari email.
+    db.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        setAuthMode('reset', 'Masukkan kata sandi baru untuk akun Anda.', 'info');
+        return;
+      }
+      if (session?.user) {
+        if (!booted && event !== 'INITIAL_SESSION') await enterAppWithSession(session);
+      } else if (booted) {
+        clearIdleTimer();
+        booted = false;
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+      }
+    });
+    (async function initSession() {
+      try {
+        if (window.location.hash.includes('type=recovery')) return;
+        const { data, error } = await db.auth.getSession();
+        if (error) throw error;
+        if (data?.session?.user) await enterAppWithSession(data.session);
+      } catch (error) {
+        console.error('Gagal memeriksa sesi:', error);
+      }
+    })();
 
     document.getElementById('logoutBtn').addEventListener('click', async () => { clearIdleTimer(); try { await db.auth.signOut(); } catch (e) {} booted = false; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); setLoginAlert(''); });
     db.auth.onAuthStateChange(async (event, session) => {
