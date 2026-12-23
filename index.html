@@ -326,6 +326,12 @@
     .doc-paper .doc-totals td { border:0; }
     .doc-paper .doc-totals tr.grand td { background:#1f3f8f; color:#fff; font-size:15px; padding:10px 14px; }
     .doc-paper .doc-sign { margin-top:36px; break-inside:avoid; }
+    .doc-paper .doc-kop { display:flex; align-items:center; gap:14px; flex:1 1 380px; text-align:left; }
+    .doc-kop-logo { width:150px; flex-shrink:0; } .doc-kop-logo img { max-width:100%; height:auto; }
+    .doc-kop-teks { flex:1; min-width:0; }
+    .doc-kop-nama { font-size:17px; font-weight:900; color:#0f172a; }
+    .doc-kop-alamat { font-size:11px; line-height:1.45; color:#475569; white-space:pre-line; margin-top:3px; }
+    @media (max-width:560px) { .doc-paper .doc-kop { flex-direction:column; align-items:flex-start; } }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -404,7 +410,9 @@
 
   <div id="settingsModal" class="modal-backdrop layer-4 hidden">
     <div class="modal-card sm">
-      <div class="modal-header"><h3>Pengaturan Tanda Tangan Finance</h3><button type="button" id="ttdTutupBtn" class="secondary btn-sm">Tutup</button></div>
+      <div class="modal-header"><h3>Pengaturan Dokumen</h3><button type="button" id="ttdTutupBtn" class="secondary btn-sm">Tutup</button></div>
+      <div style="margin-bottom:12px;"><label for="ptNama">Nama Perusahaan</label><input id="ptNama" type="text" /></div>
+      <div style="margin-bottom:12px;"><label for="ptAlamat">Alamat Perusahaan</label><textarea id="ptAlamat" rows="4" style="width:100%;"></textarea></div>
       <div style="margin-bottom:12px;"><label for="ttdNama">Nama Finance</label><input id="ttdNama" type="text" placeholder="Nama lengkap finance" /></div>
       <div style="margin-bottom:12px;"><label for="ttdFile">Gambar tanda tangan (PNG / JPG)</label><input id="ttdFile" type="file" accept="image/png,image/jpeg" /></div>
       <div style="background:#fff;border:1px dashed #94a3b8;border-radius:8px;min-height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;"><img id="ttdPratinjau" alt="Pratinjau tanda tangan" style="max-height:80px;max-width:100%;" class="hidden" /></div>
@@ -1761,7 +1769,11 @@
     }
     // PENGATURAN TANDA TANGAN FINANCE
     let ttdFinance = { nama: '', gambar: '' }, ttdDraf = '';
+    let perusahaan = { nama: 'PT SONO KLUB INDONESIA', alamat: 'Gedung Pakuwon Center Lantai 23 Jl. Embong Malang No.1-5, Surabaya,\nJawa Timur (60261)\nKota Surabaya Jawa Timur 60261\nIndonesia' };
     async function muatTtd() {
+      try { perusahaan = { ...perusahaan, ...JSON.parse(localStorage.getItem('sk_perusahaan') || '{}') }; } catch (e) {}
+      const pt = await db.from('pengaturan').select('nilai').eq('kunci', 'perusahaan').maybeSingle();
+      if (!pt.error && pt.data?.nilai) perusahaan = { ...perusahaan, ...pt.data.nilai };
       try { ttdFinance = { ...ttdFinance, ...JSON.parse(localStorage.getItem('sk_ttd_finance') || '{}') }; } catch (e) {}
       const { data, error } = await db.from('pengaturan').select('nilai').eq('kunci', 'ttd_finance').maybeSingle();
       if (!error && data?.nilai) ttdFinance = { nama: data.nilai.nama || '', gambar: data.nilai.gambar || '' };
@@ -1770,6 +1782,7 @@
     document.getElementById('btnPengaturan').addEventListener('click', async () => {
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
       await muatTtd();
+      document.getElementById('ptNama').value = perusahaan.nama; document.getElementById('ptAlamat').value = perusahaan.alamat;
       document.getElementById('ttdNama').value = ttdFinance.nama; document.getElementById('ttdFile').value = '';
       ttdDraf = ttdFinance.gambar; tampilPratinjauTtd();
       document.getElementById('settingsModal').classList.remove('hidden');
@@ -1790,11 +1803,12 @@
     });
     document.getElementById('ttdSimpanBtn').addEventListener('click', async () => {
       ttdFinance = { nama: document.getElementById('ttdNama').value.trim(), gambar: ttdDraf };
-      try { localStorage.setItem('sk_ttd_finance', JSON.stringify(ttdFinance)); } catch (e) {}
-      const { error } = await db.from('pengaturan').upsert({ kunci: 'ttd_finance', nilai: ttdFinance });
+      perusahaan = { nama: document.getElementById('ptNama').value.trim(), alamat: document.getElementById('ptAlamat').value.trim() };
+      try { localStorage.setItem('sk_ttd_finance', JSON.stringify(ttdFinance)); localStorage.setItem('sk_perusahaan', JSON.stringify(perusahaan)); } catch (e) {}
+      const { error } = await db.from('pengaturan').upsert([{ kunci: 'ttd_finance', nilai: ttdFinance }, { kunci: 'perusahaan', nilai: perusahaan }]);
       document.getElementById('settingsModal').classList.add('hidden');
       if (error) showToast('warn', 'Tersimpan di perangkat ini saja. Database: ' + error.message, 5000);
-      else showToast('success', 'Tanda tangan finance tersimpan.', 3000);
+      else showToast('success', 'Pengaturan tersimpan.', 3000);
     });
 
     function buildDocHtml(group, docType) {
@@ -1839,7 +1853,7 @@
 
       return `<div class="doc-paper" id="docPaperExport">
         <div class="doc-top">
-          <div style="max-width:290px;">${logoHtml}</div>
+          <div class="doc-kop"><div class="doc-kop-logo">${logoHtml}</div><div class="doc-kop-teks"><div class="doc-kop-nama">${escapeHtml(perusahaan.nama)}</div><div class="doc-kop-alamat">${escapeHtml(perusahaan.alamat)}</div></div></div>
           <div style="text-align:right;">
             <div style="font-size:20px;font-weight:900;color:#059669;letter-spacing:0.03em;">${title}</div>
             <div style="font-size:13px;font-weight:700;margin-top:4px;">No: ${escapeHtml(docNo)}</div>
@@ -1848,7 +1862,7 @@
         </div>
         <div class="doc-meta-grid">
           <div class="doc-box">
-            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Kepada / Peserta</div>
+            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Kepada</div>
             <div style="font-size:14px;font-weight:800;margin-top:2px;">${escapeHtml(cust?.nama_lengkap_gelar || group.nomor_wa)}</div>
             <div style="font-size:12px;color:#475569;">WA: ${escapeHtml(group.nomor_wa || '-')}</div>
             <div style="font-size:12px;color:#475569;">Email: ${escapeHtml(cust?.email_plataran || '-')}</div>
@@ -2832,10 +2846,11 @@
     function attachCustomerAutocomplete(inputEl, menuEl, onSelectCust, allowAddNew = false) {
       let activeIdx = -1, currentItems = [];
       const renderMenu = () => {
-        const q = inputEl.value.trim().toLowerCase(), qDigits = q.replace(/\D/g, '');
-        const matches = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || normalizeWa(p.nomor_wa).includes(qDigits) || String(p.email_plataran || '').toLowerCase().includes(q)).slice(0, 8);
+        const q = inputEl.value.replace(/\(.*$/, '').trim().toLowerCase(), angka = inputEl.value.replace(/\D/g, '');
+        const cariWa = angka.length >= 3 ? (angka.startsWith('0') ? '62' + angka.slice(1) : angka) : '';
+        const matches = pelangganList.filter(p => !q && !cariWa ? true : (cariWa && normalizeWa(p.nomor_wa).includes(cariWa)) || (q && (String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || String(p.email_plataran || '').toLowerCase().includes(q)))).slice(0, 8);
         currentItems = matches.map(p => ({ type: 'cust', cust: p }));
-        if (allowAddNew) { const raw = inputEl.value.trim(), isNum = /^[+\d\s-]+$/.test(raw); currentItems.push({ type: 'add', wa: isNum ? normalizeWa(raw) : '', nama: isNum ? '' : raw }); }
+        if (allowAddNew && !matches.length) { const raw = inputEl.value.trim(), isNum = /^[+\d\s-]+$/.test(raw); currentItems.push({ type: 'add', wa: isNum ? normalizeWa(raw) : '', nama: isNum ? '' : raw }); }
         if (!currentItems.length) { menuEl.classList.add('hidden'); return; }
         activeIdx = 0;
         menuEl.innerHTML = currentItems.map((it, i) => it.type === 'add' ? `<div class="wa-suggest-item wa-suggest-add ${i === activeIdx ? 'active' : ''}" data-idx="${i}">+ Tambah pelanggan baru${it.wa || it.nama ? ` (${escapeHtml(it.wa || it.nama)})` : ''}</div>` : `<div class="wa-suggest-item ${i === activeIdx ? 'active' : ''}" data-idx="${i}"><div><b>${escapeHtml(it.cust.nama_lengkap_gelar)}</b></div><div class="wa-suggest-sub">${escapeHtml(it.cust.nomor_wa)} · ${escapeHtml(it.cust.email_plataran || '-')}</div></div>`).join('');
