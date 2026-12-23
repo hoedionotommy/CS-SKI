@@ -389,7 +389,7 @@
       <div class="modal-header no-print">
         <div class="modal-header-left">
           <h3 id="docPrintTitle">Dokumen</h3>
-          <div class="mode-switch" style="margin-bottom:0;">
+          <div class="mode-switch" style="display:none;">
             <button type="button" id="docTabInvoiceBtn" class="active">Invoice</button>
             <button type="button" id="docTabKwitansiBtn">Kwitansi</button>
           </div>
@@ -487,11 +487,9 @@
 
     <div class="main-area">
       <div class="mobile-topbar">
-        <div data-logo-mount style="height:32px;display:flex;align-items:center;"></div>
-        <div class="mobile-right">
-          <button type="button" class="secondary btn-sm" data-theme-toggle data-icon-only="1"></button>
-          <button id="mobileMenuBtn" class="secondary btn-sm" type="button">☰ Menu</button>
-        </div>
+        <button id="mobileMenuBtn" class="secondary btn-sm" type="button">☰ Menu</button>
+        <div data-logo-mount style="height:32px;margin-right:auto;display:flex;align-items:center;"></div>
+        <button type="button" class="secondary btn-sm" data-theme-toggle data-icon-only="1"></button>
       </div>
 
       <main class="container">
@@ -627,7 +625,7 @@
         <div class="modal-header">
           <h3 id="detailModalTitle">Rincian</h3>
           <div class="actions">
-            <button type="button" id="detailDocMenuBtn" class="btn-doc btn-sm">Dokumen ▾</button>
+            <button type="button" id="detailDocMenuBtn" class="btn-doc btn-sm">Invoice</button>
             <button type="button" id="closeDetailModalBtn" class="secondary btn-sm">Tutup</button>
           </div>
         </div>
@@ -753,9 +751,6 @@
           </div>
           <div id="autoValidationSummary" class="alert info hidden"></div>
           <div id="autoPreviewLegend" class="val-legend hidden">
-            <span class="val-chip pel">Kolom Pelanggan</span>
-            <span class="val-chip trx">Kolom Transaksi</span>
-            <span class="val-chip pay">Kolom Pembayaran</span>
           </div>
           <div id="autoPreviewWrap" class="table-wrap hidden" style="min-height:auto;max-height:400px;">
             <table class="detail-table">
@@ -771,8 +766,8 @@
                   <th class="val-grp-meta">Pakai</th>
                   <th class="val-grp-meta">Status</th>
                   <th class="val-grp-pel">Pelanggan</th>
-                  <th class="val-grp-pel">WA (62)</th>
-                  <th class="val-grp-pel">Email (Key)</th>
+                  <th class="val-grp-pel">WA</th>
+                  <th class="val-grp-pel">Email</th>
                   <th class="val-grp-trx">Tanggal</th>
                   <th class="val-grp-trx">Jam</th>
                   <th class="val-grp-trx">Jenis Kegiatan</th>
@@ -799,7 +794,7 @@
             <h3 id="paymentModalTitle">Pembayaran</h3>
           </div>
           <div class="actions">
-            <button type="button" id="payDocMenuBtn" class="btn-doc btn-sm">Dokumen ▾</button>
+            <button type="button" id="payDocMenuBtn" class="btn-doc btn-sm">Kwitansi</button>
             <button type="button" id="addDpFromPaymentBtn" class="secondary btn-sm">+ DP</button>
             <button id="closePaymentModalBtn" class="secondary btn-sm" type="button">Tutup</button>
           </div>
@@ -1675,16 +1670,9 @@
     // DOKUMEN DROPDOWN
     const docDdMenu = document.getElementById('docActionDropdown');
     let docDdContextGroup = null;
-    function openDocActionDropdown(btnEl, group) {
+    function openDocActionDropdown(btnEl, group, docType = 'invoice') {
       if (!group) return showToast('warn', 'Data dokumen tidak ditemukan.', 2500);
-      const isSame = !docDdMenu.classList.contains('hidden') && docDdMenu.classList.contains('show') && docDdContextGroup?.key === group.key;
-      docDdMenu.classList.remove('show');
-      if (isSame) { docDdContextGroup = null; return; }
-      docDdContextGroup = group;
-      const r = btnEl.getBoundingClientRect();
-      docDdMenu.style.left = `${Math.min(window.innerWidth - 214, Math.max(8, r.right - 196))}px`;
-      docDdMenu.style.top = `${Math.min(window.innerHeight - 130, r.bottom + 4)}px`;
-      docDdMenu.classList.add('show');
+      openInvoiceKwitansiModal(group, docType);
     }
     docDdMenu.querySelectorAll('[data-doc-action]').forEach(item => {
       item.addEventListener('click', () => {
@@ -1751,7 +1739,7 @@
 
       return `<div class="doc-paper" id="docPaperExport">
         <div class="doc-top">
-          <div style="max-width:290px;">${logoHtml}<div style="font-size:11.5px;color:#475569;margin-top:4px;">PT. Sono Klub Indonesia</div></div>
+          <div style="max-width:290px;">${logoHtml}</div>
           <div style="text-align:right;">
             <div style="font-size:20px;font-weight:900;color:#059669;letter-spacing:0.03em;">${title}</div>
             <div style="font-size:13px;font-weight:700;margin-top:4px;">No: ${escapeHtml(docNo)}</div>
@@ -1777,7 +1765,7 @@
         ${totalsHtml}
         <div class="doc-sign">
           <div><div>Peserta / Penerima</div><div class="doc-sign-line">${escapeHtml(cust?.nama_lengkap_gelar || '-')}</div></div>
-          <div><div>Hormat Kami,</div><div class="doc-sign-line">PT. Sono Klub Indonesia</div></div>
+          <div><div>Hormat Kami,</div><div class="doc-sign-line">&nbsp;</div></div>
         </div>
       </div>`;
     }
@@ -1798,8 +1786,8 @@
     document.getElementById('docTabKwitansiBtn').addEventListener('click', () => { activeDocType = 'kwitansi'; document.getElementById('docTabKwitansiBtn').classList.add('active'); document.getElementById('docTabInvoiceBtn').classList.remove('active'); renderDocPrintBody(); });
     document.getElementById('docPrintBtn').addEventListener('click', saveDocAsPdf);
     document.getElementById('closeDocPrintBtn').addEventListener('click', () => document.getElementById('docPrintModal').classList.add('hidden'));
-    document.getElementById('detailDocMenuBtn').addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(ev.currentTarget, activePopupGroup); });
-    document.getElementById('payDocMenuBtn').addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(ev.currentTarget, findGroupByTrxId(document.getElementById('payTrxSelect').value)); });
+    document.getElementById('detailDocMenuBtn').addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(ev.currentTarget, activePopupGroup, activePopupTab === 'pembayaran' ? 'kwitansi' : 'invoice'); });
+    document.getElementById('payDocMenuBtn').addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(ev.currentTarget, findGroupByTrxId(document.getElementById('payTrxSelect').value), 'kwitansi'); });
 
     // DASHBOARD
     document.getElementById('dashStartDate').value = startOfMonthJakarta();
@@ -1902,7 +1890,7 @@
     const MENU_THEME_META = {
       dashboard: { title: 'Dashboard', badge: '📊 MENU · DASHBOARD', desc: 'Grafik batang penjualan harian dengan garis tren & hover nominal.', accent: '#059669', soft: '#ecfdf5', showCrud: false, btn: '' },
       pelanggan: { title: 'Pelanggan', badge: '👥 MENU · PELANGGAN', desc: 'Kelola profil peserta, kontak WA, NIK, email, dan profesi.', accent: '#2563eb', soft: '#eff6ff', showCrud: true, btn: '+ Input Pelanggan' },
-      record_penjualan: { title: 'Record Penjualan', badge: '🧾 MENU · PENJUALAN', desc: 'Input manual / paste otomatis, pilihan SKP & akses, invoice & kwitansi.', accent: '#0d9488', soft: '#f0fdfa', showCrud: true, btn: '+ Input Penjualan' },
+      record_penjualan: { title: 'Record Penjualan', badge: '🧾 MENU · PENJUALAN', desc: 'Input manual / paste otomatis, pilihan SKP & akses, invoice.', accent: '#0d9488', soft: '#f0fdfa', showCrud: true, btn: '+ Input Penjualan' },
       dp_penjualan: { title: 'DP / Uang Muka', badge: '💰 MENU · DP / UANG MUKA', desc: 'Catat saldo DP peserta dan pantau pemakaian/refund DP.', accent: '#4f46e5', soft: '#eef2ff', showCrud: true, btn: '+ Input DP' },
       pembayaran: { title: 'Pembayaran', badge: '💳 MENU · PEMBAYARAN', desc: 'Catat pelunasan, potong DP, edit metode, dan cetak dokumen.', accent: '#16a34a', soft: '#f0fdf4', showCrud: true, btn: '+ Input Pembayaran' },
       refund_penjualan: { title: 'Refund', badge: '↩️ MENU · REFUND', desc: 'Pengembalian dana transaksi maupun saldo DP peserta.', accent: '#dc2626', soft: '#fef2f2', showCrud: true, btn: '+ Input Refund' },
@@ -1998,7 +1986,7 @@
         head.innerHTML = `<tr>${thNo()}<th style="width:230px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Faktur', 'kode_transaksi', 190)}${thFilter('Paket', '_paket', 135)}${thFilter('Status', 'status', 120)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Lead Source', 'lead_source', 145)}${thFilter('Pelanggan', '_pelanggan', 210)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Tagihan', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}</tr>`;
         body.innerHTML = rows.map((g, i) => {
           const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa));
-          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Dokumen ▾</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td>${escapeHtml(g.lead_source || '-')}</td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td></tr>`;
+          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Invoice</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td>${escapeHtml(g.lead_source || '-')}</td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-g-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openDetailPopup(rows[Number(tr.dataset.gOpen)]); }));
         body.querySelectorAll('[data-g-edit]').forEach(b => b.addEventListener('click', () => openSalesModal(null, rows[Number(b.dataset.gEdit)], 'record_penjualan')));
@@ -2008,14 +1996,14 @@
         head.innerHTML = `<tr>${thNo()}<th style="width:305px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Metode', 'metode_pembayaran', 140)}</tr>`;
         body.innerHTML = rows.map((r, i) => {
           const trx = transaksiList.find(t => t.id === r.transaksi_id), sisa = trx ? Math.max(0, Number(trx.total_tagihan || 0) - getTrxPaidTotal(trx.id)) : 0, belumLunas = trx && String(trx.status) !== 'Batal' && sisa > 0;
-          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Dokumen ▾</button></div></td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td></tr>`;
+          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Kwitansi</button></div></td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-pay-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; const r = rows[Number(tr.dataset.payOpen)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
         body.querySelectorAll('[data-pay-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.payEdit)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
         body.querySelectorAll('[data-pay-refund]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.payRefund)]; openRefundModal(r.transaksi_id, null, 'trx', null, 'pembayaran', r.id); }));
         body.querySelectorAll('[data-pay-bayar]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.payBayar)]; openPaymentModal(r.transaksi_id, null, 'pembayaran'); }));
         body.querySelectorAll('[data-pay-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('pembayaran', rows[Number(b.dataset.payDel)])));
-        body.querySelectorAll('[data-pay-doc]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); const r = rows[Number(b.dataset.payDoc)]; openDocActionDropdown(b, findGroupByTrxId(r.transaksi_id)); }));
+        body.querySelectorAll('[data-pay-doc]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); const r = rows[Number(b.dataset.payDoc)]; openDocActionDropdown(b, findGroupByTrxId(r.transaksi_id), 'kwitansi'); }));
       } else if (currentNav === 'dp_penjualan') {
         head.innerHTML = `<tr>${thNo()}<th style="width:165px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_dp', 130)}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Sisa Saldo', 'sisa_saldo', 145, 'num-cell')}${thFilter('Metode', 'metode', 135)}${thFilter('Status', 'status', 110)}</tr>`;
         body.innerHTML = rows.map((d, i) => `<tr class="clickable-row" data-dp-open="${i}"><td class="no-cell">${d._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-dp-edit="${i}">Edit</button><button class="btn-sm btn-del" data-dp-del="${i}">Hapus</button></div></td><td>${escapeHtml(formatDateId(d.tanggal_dp))}</td><td>${escapeHtml(formatTime24(d.jam_bayar))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(d.nominal) || '0'}</td><td class="num-cell"><b>Rp ${formatRibuan(d.sisa_saldo ?? d.nominal) || '0'}</b></td><td>${escapeHtml(d.metode || '-')}</td><td>${badgeStatus(d.status || 'Aktif')}</td></tr>`).join('');
@@ -2118,8 +2106,8 @@
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
 
-    function openDetailPopup(g) { activePopupGroup = g; activePopupTab = 'penjualan'; document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'penjualan')); renderDetailBody(); document.getElementById('detailModal').classList.remove('hidden'); }
-    document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.addEventListener('click', () => { activePopupTab = b.dataset.dtab; document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(x => x.classList.toggle('active', x === b)); renderDetailBody(); }));
+    function openDetailPopup(g) { activePopupGroup = g; activePopupTab = 'penjualan'; document.getElementById('detailDocMenuBtn').textContent = 'Invoice'; document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.classList.toggle('active', b.dataset.dtab === 'penjualan')); renderDetailBody(); document.getElementById('detailModal').classList.remove('hidden'); }
+    document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(b => b.addEventListener('click', () => { activePopupTab = b.dataset.dtab; document.getElementById('detailDocMenuBtn').textContent = activePopupTab === 'pembayaran' ? 'Kwitansi' : 'Invoice'; document.querySelectorAll('#detailSideRail .detail-rail-btn').forEach(x => x.classList.toggle('active', x === b)); renderDetailBody(); }));
     document.getElementById('closeDetailModalBtn').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
     function renderDetailBody() {
       const g = activePopupGroup; if (!g) return;
@@ -2341,10 +2329,16 @@
       let firstTrxId = null, savedCount = 0;
       try {
         for (const r of rows) {
-          const waKey = r.wa || `EMAIL:${String(r.email || '').toLowerCase()}`;
           const existing = pelangganList.find(p => (r.wa && normalizeWa(p.nomor_wa) === r.wa) || (r.email && String(p.email_plataran || '').toLowerCase() === r.email.toLowerCase()));
+          // Pelanggan lama tetap memakai nomor yang sudah tersimpan
+          let waKey = existing?.nomor_wa || r.wa || `EMAIL:${String(r.email || '').toLowerCase()}`;
           const pPayload = { nomor_wa: waKey, nama_lengkap_gelar: r.nama, email_plataran: r.email || existing?.email_plataran || null, nik: r.nik || existing?.nik || null, kota_domisili: normalizeKotaDomisili(r.kota || existing?.kota_domisili || ''), asal_instansi: r.instansi || existing?.asal_instansi || '', label_profesi: r.profesi || existing?.label_profesi || 'Umum', jenis_kelamin: r.jk || existing?.jenis_kelamin || null, usia: r.usia ?? existing?.usia ?? null, dicatat_oleh: currentUserEmail };
-          if (existing) await db.from('pelanggan').update(pPayload).eq('id', existing.id); else await db.from('pelanggan').insert([pPayload]);
+          const { data: pel, error: cErr } = existing
+            ? await db.from('pelanggan').update(pPayload).eq('id', existing.id).select('*').single()
+            : await db.from('pelanggan').insert([pPayload]).select('*').single();
+          if (cErr) throw new Error(`Pelanggan "${r.nama}" gagal disimpan: ${cErr.message}`);
+          waKey = pel.nomor_wa;
+          if (!existing) pelangganList.push(pel);
           const tagihan = isFree ? 0 : Number(r.tagihan || 0), bayar = isFree ? 0 : Math.min(tagihan || Number(r.payAmount || 0), Number(r.payAmount || 0));
           const status = (isFree || (tagihan > 0 && bayar >= tagihan)) ? 'Lunas' : 'Belum Lunas';
           const kode = makeUniqueKodeFaktur(), ket = `[PKG:${pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}`.trim();
@@ -2371,6 +2365,8 @@
       const ketRaw = document.getElementById('salesKeterangan').value.trim();
       if (!wa) return showToast('error', 'Pilih atau ketik No. WA pelanggan.', 3000);
       if (!pelangganMapByWa.has(wa)) { const ok = await askConfirm('Pelanggan Belum Terdaftar', `No. WA ${wa} belum ada di database Pelanggan. Tambah data pelanggan baru sekarang?`, 'Tambah Pelanggan'); if (ok) openGenericModal('pelanggan', { nomor_wa: wa }, async () => { await refreshAllCaches(); const p = pelangganMapByWa.get(wa); if (p) { document.getElementById('salesNomorWa').value = wa; document.getElementById('salesCustomerInput').value = `${p.nama_lengkap_gelar} (${wa})`; } }, 'salesModal'); return; }
+      // PERBAIKAN FK: harus sama persis dengan pelanggan.nomor_wa di database
+      const waDb = pelangganMapByWa.get(wa).nomor_wa;
       const itemRows = Array.from(document.querySelectorAll('.multi-web-row'));
       const items = itemRows.map(r => ({ trxId: r.dataset.trxId ? Number(r.dataset.trxId) : null, webId: Number(r.querySelector('.si-web').value || 0), nom: isFree ? 0 : parseNum(r.querySelector('.si-nom').value) })).filter(x => x.webId > 0);
       if (!items.length) return showToast('error', 'Pilih minimal 1 kegiatan.', 3000);
@@ -2394,19 +2390,19 @@
           if (it.trxId) {
             const oldT = transaksiList.find(t => t.id === it.trxId), paid = oldT ? getTrxPaidTotal(oldT.id) : 0;
             const status = (isFree || (it.nom > 0 && paid >= it.nom)) ? 'Lunas' : 'Belum Lunas';
-            const { error } = await db.from('transaksi').update({ kode_transaksi: kode, nomor_wa: wa, webinar_id: it.webId, tanggal_penjualan: tgl, lead_source: lead, total_tagihan: it.nom, sisa: Math.max(0, it.nom - paid), status, keterangan: ketWithTag }).eq('id', it.trxId);
+            const { error } = await db.from('transaksi').update({ kode_transaksi: kode, nomor_wa: waDb, webinar_id: it.webId, tanggal_penjualan: tgl, lead_source: lead, total_tagihan: it.nom, sisa: Math.max(0, it.nom - paid), status, keterangan: ketWithTag }).eq('id', it.trxId);
             if (error) throw error;
             if (!firstTrxId) firstTrxId = it.trxId;
           } else {
             const status = isFree ? 'Lunas' : 'Belum Lunas';
-            const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: wa, webinar_id: it.webId, tanggal_penjualan: tgl, lead_source: lead, total_tagihan: it.nom, terbayar: 0, sisa: it.nom, status, keterangan: ketWithTag, dicatat_oleh: currentUserEmail }]).select('*').single();
+            const { data, error } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: waDb, webinar_id: it.webId, tanggal_penjualan: tgl, lead_source: lead, total_tagihan: it.nom, terbayar: 0, sisa: it.nom, status, keterangan: ketWithTag, dicatat_oleh: currentUserEmail }]).select('*').single();
             if (error) throw error;
             if (!firstTrxId) firstTrxId = data.id;
           }
         }
         if (editingSalesGroup) { const keepIds = new Set(items.map(x => x.trxId).filter(Boolean)); const delIds = editingSalesGroup.items.map(t => t.id).filter(id => !keepIds.has(id)); if (delIds.length) await db.from('transaksi').delete().in('id', delIds); }
         await refreshAllCaches();
-        lastSavedSalesSignature = sig; lastSavedSalesFirstId = firstTrxId; lastSavedSalesMeta = { wa, tgl, lead, pkgMode, ketRaw, totalTagihan: items.reduce((a, x) => a + x.nom, 0) };
+        lastSavedSalesSignature = sig; lastSavedSalesFirstId = firstTrxId; lastSavedSalesMeta = { wa: waDb, tgl, lead, pkgMode, ketRaw, totalTagihan: items.reduce((a, x) => a + x.nom, 0) };
         showToast('success', 'Record penjualan tersimpan.', 3000);
         if (openPayAfter && !isFree) { document.getElementById('salesModal').classList.add('hidden'); openPaymentModal(firstTrxId, null, 'salesModal', 'Transfer BRI', lastSavedSalesMeta); }
         else { clearDraftDirty(); document.getElementById('salesModal').classList.add('hidden'); modalStack = []; navigateTo('record_penjualan'); }
