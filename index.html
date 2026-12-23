@@ -281,9 +281,11 @@
     .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 13px; color: var(--muted); }
     .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
     .login-card { width: 100%; max-width: 410px; background: #ffffff; border-radius: 14px; padding: 24px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
-    .auth-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f3f4f6; padding: 4px; border-radius: 10px; margin-bottom: 14px; }
-    .auth-tab { background: transparent; border: none; padding: 7px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .auth-tab.active { background: #ffffff; color: var(--brand-dark); }
+    .auth-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: #f3f4f6; padding: 4px; border-radius: 10px; margin-bottom: 14px; position: relative; z-index: 2; }
+    .auth-tab { display: block; width: 100%; background: transparent; border: none; padding: 9px 7px; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; pointer-events: auto; position: relative; z-index: 3; color: #334155; }
+    .auth-tab.active { background: #ffffff; color: var(--brand-dark); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .forgot-password-link { display: inline-block; margin-top: 7px; padding: 2px 0; border: 0; background: transparent; color: #1d4ed8; font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+    .forgot-password-link:hover { color: #1e40af; }
     .mode-switch { display: inline-flex; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 9px; margin-bottom: 12px; }
     .mode-switch button { border: none; background: transparent; padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 700; cursor: pointer; color: #334155; }
     .mode-switch button.active { background: var(--brand); color: #ffffff; }
@@ -433,10 +435,9 @@
     <div class="login-card">
       <div class="company-logo-box" data-logo-mount style="margin-bottom:14px;"></div>
       <h2 style="margin:0 0 4px;">Login Database CS SKI</h2>
-      <div class="auth-tabs">
+      <div class="auth-tabs" role="group" aria-label="Pilihan autentikasi">
         <button id="tabLoginBtn" class="auth-tab active" type="button">Login</button>
         <button id="tabRegisterBtn" class="auth-tab" type="button">Daftar</button>
-        <button id="tabForgotBtn" class="auth-tab" type="button">Lupa Sandi</button>
       </div>
       <div id="loginAlert" class="alert error hidden"></div>
       <form id="loginForm">
@@ -444,6 +445,7 @@
         <div id="passwordFieldGroup" style="margin-bottom:12px;">
           <label for="loginPassword">Kata Sandi</label>
           <input id="loginPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Masukkan kata sandi" required />
+          <button id="forgotPasswordLink" class="forgot-password-link" type="button">Lupa kata sandi?</button>
         </div>
         <div id="confirmPasswordGroup" class="hidden" style="margin-bottom:14px;">
           <label for="confirmPassword">Ulangi Kata Sandi</label>
@@ -1392,7 +1394,8 @@
       authTabsEl.classList.toggle('hidden', isReset);
       document.getElementById('tabLoginBtn').classList.toggle('active', mode === 'login');
       document.getElementById('tabRegisterBtn').classList.toggle('active', mode === 'register');
-      document.getElementById('tabForgotBtn').classList.toggle('active', isForgot);
+      const forgotLink = document.getElementById('forgotPasswordLink');
+      if (forgotLink) forgotLink.classList.toggle('hidden', mode !== 'login');
       passwordGroupEl.classList.toggle('hidden', !needsPassword);
       passwordInputEl.required = needsPassword;
       passwordInputEl.value = '';
@@ -1407,9 +1410,14 @@
       setLoginAlert('');
     }
 
-    document.getElementById('tabLoginBtn').addEventListener('click', () => setAuthMode('login'));
-    document.getElementById('tabRegisterBtn').addEventListener('click', () => setAuthMode('register'));
-    document.getElementById('tabForgotBtn').addEventListener('click', () => setAuthMode('forgot'));
+    document.getElementById('forgotPasswordLink').addEventListener('click', () => setAuthMode('forgot'));
+    // Delegasi klik tambahan agar tombol Daftar tetap responsif pada semua ukuran layar.
+    document.querySelector('.auth-tabs').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.id === 'tabLoginBtn') setAuthMode('login');
+      if (button.id === 'tabRegisterBtn') setAuthMode('register');
+    });
 
     async function enterAppWithSession(session) {
       if (!session?.user) return;
