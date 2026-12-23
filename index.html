@@ -2363,6 +2363,8 @@
       const tgl = document.getElementById('salesTanggalPenjualan').value, lead = document.getElementById('salesLeadSource').value;
       const pkgMode = document.getElementById('salesPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(pkgMode);
       const ketRaw = document.getElementById('salesKeterangan').value.trim();
+      const teksPel = document.getElementById('salesCustomerInput').value.trim();
+      if (!wa && teksPel) return tawarkanPelangganBaru(teksPel, 'salesModal', p => { document.getElementById('salesNomorWa').value = normalizeWa(p.nomor_wa); document.getElementById('salesCustomerInput').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; });
       if (!wa) return showToast('error', 'Pilih atau ketik No. WA pelanggan.', 3000);
       if (!pelangganMapByWa.has(wa)) { const ok = await askConfirm('Pelanggan Belum Terdaftar', `No. WA ${wa} belum ada di database Pelanggan. Tambah data pelanggan baru sekarang?`, 'Tambah Pelanggan'); if (ok) openGenericModal('pelanggan', { nomor_wa: wa }, async () => { await refreshAllCaches(); const p = pelangganMapByWa.get(wa); if (p) { document.getElementById('salesNomorWa').value = wa; document.getElementById('salesCustomerInput').value = `${p.nama_lengkap_gelar} (${wa})`; } }, 'salesModal'); return; }
       // PERBAIKAN FK: harus sama persis dengan pelanggan.nomor_wa di database
@@ -2551,6 +2553,8 @@
     document.getElementById('closeDpModalBtn').addEventListener('click', () => { document.getElementById('dpModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
     document.getElementById('dpForm').addEventListener('submit', async e => {
       e.preventDefault(); const wa = normalizeWa(document.getElementById('dpNomorWa').value), tgl = document.getElementById('dpTanggal').value, jam = formatTime24(document.getElementById('dpJamBayar').value) || nowTimeJakarta(), nom = parseNum(dpNomEl.value), metode = document.getElementById('dpMetode').value, ket = document.getElementById('dpKeterangan').value.trim(), editId = document.getElementById('dpEditId').value;
+      const teksDp = document.getElementById('dpNomorWa').value.trim();
+      if (teksDp && !pelangganMapByWa.has(wa)) return tawarkanPelangganBaru(teksDp, 'dpModal', p => { document.getElementById('dpNomorWa').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; });
       if (!wa || nom <= 0) return showToast('error', 'No. WA dan Nominal DP wajib diisi.', 3000);
       try {
         if (editId) { const oldRow = dpList.find(d => String(d.id) === String(editId)), oldNom = Number(oldRow?.nominal || 0); const { error } = await updateDpSafe(editId, { nomor_wa: wa, tanggal_dp: tgl, jam_bayar: jam, nominal: nom, metode, keterangan: ket }); if (error) throw error; await refreshAllCaches(); const updatedRow = dpList.find(d => String(d.id) === String(editId)); await syncDpPaymentsWithDpRow(updatedRow, oldNom); }
@@ -2713,27 +2717,35 @@
     });
 
     // AUTOCOMPLETE PELANGGAN
+    // Pop-up tambah pelanggan bila data belum ada di database
+    async function tawarkanPelangganBaru(teks, modalId, onSelect) {
+      const raw = String(teks || '').replace(/\(.*\)\s*$/, '').trim(), isNum = /^[+\d\s-]+$/.test(raw);
+      const ok = await askConfirm('Pelanggan Belum Terdaftar', `"${raw}" belum ada di database. Tambah data pelanggan baru sekarang?`, 'Tambah Pelanggan');
+      if (!ok) return;
+      const lama = new Set(pelangganList.map(p => p.id));
+      openGenericModal('pelanggan', { nomor_wa: isNum ? normalizeWa(raw) : '', nama_lengkap_gelar: isNum ? '' : raw }, async () => { await refreshAllCaches(); const p = pelangganList.find(x => !lama.has(x.id)); if (p) onSelect(p); }, modalId);
+    }
     function attachCustomerAutocomplete(inputEl, menuEl, onSelectCust, allowAddNew = false) {
       let activeIdx = -1, currentItems = [];
       const renderMenu = () => {
         const q = inputEl.value.trim().toLowerCase(), qDigits = q.replace(/\D/g, '');
         const matches = pelangganList.filter(p => !q || String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || normalizeWa(p.nomor_wa).includes(qDigits) || String(p.email_plataran || '').toLowerCase().includes(q)).slice(0, 8);
         currentItems = matches.map(p => ({ type: 'cust', cust: p }));
-        if (allowAddNew && q) currentItems.push({ type: 'add', wa: normalizeWa(inputEl.value) });
+        if (allowAddNew) { const raw = inputEl.value.trim(), isNum = /^[+\d\s-]+$/.test(raw); currentItems.push({ type: 'add', wa: isNum ? normalizeWa(raw) : '', nama: isNum ? '' : raw }); }
         if (!currentItems.length) { menuEl.classList.add('hidden'); return; }
         activeIdx = 0;
-        menuEl.innerHTML = currentItems.map((it, i) => it.type === 'add' ? `<div class="wa-suggest-item wa-suggest-add ${i === activeIdx ? 'active' : ''}" data-idx="${i}">+ Tambah pelanggan baru (${escapeHtml(it.wa || inputEl.value)})</div>` : `<div class="wa-suggest-item ${i === activeIdx ? 'active' : ''}" data-idx="${i}"><div><b>${escapeHtml(it.cust.nama_lengkap_gelar)}</b></div><div class="wa-suggest-sub">${escapeHtml(it.cust.nomor_wa)} · ${escapeHtml(it.cust.email_plataran || '-')}</div></div>`).join('');
+        menuEl.innerHTML = currentItems.map((it, i) => it.type === 'add' ? `<div class="wa-suggest-item wa-suggest-add ${i === activeIdx ? 'active' : ''}" data-idx="${i}">+ Tambah pelanggan baru${it.wa || it.nama ? ` (${escapeHtml(it.wa || it.nama)})` : ''}</div>` : `<div class="wa-suggest-item ${i === activeIdx ? 'active' : ''}" data-idx="${i}"><div><b>${escapeHtml(it.cust.nama_lengkap_gelar)}</b></div><div class="wa-suggest-sub">${escapeHtml(it.cust.nomor_wa)} · ${escapeHtml(it.cust.email_plataran || '-')}</div></div>`).join('');
         menuEl.classList.remove('hidden');
         menuEl.querySelectorAll('.wa-suggest-item').forEach(el => el.addEventListener('mousedown', ev => { ev.preventDefault(); pickItem(currentItems[Number(el.dataset.idx)]); }));
       };
-      const pickItem = it => { menuEl.classList.add('hidden'); if (!it) return; if (it.type === 'add') openGenericModal('pelanggan', { nomor_wa: it.wa }, async () => { await refreshAllCaches(); const p = pelangganMapByWa.get(it.wa); if (p) onSelectCust(p); }, inputEl.closest('.modal-backdrop')?.id || null); else onSelectCust(it.cust); };
+      const pickItem = it => { menuEl.classList.add('hidden'); if (!it) return; if (it.type === 'add') { const lama = new Set(pelangganList.map(p => p.id)); openGenericModal('pelanggan', { nomor_wa: it.wa, nama_lengkap_gelar: it.nama }, async () => { await refreshAllCaches(); const p = pelangganList.find(x => !lama.has(x.id)) || pelangganMapByWa.get(it.wa); if (p) onSelectCust(p); }, inputEl.closest('.modal-backdrop')?.id || null); } else onSelectCust(it.cust); };
       inputEl.addEventListener('input', renderMenu); inputEl.addEventListener('focus', renderMenu); inputEl.addEventListener('blur', () => setTimeout(() => menuEl.classList.add('hidden'), 150));
       inputEl.addEventListener('keydown', ev => { if (menuEl.classList.contains('hidden')) return; if (ev.key === 'ArrowDown') { ev.preventDefault(); activeIdx = (activeIdx + 1) % currentItems.length; renderMenu(); } else if (ev.key === 'ArrowUp') { ev.preventDefault(); activeIdx = (activeIdx - 1 + currentItems.length) % currentItems.length; renderMenu(); } else if (ev.key === 'Enter' && activeIdx >= 0) { ev.preventDefault(); pickItem(currentItems[activeIdx]); } });
     }
     attachCustomerAutocomplete(document.getElementById('salesCustomerInput'), document.getElementById('salesCustomerSuggest'), p => { document.getElementById('salesNomorWa').value = normalizeWa(p.nomor_wa); document.getElementById('salesCustomerInput').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; }, true);
-    attachCustomerAutocomplete(document.getElementById('payCustomerInput'), document.getElementById('payCustomerSuggest'), p => { document.getElementById('payCustomerInput').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populatePayTrxSelect(p.nomor_wa); refreshPaySummaryAndDp(); renderPayHistoryList(); }, false);
+    attachCustomerAutocomplete(document.getElementById('payCustomerInput'), document.getElementById('payCustomerSuggest'), p => { document.getElementById('payCustomerInput').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populatePayTrxSelect(p.nomor_wa); refreshPaySummaryAndDp(); renderPayHistoryList(); }, true);
     attachCustomerAutocomplete(document.getElementById('dpNomorWa'), document.getElementById('dpCustomerSuggest'), p => { document.getElementById('dpNomorWa').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; }, true);
-    attachCustomerAutocomplete(document.getElementById('refundCustomerSearch'), document.getElementById('refundCustomerSuggest'), p => { document.getElementById('refundCustomerWa').value = normalizeWa(p.nomor_wa); document.getElementById('refundCustomerSearch').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populateRefundTrxSelect(); }, false);
+    attachCustomerAutocomplete(document.getElementById('refundCustomerSearch'), document.getElementById('refundCustomerSuggest'), p => { document.getElementById('refundCustomerWa').value = normalizeWa(p.nomor_wa); document.getElementById('refundCustomerSearch').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populateRefundTrxSelect(); }, true);
   </script>
 </body>
 </html>
