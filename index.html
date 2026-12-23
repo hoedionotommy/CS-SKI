@@ -384,6 +384,16 @@
     </div>
   </div>
 
+  <div id="settingsModal" class="modal-backdrop layer-4 hidden">
+    <div class="modal-card sm">
+      <div class="modal-header"><h3>Pengaturan Tanda Tangan Finance</h3><button type="button" id="ttdTutupBtn" class="secondary btn-sm">Tutup</button></div>
+      <div style="margin-bottom:12px;"><label for="ttdNama">Nama Finance</label><input id="ttdNama" type="text" placeholder="Nama lengkap finance" /></div>
+      <div style="margin-bottom:12px;"><label for="ttdFile">Gambar tanda tangan (PNG / JPG)</label><input id="ttdFile" type="file" accept="image/png,image/jpeg" /></div>
+      <div style="background:#fff;border:1px dashed #94a3b8;border-radius:8px;min-height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;"><img id="ttdPratinjau" alt="Pratinjau tanda tangan" style="max-height:80px;max-width:100%;" class="hidden" /></div>
+      <div class="actions" style="justify-content:flex-end;"><button type="button" id="ttdHapusBtn" class="secondary">Hapus gambar</button><button type="button" id="ttdSimpanBtn" class="primary">Simpan</button></div>
+    </div>
+  </div>
+
   <div id="docPrintModal" class="modal-backdrop layer-4 hidden">
     <div class="modal-card doc">
       <div class="modal-header no-print">
@@ -477,6 +487,7 @@
         </div>
         <button class="nav-btn" data-nav="pelanggan" type="button"><span>👥 Pelanggan</span></button>
         <button class="nav-btn" data-nav="webinar" type="button"><span>🎓 Kegiatan</span></button>
+        <button class="nav-btn" id="btnPengaturan" type="button"><span>⚙️ Pengaturan</span></button>
       </nav>
       <div class="sidebar-footer">
         <button type="button" class="theme-btn" data-theme-toggle></button>
@@ -1442,6 +1453,7 @@
       document.getElementById('appView').classList.remove('hidden');
       booted = true;
       resetIdleTimer();
+      muatTtd().catch(e => console.error(e));
       await navigateTo(currentNav || 'dashboard');
     }
 
@@ -1701,6 +1713,44 @@
       renderDocPrintBody();
       document.getElementById('docPrintModal').classList.remove('hidden');
     }
+    // PENGATURAN TANDA TANGAN FINANCE
+    let ttdFinance = { nama: '', gambar: '' }, ttdDraf = '';
+    async function muatTtd() {
+      try { ttdFinance = { ...ttdFinance, ...JSON.parse(localStorage.getItem('sk_ttd_finance') || '{}') }; } catch (e) {}
+      const { data, error } = await db.from('pengaturan').select('nilai').eq('kunci', 'ttd_finance').maybeSingle();
+      if (!error && data?.nilai) ttdFinance = { nama: data.nilai.nama || '', gambar: data.nilai.gambar || '' };
+    }
+    function tampilPratinjauTtd() { const img = document.getElementById('ttdPratinjau'); img.classList.toggle('hidden', !ttdDraf); if (ttdDraf) img.src = ttdDraf; }
+    document.getElementById('btnPengaturan').addEventListener('click', async () => {
+      document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
+      await muatTtd();
+      document.getElementById('ttdNama').value = ttdFinance.nama; document.getElementById('ttdFile').value = '';
+      ttdDraf = ttdFinance.gambar; tampilPratinjauTtd();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+    document.getElementById('ttdTutupBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+    document.getElementById('ttdHapusBtn').addEventListener('click', () => { ttdDraf = ''; document.getElementById('ttdFile').value = ''; tampilPratinjauTtd(); });
+    document.getElementById('ttdFile').addEventListener('change', e => {
+      const file = e.target.files[0]; if (!file) return;
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const skala = Math.min(1, 500 / img.width, 250 / img.height), c = document.createElement('canvas');
+        c.width = Math.round(img.width * skala); c.height = Math.round(img.height * skala);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        ttdDraf = c.toDataURL('image/png'); URL.revokeObjectURL(url); tampilPratinjauTtd();
+      };
+      img.onerror = () => showToast('error', 'File gambar tidak bisa dibaca.', 3000);
+      img.src = url;
+    });
+    document.getElementById('ttdSimpanBtn').addEventListener('click', async () => {
+      ttdFinance = { nama: document.getElementById('ttdNama').value.trim(), gambar: ttdDraf };
+      try { localStorage.setItem('sk_ttd_finance', JSON.stringify(ttdFinance)); } catch (e) {}
+      const { error } = await db.from('pengaturan').upsert({ kunci: 'ttd_finance', nilai: ttdFinance });
+      document.getElementById('settingsModal').classList.add('hidden');
+      if (error) showToast('warn', 'Tersimpan di perangkat ini saja. Database: ' + error.message, 5000);
+      else showToast('success', 'Tanda tangan finance tersimpan.', 3000);
+    });
+
     function buildDocHtml(group, docType) {
       const cust = pelangganMapByWa.get(normalizeWa(group.nomor_wa));
       const ids = new Set(group.items.map(t => t.id));
@@ -1730,9 +1780,7 @@
              </table>
            </div>
            <table class="doc-totals">
-             <tr><td>Total Tagihan</td><td class="num-cell"><b>Rp ${formatRibuan(group.total_tagihan) || '0'}</b></td></tr>
              <tr class="grand"><td>Total Pembayaran Diterima</td><td class="num-cell">Rp ${formatRibuan(paidSum) || '0'}</td></tr>
-             <tr><td>Sisa Tagihan</td><td class="num-cell"><b>Rp ${formatRibuan(sisaTagihan) || '0'}</b></td></tr>
            </table>
            <div style="margin-top:12px;font-size:12.5px;background:#f8fafc;border-left:4px solid #059669;padding:8px 12px;"><b>Terbilang:</b> <i>${escapeHtml(terbilangId(paidSum))}</i></div>`
         : `<table class="doc-totals"><tr class="grand"><td>Total Tagihan</td><td class="num-cell">Rp ${formatRibuan(group.total_tagihan) || '0'}</td></tr></table>`;
@@ -1755,17 +1803,21 @@
             <div style="font-size:12px;color:#475569;">Instansi: ${escapeHtml(cust?.asal_instansi || '-')}</div>
           </div>
         </div>
-        <div class="doc-section-title">Rincian Tagihan Kegiatan</div>
+        ${isKw ? '' : `        <div class="doc-section-title">Rincian Tagihan Kegiatan</div>
         <div class="table-wrap" style="min-height:auto;">
           <table class="detail-table">
             <thead><tr><th class="no-cell" style="width:52px;">No</th><th>Uraian Kegiatan</th><th class="num-cell" style="width:160px;">Nominal</th></tr></thead>
             <tbody>${itemRows}</tbody>
           </table>
-        </div>
+        </div>`}
         ${totalsHtml}
-        <div class="doc-sign">
-          <div><div>Peserta / Penerima</div><div class="doc-sign-line">${escapeHtml(cust?.nama_lengkap_gelar || '-')}</div></div>
-          <div><div>Hormat Kami,</div><div class="doc-sign-line">&nbsp;</div></div>
+        <div class="doc-sign" style="display:flex;justify-content:flex-end;">
+          <div style="text-align:center;min-width:220px;">
+            <div>Hormat Kami,</div>
+            <div style="height:80px;display:flex;align-items:center;justify-content:center;">${ttdFinance.gambar.startsWith('data:image/') ? `<img src="${escapeHtml(ttdFinance.gambar)}" alt="Tanda tangan finance" style="max-height:80px;max-width:220px;">` : ''}</div>
+            <div style="border-top:1px solid #334155;padding-top:4px;font-weight:700;">${escapeHtml(ttdFinance.nama || '(Nama Finance)')}</div>
+            <div style="font-size:12px;">Finance</div>
+          </div>
         </div>
       </div>`;
     }
