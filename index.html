@@ -1075,9 +1075,10 @@
       ]));
       dl.innerHTML = merged.map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
     }
-    populateKotaDatalist();
 
     let pelangganList = [], pelangganMapByWa = new Map();
+    // PERBAIKAN: dipanggil setelah pelangganList dibuat
+    populateKotaDatalist();
     let webinarList = [], webinarMapById = new Map();
     let transaksiList = [], pembayaranList = [], dpList = [], refundList = [];
     let currentRowsCache = [];
@@ -1479,6 +1480,10 @@
         return;
       }
 
+      // Tautan email hanya bisa kembali ke alamat http/https, bukan file lokal
+      const redirectUrl = window.location.protocol.startsWith('http')
+        ? window.location.origin + window.location.pathname : undefined;
+
       const originalText = loginSubmitBtn.textContent;
       loginSubmitBtn.disabled = true;
       loginSubmitBtn.textContent = 'Memproses...';
@@ -1490,7 +1495,7 @@
 
         if (submittedMode === 'forgot') {
           const { error } = await db.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + window.location.pathname
+            redirectTo: redirectUrl
           });
           if (error) throw error;
           setLoginAlert('Jika email tersebut terdaftar, link reset kata sandi akan dikirim. Periksa Inbox dan folder Spam.', 'success');
@@ -1500,6 +1505,9 @@
         if (submittedMode === 'reset') {
           const { error } = await db.auth.updateUser({ password });
           if (error) throw error;
+          await db.auth.signOut();
+          isRecovery = false;
+          history.replaceState(null, '', window.location.pathname);
           setAuthMode('login', 'Kata sandi berhasil diperbarui. Silakan login dengan kata sandi baru.', 'success');
           return;
         }
@@ -1509,7 +1517,7 @@
             email,
             password,
             options: {
-              emailRedirectTo: window.location.origin + window.location.pathname
+              emailRedirectTo: redirectUrl
             }
           });
           if (error) throw error;
@@ -1544,15 +1552,20 @@
     });
 
     // Tangani callback pemulihan kata sandi dari email.
-    db.auth.onAuthStateChange(async (event, session) => {
+    // PERBAIKAN: callback tidak boleh menunggu query Supabase (bisa membuat login macet).
+    let isRecovery = window.location.hash.includes('type=recovery');
+    db.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
+        isRecovery = true;
+        clearIdleTimer();
+        booted = false;
         document.getElementById('appView').classList.add('hidden');
         document.getElementById('loginView').classList.remove('hidden');
         setAuthMode('reset', 'Masukkan kata sandi baru untuk akun Anda.', 'info');
         return;
       }
       if (session?.user) {
-        if (!booted && event !== 'INITIAL_SESSION') await enterAppWithSession(session);
+        if (!booted && !isRecovery && event === 'SIGNED_IN') setTimeout(() => { if (!booted) enterAppWithSession(session); }, 0);
       } else if (booted) {
         clearIdleTimer();
         booted = false;
@@ -1560,9 +1573,15 @@
         document.getElementById('loginView').classList.remove('hidden');
       }
     });
+
+    // Tautan email yang kedaluwarsa / tidak valid
+    if (window.location.hash.includes('error_description')) {
+      setLoginAlert('Tautan email tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.');
+    }
+
     (async function initSession() {
       try {
-        if (window.location.hash.includes('type=recovery')) return;
+        if (isRecovery) return;
         const { data, error } = await db.auth.getSession();
         if (error) throw error;
         if (data?.session?.user) await enterAppWithSession(data.session);
@@ -1572,23 +1591,6 @@
     })();
 
     document.getElementById('logoutBtn').addEventListener('click', async () => { clearIdleTimer(); try { await db.auth.signOut(); } catch (e) {} booted = false; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); setLoginAlert(''); });
-    db.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        document.getElementById('appView').classList.add('hidden');
-        document.getElementById('loginView').classList.remove('hidden');
-        setAuthMode('reset');
-        setLoginAlert('Masukkan kata sandi baru untuk akun Anda.', 'info');
-        return;
-      }
-      if (session?.user) {
-        if (!booted && event !== 'INITIAL_SESSION') await enterAppWithSession(session);
-      } else if (booted) {
-        clearIdleTimer(); booted = false;
-        document.getElementById('appView').classList.add('hidden');
-        document.getElementById('loginView').classList.remove('hidden');
-      }
-    });
-    (async function initSession() { try { if (window.location.hash.includes('type=recovery')) return; const { data } = await db.auth.getSession(); if (data?.session?.user) await enterAppWithSession(data.session); } catch (e) { console.error('Gagal memeriksa sesi:', e); } })();
 
     function updateTodayBell() {
       const today = todayJakarta();
