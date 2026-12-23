@@ -1344,7 +1344,6 @@
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
 
     let authMode = 'login';
-    let currentUserEmail = '';
     const loginAlertEl = document.getElementById('loginAlert');
     const authTabsEl = document.querySelector('.auth-tabs');
     const passwordGroupEl = document.getElementById('passwordFieldGroup');
@@ -1573,6 +1572,23 @@
     })();
 
     document.getElementById('logoutBtn').addEventListener('click', async () => { clearIdleTimer(); try { await db.auth.signOut(); } catch (e) {} booted = false; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); setLoginAlert(''); });
+    db.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+        setAuthMode('reset');
+        setLoginAlert('Masukkan kata sandi baru untuk akun Anda.', 'info');
+        return;
+      }
+      if (session?.user) {
+        if (!booted && event !== 'INITIAL_SESSION') await enterAppWithSession(session);
+      } else if (booted) {
+        clearIdleTimer(); booted = false;
+        document.getElementById('appView').classList.add('hidden');
+        document.getElementById('loginView').classList.remove('hidden');
+      }
+    });
+    (async function initSession() { try { if (window.location.hash.includes('type=recovery')) return; const { data } = await db.auth.getSession(); if (data?.session?.user) await enterAppWithSession(data.session); } catch (e) { console.error('Gagal memeriksa sesi:', e); } })();
 
     function updateTodayBell() {
       const today = todayJakarta();
