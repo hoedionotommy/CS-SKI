@@ -802,7 +802,8 @@
               Jenis kegiatan mengikuti Kegiatan terpilih (kosong jika tidak dipilih).
             </div>
           </div>
-          <div class="mode-switch" style="margin-bottom:10px;">
+          <div style="margin-bottom:10px;"><label for="srcSelect">Jenis data yang ditempel</label><select id="srcSelect"><option value="wa">Chat WA</option><option value="kolom">Tabel / kolom (Grist, rekap closing)</option></select></div>
+          <div class="mode-switch hidden">
             <button type="button" id="srcWaBtn" class="active">Mandiri (copas WA)</button>
             <button type="button" id="srcGristBtn">Grist (Payment Gateway)</button>
           </div>
@@ -813,7 +814,8 @@
           </div>
           </div>
           <div id="srcGristBox" class="hidden" style="margin-bottom:10px;">
-            <div class="label-inline"><label>Tabel Grist: klik kotak pertama di baris, lalu tempel satu baris</label><button type="button" class="mini-link-btn" id="gridKosongBtn">Kosongkan</button></div>
+            <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><div><label for="gridDari">Metode (dari)</label><select id="gridDari"></select></div><div><label for="gridKe">Ke rekening</label><select id="gridKe"></select></div></div>
+            <div class="label-inline"><label>Tabel: klik kotak pertama di baris, lalu tempel satu baris</label><button type="button" class="mini-link-btn" id="gridKosongBtn">Kosongkan</button></div>
             <div class="table-wrap" style="min-height:0;max-height:340px;overflow:auto;"><table class="grid-excel"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table></div>
           </div>
           <div class="actions" style="margin-bottom:12px;">
@@ -1059,10 +1061,11 @@
 
     const SUPABASE_URL = 'https://mlxzlzrahnsdubortigo.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
-    let muatTerakhir = 0;
+    let muatTerakhir = 0, tulisTerakhir = 0;
+    let tandaiKotor = () => {};
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: (url, opt) => {
       const ubah = String(url).includes('/rest/v1/') && opt?.method && !['GET', 'HEAD'].includes(opt.method);
-      return fetch(url, opt).finally(() => { if (ubah) muatTerakhir = 0; });
+      return fetch(url, opt).finally(() => { if (ubah) { muatTerakhir = 0; tulisTerakhir = Date.now(); tandaiKotor(String(url).split('/rest/v1/')[1].split('?')[0]); } });
     } } });
 
     function loadScriptFallback(urls) {
@@ -1367,15 +1370,33 @@
       return transaksiList.some(t => normalizeInvoiceKode(t.kode_transaksi) === code) ? makeUniqueKodeFaktur(attempt + 1) : code;
     }
     let kanal = null, jedaUbah = null;
+    function terapkanBaris({ table, eventType, new: baru, old: lama }) {
+      const isi = cacheData[table];
+      if (!isi || sedangAmbil.has(table) || !(baru?.id ?? lama?.id)) return void kotor.add(table);
+      const id = eventType === 'DELETE' ? lama.id : baru.id, i = isi.findIndex(x => x.id === id);
+      if (eventType === 'DELETE') { if (i >= 0) isi.splice(i, 1); }
+      else if (i >= 0) isi[i] = baru; else isi.unshift(baru);
+    }
     function pantauPerubahan() {
       if (kanal || !db.channel) return;
-      const terapkan = () => {
-        if (!booted) return;
-        const sibuk = document.querySelector('.modal-backdrop:not(.hidden)') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-        if (sibuk) { jedaUbah = setTimeout(terapkan, 5000); return; }
-        muatTerakhir = 0; navigateTo(currentNav, true).catch(e => console.error(e));
+      let tersambungSebelumnya = false;
+      const tampilkan = async () => {
+        if (!booted || document.hidden) return;
+        const sibuk = sedangSimpan || document.querySelector('.modal-backdrop:not(.hidden), .aksi-menu.buka, .pilih-baris:checked') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+        if (sibuk) { jedaUbah = setTimeout(tampilkan, 5000); return; }
+        const hal = pagerState.page, y = window.scrollY, wrap = document.getElementById('mainDataTable').closest('.table-wrap'), x = wrap.scrollLeft, t = wrap.scrollTop;
+        muatTerakhir = 0; await navigateTo(currentNav, true);
+        if (hal > 1 && currentNav !== 'dashboard') { pagerState.page = hal; renderPagedRows(); }
+        window.scrollTo(0, y); wrap.scrollLeft = x; wrap.scrollTop = t;
       };
-      kanal = db.channel('perubahan-data').on('postgres_changes', { event: '*', schema: 'public' }, () => { muatTerakhir = 0; clearTimeout(jedaUbah); jedaUbah = setTimeout(terapkan, 2000); }).subscribe();
+      const jadwalkan = () => { clearTimeout(jedaUbah); jedaUbah = setTimeout(() => tampilkan().catch(e => console.error(e)), 3000); };
+      kanal = db.channel('perubahan-data').on('postgres_changes', { event: '*', schema: 'public' }, p => {
+        if (!TABEL.includes(p.table)) return;
+        terapkanBaris(p); if (Date.now() - tulisTerakhir > 3000) jadwalkan();
+      }).subscribe(status => { if (status !== 'SUBSCRIBED') return; if (tersambungSebelumnya) { TABEL.forEach(t => kotor.add(t)); jadwalkan(); } tersambungSebelumnya = true; });
+      // cadangan: samakan ulang semua data tiap 5 menit
+      setInterval(() => { if (booted && !document.hidden && Date.now() - penuhTerakhir > 300000) { penuhTerakhir = Date.now(); TABEL.forEach(t => kotor.add(t)); jadwalkan(); } }, 60000);
+      penuhTerakhir = Date.now();
     }
     let sedangSimpan = false;
     async function sekaliSaja(fn) {
@@ -1454,7 +1475,7 @@
     function sudahKedaluwarsa() { const t = bacaAktif(); return t > 0 && Date.now() - t >= IDLE_TIMEOUT_MS; }
     function clearIdleTimer() { if (idleTimerId) { clearInterval(idleTimerId); idleTimerId = null; } }
     async function keluarAplikasi(pesan = '') {
-      clearIdleTimer(); booted = false; currentNav = 'dashboard';
+      clearIdleTimer(); booted = false; currentNav = 'dashboard'; TABEL.forEach(t => kotor.add(t)); muatTerakhir = 0;
       try { sessionStorage.removeItem('sk_nav'); } catch (e) {}
       document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
       modalStack = [];
@@ -1751,14 +1772,36 @@
     });
     document.getElementById('closeTodayEventsBtn').addEventListener('click', () => document.getElementById('todayEventsModal').classList.add('hidden'));
 
+    // CACHE PER TABEL: hanya tabel yang berubah yang diunduh ulang
+    const TABEL = ['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'];
+    const cacheData = {}, kotor = new Set(TABEL), sedangAmbil = new Set();
+    let penuhTerakhir = 0;
+    tandaiKotor = t => {
+      if (t.startsWith('rpc/') || t === 'pengaturan') return;
+      kotor.add(t); if (t === 'transaksi') { kotor.add('pembayaran'); kotor.add('refund_penjualan'); }
+    };
     async function ambilSemua(tabel) {
+      if (cacheData[tabel] && !kotor.has(tabel)) return { data: cacheData[tabel].slice() };
+      kotor.delete(tabel); sedangAmbil.add(tabel);
+      try { const hasil = await ambilDariServer(tabel); cacheData[tabel] = hasil.data; return { data: hasil.data.slice() }; }
+      catch (e) { kotor.add(tabel); throw e; }
+      finally { sedangAmbil.delete(tabel); }
+    }
+    async function ambilDariServer(tabel) {
       const ukuran = 1000, halaman = i => db.from(tabel).select('*', i ? {} : { count: 'exact' }).order('id', { ascending: false }).range(i * ukuran, (i + 1) * ukuran - 1);
       const awal = await halaman(0); if (awal.error) throw awal.error;
       const sisa = await Promise.all(Array.from({ length: Math.max(0, Math.ceil((awal.count || 0) / ukuran) - 1) }, (_, i) => halaman(i + 1)));
       const gagal = sisa.find(r => r.error); if (gagal) throw gagal.error;
       return { data: Array.from(new Map([awal, ...sisa].flatMap(r => r.data).map(x => [x.id, x])).values()) };
     }
-    async function refreshAllCaches() {
+    let janjiMuat = null, mulaiMuat = 0;
+    function refreshAllCaches() {
+      if (janjiMuat && mulaiMuat > tulisTerakhir) return janjiMuat;
+      mulaiMuat = Date.now() + 1;
+      const janji = muatSemuaData().finally(() => { if (janjiMuat === janji) janjiMuat = null; });
+      return (janjiMuat = janji);
+    }
+    async function muatSemuaData() {
       const mulai = Date.now();
       const [p, w, t, pay, dp, ref] = await Promise.all(['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'].map(ambilSemua));
       muatTerakhir = mulai;
@@ -2127,13 +2170,18 @@
       webinar: { title: 'Kegiatan', badge: '🎓 MENU · KEGIATAN', desc: 'Master webinar, workshop, seminar, brand, dan jadwal.', accent: '#d97706', soft: '#fffbeb', showCrud: true, btn: '+ Input Kegiatan' }
     };
 
+    let hitungDpTerakhir = 0;
     async function navigateTo(nav, diam = false) {
       try { sessionStorage.setItem('sk_nav', nav); } catch (e) {}
       currentNav = nav; if (!diam) { colState.sortKey = null; colState.filters = {}; }
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
       document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
-      if (Date.now() - muatTerakhir > 30000) await refreshAllCaches();
-      if (!diam && nav === 'dp_penjualan') { for (const wa of [...new Set(dpList.map(d => normalizeWa(d.nomor_wa)).filter(Boolean))]) await recalculateDpSaldoForWa(wa); }
+      if (!muatTerakhir) await refreshAllCaches();
+      else if (!diam && Date.now() - muatTerakhir > 30000) refreshAllCaches().then(() => { if (booted && currentNav === nav && !document.querySelector('.modal-backdrop:not(.hidden)')) return navigateTo(nav, true); }).catch(e => console.error(e));
+      if (!diam && nav === 'dp_penjualan' && Date.now() - hitungDpTerakhir > 300000) {
+        hitungDpTerakhir = Date.now();
+        (async () => { for (const wa of [...new Set(dpList.map(d => normalizeWa(d.nomor_wa)).filter(Boolean))]) await recalculateDpSaldoForWa(wa); })().catch(e => console.error(e));
+      }
       const meta = MENU_THEME_META[nav] || MENU_THEME_META.dashboard;
       document.documentElement.style.setProperty('--menu-accent', meta.accent);
       document.documentElement.style.setProperty('--menu-soft', meta.soft);
@@ -2177,6 +2225,7 @@
       wrap.insertAdjacentHTML('beforebegin', `<div class="actions" style="margin-bottom:8px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="secondary btn-sm" id="menuToggleBtn">⇔ Menu</button><button type="button" class="secondary btn-sm" data-zoom="-0.1">A−</button><button type="button" class="secondary btn-sm" data-zoom="0.1">A+</button>
         <button type="button" class="secondary btn-sm" id="pilihSemuaBtn">Pilih semua</button>
+        <small id="totalData" style="color:var(--muted);font-weight:700;"></small>
         <span id="barMassal" class="hidden"><b id="jmlPilih"></b> <button type="button" class="btn-sm btn-del" id="hapusMassalBtn">Hapus</button> <button type="button" class="btn-doc btn-sm" id="dokMassalBtn">Unduh dokumen (PDF)</button></span></div>`);
       let zoom = 1; try { zoom = Number(localStorage.getItem('sk_zoom')) || 1; } catch (e) {}
       const tabel = document.getElementById('mainDataTable'); tabel.style.zoom = zoom;
@@ -2199,6 +2248,8 @@
       document.getElementById('dataBody').addEventListener('click', e => { if (e.target.classList.contains('pilih-baris')) e.stopPropagation(); }, true);
     }
     function rapikanAksi() {
+      const elTotal = document.getElementById('totalData'), teksTotal = `Total: ${formatRibuan((pagerState.items || []).length) || 0} data`;
+      if (elTotal && elTotal.textContent !== teksTotal) elTotal.textContent = teksTotal;
       document.querySelectorAll('#dataBody tr').forEach(tr => {
         const no = tr.querySelector('td.no-cell'); if (!no || !tr.querySelector('.row-actions')) return;
         if (!no.querySelector('.pilih-baris')) no.insertAdjacentHTML('afterbegin', '<input type="checkbox" class="pilih-baris" style="width:auto;margin-right:5px;" />');
@@ -2219,6 +2270,12 @@
       });
     }
     pasangAlat();
+    (() => {
+      const awal = document.getElementById('tplXlsBtn'), wadah = document.createElement('span'), tombol = document.createElement('button'), menu = document.createElement('div');
+      tombol.type = 'button'; tombol.className = 'primary btn-sm'; tombol.textContent = 'Impor ▾'; menu.className = 'aksi-menu';
+      awal.before(wadah); menu.append(document.getElementById('impBtn'), document.getElementById('impExcelLangsungBtn'), awal); wadah.append(tombol, menu);
+      tombol.addEventListener('click', e => { e.stopPropagation(); const buka = !menu.classList.contains('buka'); tutupAksi(); if (!buka) return; menu.classList.add('buka'); const r = tombol.getBoundingClientRect(); menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px'; menu.style.top = (r.bottom + 4) + 'px'; });
+    })();
     new MutationObserver(rapikanAksi).observe(document.getElementById('appView'), { childList: true, subtree: true });
     document.addEventListener('click', tutupAksi); document.addEventListener('scroll', tutupAksi, true);
     function renderTable() {
@@ -2817,7 +2874,8 @@
       if (modeGrist) {
         const isi = barisGrid().filter(b => b.some(Boolean));
         if (!isi.length) return showToast('warn', 'Tempel data Grist ke tabel terlebih dahulu.', 2500);
-        autoValidatedRows = bacaGrid([judulGrid, ...isi].map(b => b.join('\t')).join('\n')); return revalidateAutoRowsState();
+        autoValidatedRows = bacaGrid([judulGrid, ...isi].map(b => b.join('\t')).join('\n')); autoValidatedRows.forEach(r => { r.rekening = document.getElementById('gridKe').value; r.metode = document.getElementById('gridDari').value; });
+        return revalidateAutoRowsState();
       }
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
@@ -2828,7 +2886,7 @@
     const KOLOM_GRID = ['tanggal', 'jam', 'nama_lengkap_gelar', 'nomor_wa', 'email_plataran', 'nik', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi', 'spesialis', 'lead_source', 'metode_pembayaran', 'nominal'];
     function kunciKolom(judul) {
       const k = String(judul || '').toLowerCase().replace(/[_.]+/g, ' ').trim();
-      const aturan = [['event', /event|kegiatan/], ['invoice', /invoice/], ['waktu', /waktu/], ['abaikan', /lahir|provinsi|akun/], ['tanggal', /tanggal|\btgl\b/], ['jam', /\bjam\b/], ['email_plataran', /e-?mail/], ['nik', /\bnik\b/], ['nomor_wa', /\bwa\b|whats|\bhp\b|telp|telepon|phone/], ['jenis_kelamin', /kelamin|\bjk\b/], ['usia', /usia|umur/], ['kota_domisili', /kota|kabupaten/], ['asal_instansi', /instansi/], ['spesialis', /^spesiali|jurusan|bidang/], ['label_profesi', /profesi/], ['lead_source', /lead|sumber/], ['metode_pembayaran', /metode/], ['nominal', /jumlah|nominal|amount|total/], ['nama_lengkap_gelar', /nama/]];
+      const aturan = [['event', /event|kegiatan/], ['invoice', /invoice/], ['jam', /timestamp/], ['waktu', /waktu/], ['abaikan', /lahir|provinsi|akun/], ['tanggal', /tanggal|\btgl\b/], ['jam', /\bjam\b/], ['email_plataran', /e-?mail/], ['nik', /\bnik\b/], ['nomor_wa', /\bwa\b|whats|\bhp\b|telp|telepon|phone/], ['jenis_kelamin', /kelamin|\bjk\b|^l\/p$/], ['usia', /usia|umur/], ['kota_domisili', /kota|kabupaten/], ['asal_instansi', /instansi/], ['spesialis', /^spesiali|jurusan|bidang/], ['label_profesi', /profesi/], ['lead_source', /lead|sumber/], ['metode_pembayaran', /metode/], ['nominal', /jumlah|nominal|amount|total|harga/], ['nama_lengkap_gelar', /nama/]];
       return aturan.find(([, pola]) => pola.test(k))?.[0] || 'abaikan';
     }
     function cariKegiatanGrid(nama) {
@@ -2847,7 +2905,7 @@
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       return isi.map((sel, i) => {
         const d = Object.fromEntries(KOLOM_GRID.concat('event', 'invoice', 'waktu').map(k => [k, '']));
-        kolom.forEach((k, j) => { if (sel[j] && (!d[k] || /gelar/i.test(judul[j]))) d[k] = sel[j]; });
+        kolom.forEach((k, j) => { if (sel[j] && (!d[k] || /gelar|label/i.test(judul[j]))) d[k] = sel[j]; });
         d.tanggal = d.tanggal || d.waktu.split(' ')[0]; d.jam = d.jam || d.waktu.split(' ')[1] || '';
         d.label_profesi = d.label_profesi ? mapProfesiAuto(d.label_profesi.replace(/-/g, ' ')) : '';
         const tg = d.tanggal.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
@@ -2881,6 +2939,7 @@
       let r = Number(e.target.dataset.r), c = Number(e.target.dataset.c);
       if (data[0].filter(x => kunciKolom(x) !== 'abaikan').length >= 3 && !data[0].some(x => /\d{5}|@/.test(x))) {
         judulGrid = data.shift(); c = 0;
+        if (judulGrid.some(x => /closing/i.test(x))) isiPilihanGrid('', 'Mandiri');
         try { localStorage.setItem('sk_judul_grist', JSON.stringify(judulGrid)); } catch (err) {}
       }
       data.forEach((d, i) => { const t = baris[r + i] || (baris[r + i] = []); d.forEach((v, j) => { if (c + j < judulGrid.length) t[c + j] = v; }); });
@@ -2889,8 +2948,15 @@
     });
     document.getElementById('gridBody').addEventListener('input', e => { if (e.target.closest('tr') === document.querySelector('#gridBody tr:last-child')) { const { r, c } = e.target.dataset; gambarGrid(barisGrid()); const el = document.querySelector(`#gridBody input[data-r="${r}"][data-c="${c}"]`); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); } });
     document.getElementById('gridKosongBtn').addEventListener('click', () => gambarGrid([]));
+    function isiPilihanGrid(dari, ke) {
+      document.getElementById('gridDari').innerHTML = ['', ...new Set(['Payment Gateway', ...getPaymentMethods()])].map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x || '-- Pilih --')}</option>`).join('');
+      document.getElementById('gridDari').value = dari; isiRekening('gridKe', ke);
+    }
+    document.getElementById('srcSelect').addEventListener('change', e => pilihSumber(e.target.value === 'kolom'));
     function pilihSumber(grist) {
       modeGrist = grist;
+      document.getElementById('srcSelect').value = grist ? 'kolom' : 'wa';
+      if (grist) isiPilihanGrid('Payment Gateway', 'Payment Gateway');
       document.getElementById('srcGristBox').classList.toggle('hidden', !grist); document.getElementById('srcWaBox').classList.toggle('hidden', grist);
       document.getElementById('srcGristBtn').classList.toggle('active', grist); document.getElementById('srcWaBtn').classList.toggle('active', !grist);
       autoValidatedRows = []; document.getElementById('autoValidationSummary').classList.add('hidden'); renderAutoPreviewTable();
