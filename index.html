@@ -337,6 +337,9 @@
     [data-theme="dark"] .aksi-menu { background:#1d2530; border-color:#334155; }
     td.no-cell.no-lunas, [data-theme="dark"] td.no-cell.no-lunas { background:#16a34a; color:#fff; }
     td.no-cell.no-belum, [data-theme="dark"] td.no-cell.no-belum { background:#dc2626; color:#fff; }
+    .grid-excel { border-collapse:collapse; width:max-content; min-width:100%; font-size:12px; white-space:nowrap; }
+    .grid-excel th, .grid-excel td { border:1px solid #cbd5e1; padding:5px 10px; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+    .grid-excel th { position:sticky; top:0; background:#1f3f8f; color:#fff; }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -554,7 +557,7 @@
           <div class="card dash-hero">
             <div class="dash-filter-bar">
               <div class="dash-filter-item"><label>Brand</label><select id="dashBrandFilter"><option value="">Semua Brand</option><option value="Dokter Spesial (DS)">Dokter Spesial (DS)</option><option value="Dokter Dentist (DD)">Dokter Dentist (DD)</option><option value="Global Pain Academy (GPA)">Global Pain Academy (GPA)</option><option value="KI (Klinik Ilmiah)">KI (Klinik Ilmiah)</option></select></div>
-              <div class="dash-filter-item"><label>Kegiatan</label><select id="dashKegiatanFilter" style="max-width:320px;"><option value="">Semua Kegiatan</option></select></div>
+              <div class="dash-filter-item"><label>Kegiatan</label><input id="dashKegiatanCari" type="search" placeholder="Cari kegiatan..." /><select id="dashKegiatanFilter" style="max-width:320px;"><option value="">Semua Kegiatan</option></select></div>
               <div class="dash-filter-item"><label>Dari Tanggal</label><input id="dashStartDate" type="date" /></div>
               <div class="dash-filter-item"><label>Sampai Tanggal</label><input id="dashEndDate" type="date" /></div>
               <button id="dashResetFilterBtn" class="secondary btn-sm" type="button">Reset</button>
@@ -788,6 +791,11 @@
             <label>Paste Data WhatsApp / Formulir (boleh banyak sekaligus)</label>
             <textarea id="autoPasteInput" class="paste-area" placeholder="Contoh:&#10;29&#10;&#10;15 Des 13:53 140K Gopay - Iklan IG&#10;&#10;FORMULIR PENDAFTARAN :&#10;NIK : ...&#10;Nama Lengkap (dengan Gelar) : dr. ..."></textarea>
           </div>
+          <div style="margin-bottom:10px;">
+            <div class="label-inline"><label>Grid Grist / GSheet (Payment Gateway)</label><button type="button" class="mini-link-btn" id="gridSalinBtn">Salin header</button></div>
+            <div class="table-wrap" style="min-height:0;max-height:320px;overflow:auto;"><table class="grid-excel"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table></div>
+            <textarea id="gridInput" class="paste-area" style="min-height:70px;" placeholder="Di Grist: pilih baris, klik kanan, Copy with headers. Lalu tempel (Ctrl+V) di sini."></textarea>
+          </div>
           <div class="actions" style="margin-bottom:12px;">
             <button type="button" id="autoValidateBtn" class="secondary">Validasi &amp; Pratinjau</button>
             <button type="button" id="autoSaveOnlyBtn" class="primary" disabled>Simpan</button>
@@ -820,9 +828,11 @@
                   <th class="val-grp-pel">Spesialis</th>
                   <th class="val-grp-trx">Tanggal</th>
                   <th class="val-grp-trx">Jam</th>
+                  <th class="val-grp-trx">Kegiatan</th>
                   <th class="val-grp-trx">Jenis Kegiatan</th>
                   <th class="val-grp-trx">Lead Source</th>
-                  <th class="val-grp-pay">Metode</th>
+                  <th class="val-grp-pay">Metode (dari)</th>
+                  <th class="val-grp-pay">Ke</th>
                   <th class="val-grp-pay num-cell">Tagihan (Edit)</th>
                   <th class="val-grp-pay num-cell">Bayar (Edit)</th>
                   <th class="val-grp-meta">Catatan</th>
@@ -888,7 +898,7 @@
             </div>
             <div class="form-grid">
               <div id="payTanggalWrap"><label>Tanggal Bayar <span id="payDateDpLockNote" class="req hidden">(Ikut DP)</span></label><input id="payTanggalBayar" type="date" /></div>
-              <div id="payJamWrap"><label>Jam Bayar (24 Jam) <span id="payTimeDpLockNote" class="req hidden">(Ikut DP)</span></label><input id="payJamBayar" type="time" step="1" /></div>
+              <div id="payJamWrap"><label>Jam Bayar (24 Jam) <span id="payTimeDpLockNote" class="req hidden">(Ikut DP)</span></label><input id="payJamBayar" type="time" /></div>
               <div id="payNominalWrap"><label>Nominal Pembayaran (Rp - bisa diedit) <span id="payNominalLockNote" class="req hidden">(Terkunci - pakai DP)</span></label><input id="payNominal" type="text" inputmode="numeric" placeholder="0" /></div>
               <div id="payMetodeWrap">
                 <div class="label-inline">
@@ -929,7 +939,7 @@
           <div class="form-grid">
             <div class="wa-suggest-wrap"><label>Pelanggan / No. WA <span class="req">*</span></label><input id="dpNomorWa" type="text" autocomplete="off" required placeholder="Ketik nama atau 08.../628..." /><div id="dpCustomerSuggest" class="wa-suggest-menu hidden"></div></div>
             <div><label>Tanggal DP <span class="req">*</span></label><input id="dpTanggal" type="date" required /></div>
-            <div><label>Jam Bayar DP (24 Jam) <span class="req">*</span></label><input id="dpJamBayar" type="time" step="1" required /></div>
+            <div><label>Jam Bayar DP (24 Jam) <span class="req">*</span></label><input id="dpJamBayar" type="time" required /></div>
             <div><label>Nominal DP (Rp) <span class="req">*</span></label><input id="dpNominal" type="text" inputmode="numeric" required /></div>
             <div>
               <div class="label-inline">
@@ -1262,7 +1272,7 @@
     });
     document.getElementById('closeOptManagerBtn').addEventListener('click', () => { document.getElementById('optionManagerModal').classList.add('hidden'); optManagerCtx = null; });
 
-    function syncMethodSelects(selectVal = '') { const methods = getPaymentMethods(); ['payMetode', 'dpMetode'].forEach(id => { const el = document.getElementById(id); if (!el) return; const cur = selectVal || el.value; el.innerHTML = methods.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join(''); if (cur && methods.includes(cur)) el.value = cur; }); }
+    function syncMethodSelects(selectVal = '') { const methods = getPaymentMethods(); ['payMetode', 'dpMetode'].forEach(id => { const el = document.getElementById(id); if (!el) return; const cur = selectVal || el.value; el.innerHTML = '<option value="">-- Pilih --</option>' + methods.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join(''); if (cur && methods.includes(cur)) el.value = cur; }); }
     function syncLeadSourceSelects(selectVal = '') { const el = document.getElementById('salesLeadSource'); if (!el) return; const cur = selectVal || el.value; const opts = getLeadSourceOptions(); el.innerHTML = `<option value="">-- Pilih --</option>` + opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); if (cur && opts.includes(cur)) el.value = cur; }
     syncMethodSelects(); syncLeadSourceSelects();
 
@@ -1310,8 +1320,8 @@
     function attachRibuan(el) { if (el) el.addEventListener('input', () => { const d = el.value.replace(/\D/g, ''); el.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; }); }
     function todayJakarta() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()); }
     function startOfMonthJakarta() { return todayJakarta().slice(0, 8) + '01'; }
-    function nowTimeJakarta() { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()); }
-    function formatTime24(v) { if (!v) return '-'; const m = String(v).trim().match(/(\d{1,2}:\d{2}(?::\d{2})?)/); if (!m) return String(v).trim(); const parts = m[1].split(':'); return `${parts[0].padStart(2, '0')}:${parts[1]}${parts[2] ? ':' + parts[2].slice(0, 2) : ''}`; }
+    function nowTimeJakarta() { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()); }
+    function formatTime24(v) { if (!v) return '-'; const m = String(v).trim().match(/(\d{1,2}:\d{2}(?::\d{2})?)/); if (!m) return String(v).trim(); const parts = m[1].split(':'); return `${parts[0].padStart(2, '0')}:${parts[1]}`; }
     function formatDateId(v) { if (!v) return '-'; const d = new Date(String(v).length <= 10 ? v + 'T00:00:00' : v); return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); }
     function badgeStatus(st) { const l = String(st || '').toLowerCase(); return `<span class="badge ${l === 'lunas' || l === 'aktif' ? 'lunas' : (l === 'batal' || l === 'refund' ? 'batal' : 'belum')}">${escapeHtml(st || '-')}</span>`; }
 
@@ -1751,18 +1761,24 @@
     async function restoreDpSaldoForWa(wa, amountToRestore) { let rem = Number(amountToRestore || 0); if (rem <= 0) return; const k = normalizeWa(wa), rows = dpList.filter(d => (!k || normalizeWa(d.nomor_wa) === k) && String(d.status || 'Aktif') !== 'Batal').sort((a, b) => Number(a.id) - Number(b.id)); for (const d of rows) { if (rem <= 0) break; const nom = Number(d.nominal || 0), sisa = Number(d.sisa_saldo ?? nom), cap = Math.max(0, nom - sisa); if (cap <= 0) continue; const add = Math.min(cap, rem), nextSisa = sisa + add; await updateDpSafe(d.id, { sisa_saldo: nextSisa, status: 'Aktif' }); d.sisa_saldo = nextSisa; rem -= add; } await recalculateDpSaldoForWa(wa); }
     async function syncPaymentRefundStatus(trxId) { if (!trxId) return; const ids = getGroupSiblingTrxIds(trxId), pays = pembayaranList.filter(p => ids.includes(Number(p.transaksi_id)) && String(p.status || 'Aktif') !== 'Batal'); const refundedTotal = refundList.filter(r => ids.includes(Number(r.transaksi_id)) && Number(r.nominal || 0) > 0).reduce((a, r) => a + Number(r.nominal || 0), 0); const nextStatus = refundedTotal > 0 ? 'Refund' : 'Aktif'; for (const p of pays) { if (p.status !== nextStatus) { await db.from('pembayaran').update({ status: nextStatus }).eq('id', p.id); p.status = nextStatus; } } await recalculateInvoiceGroup(transaksiList.filter(t => ids.includes(Number(t.id)))); }
     // REKENING PERUSAHAAN
+    function daftarRekening() { try { const d = JSON.parse(localStorage.getItem('sk_rekening_v2') || 'null'); if (d?.length) return d; } catch (e) {} return ['Mandiri', 'Payment Gateway']; }
     function isiRekening(id, nilai = '') {
-      let simpanan = []; try { simpanan = JSON.parse(localStorage.getItem('sk_rekening') || '[]'); } catch (e) {}
-      const daftar = [...new Set(['Mandiri', 'BCA', 'BRI', 'BNI', ...simpanan, ...pembayaranList.concat(dpList).map(x => x.rekening_tujuan), nilai].filter(Boolean))];
-      const el = document.getElementById(id);
-      el.innerHTML = daftar.map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
-      el.value = nilai || 'Mandiri';
+      const daftar = [...new Set([...daftarRekening(), nilai].filter(Boolean))], el = document.getElementById(id);
+      el.innerHTML = '<option value="">-- Pilih --</option>' + daftar.map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+      el.value = nilai;
     }
-    document.querySelectorAll('[data-rek-baru]').forEach(b => b.addEventListener('click', () => {
-      const nama = (prompt('Nama rekening perusahaan baru:') || '').trim(); if (!nama) return;
-      try { localStorage.setItem('sk_rekening', JSON.stringify([...JSON.parse(localStorage.getItem('sk_rekening') || '[]'), nama])); } catch (e) {}
-      isiRekening(b.dataset.rekBaru, nama);
-    }));
+    async function simpanRekening(daftar) {
+      try { localStorage.setItem('sk_rekening_v2', JSON.stringify(daftar)); } catch (e) {}
+      const { error } = await db.from('pengaturan').upsert({ kunci: 'rekening', nilai: daftar });
+      if (error) showToast('warn', 'Daftar rekening hanya tersimpan di perangkat ini.', 3500);
+    }
+    document.querySelectorAll('[data-rek-baru]').forEach(b => {
+      b.insertAdjacentHTML('afterend', ' <button type="button" class="mini-link-btn">Ubah</button> <button type="button" class="mini-link-btn">Hapus</button>');
+      const [ubah, hapus] = b.parentElement.querySelectorAll('button:not([data-rek-baru])'), id = b.dataset.rekBaru, el = () => document.getElementById(id);
+      b.addEventListener('click', () => { const n = (prompt('Nama rekening tujuan baru:') || '').trim(); if (!n) return; simpanRekening([...new Set([...daftarRekening(), n])]); isiRekening(id, n); });
+      ubah.addEventListener('click', () => { const lama = el().value; if (!lama) return; const n = (prompt('Ubah nama rekening:', lama) || '').trim(); if (!n) return; simpanRekening(daftarRekening().map(x => x === lama ? n : x)); isiRekening(id, n); });
+      hapus.addEventListener('click', () => { const lama = el().value; if (!lama) return; simpanRekening(daftarRekening().filter(x => x !== lama)); isiRekening(id); });
+    });
     async function insertPembayaranSafe(rows) { let res = await db.from('pembayaran').insert(rows); if (res.error && String(res.error.message || '').includes('pembayaran_jenis_check')) res = await db.from('pembayaran').insert(rows.map(r => { const c = { ...r }; delete c.jenis; return c; })); return res; }
 
     function buildGroupedSalesRows() {
@@ -1832,6 +1848,8 @@
     async function muatTtd() {
       try { perusahaan = { ...perusahaan, ...JSON.parse(localStorage.getItem('sk_perusahaan') || '{}') }; } catch (e) {}
       const pt = await db.from('pengaturan').select('nilai').eq('kunci', 'perusahaan').maybeSingle();
+      const rk = await db.from('pengaturan').select('nilai').eq('kunci', 'rekening').maybeSingle();
+      if (!rk.error && rk.data?.nilai?.length) { try { localStorage.setItem('sk_rekening_v2', JSON.stringify(rk.data.nilai)); } catch (e) {} }
       if (!pt.error && pt.data?.nilai) perusahaan = { ...perusahaan, ...pt.data.nilai };
       try { ttdFinance = { ...ttdFinance, ...JSON.parse(localStorage.getItem('sk_ttd_finance') || '{}') }; } catch (e) {}
       const { data, error } = await db.from('pengaturan').select('nilai').eq('kunci', 'ttd_finance').maybeSingle();
@@ -1985,11 +2003,12 @@
     function renderDashboard() {
       const brand = document.getElementById('dashBrandFilter').value, startDate = document.getElementById('dashStartDate').value || startOfMonthJakarta(), endDate = document.getElementById('dashEndDate').value || todayJakarta();
       const pilihKeg = document.getElementById('dashKegiatanFilter');
-      const daftarKeg = webinarList.filter(w => !brand || w.brand === brand);
+      const cari = document.getElementById('dashKegiatanCari').value.trim().toLowerCase();
+      const daftarKeg = webinarList.filter(w => (!brand || w.brand === brand) && (!cari || String(w.nama_webinar || '').toLowerCase().includes(cari)));
       const keg = daftarKeg.some(w => String(w.id) === pilihKeg.value) ? pilihKeg.value : '';
       pilihKeg.innerHTML = '<option value="">Semua Kegiatan</option>' + daftarKeg.map(w => `<option value="${w.id}">${escapeHtml(w.nama_webinar)}</option>`).join('');
       pilihKeg.value = keg;
-      const cocok = t => (!brand || (webinarMapById.get(String(t?.webinar_id))?.brand || '') === brand) && (!keg || String(t?.webinar_id) === keg);
+      const cocok = t => (!brand || (webinarMapById.get(String(t?.webinar_id))?.brand || '') === brand) && (keg ? String(t?.webinar_id) === keg : (!cari || daftarKeg.some(w => w.id === t?.webinar_id)));
       const filteredTrx = transaksiList.filter(t => { if (!cocok(t)) return false; const dt = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       let tag = 0, byr = 0, sisa = 0;
       const daySalesMap = new Map();
@@ -2054,15 +2073,16 @@
       const topWeb = Array.from(webAgg.values()).sort((a, b) => b.total - a.total).slice(0, 5), maxW = Math.max(1, ...topWeb.map(x => x.total));
       document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
       const trxById = new Map(transaksiList.map(t => [t.id, t]));
-      const pays = getActivePembayaranList().filter(p => { if ((brand || keg) && !cocok(trxById.get(p.transaksi_id))) return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
+      const pays = getActivePembayaranList().filter(p => { if ((brand || keg || cari) && !cocok(trxById.get(p.transaksi_id))) return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       const pmAgg = new Map(); pays.forEach(p => { const k = `${p.metode_pembayaran || 'Lainnya'} → ${p.rekening_tujuan || 'belum diisi'}`; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
       document.getElementById('paymentMethodMount').innerHTML = Array.from(pmAgg.entries()).map(([k, v]) => `<div class="breakdown-row"><span>${escapeHtml(k)}</span><b>Rp ${formatRibuan(v)}</b></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
       const rekAgg = new Map(); pays.forEach(p => { if (p.rekening_tujuan) rekAgg.set(p.rekening_tujuan, (rekAgg.get(p.rekening_tujuan) || 0) + Number(p.nominal || 0)); });
       document.getElementById('paymentMethodMount').insertAdjacentHTML('beforeend', Array.from(rekAgg).map(([k, v]) => `<div class="breakdown-row"><span><b>Total masuk ${escapeHtml(k)}</b></span><b>Rp ${formatRibuan(v)}</b></div>`).join(''));
       document.getElementById('recentActivityMount').innerHTML = pays.slice(0, 5).map(p => `<div class="activity-item"><span><b>${escapeHtml(pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa)}</b> · Rp ${formatRibuan(p.nominal)}</span><small>${escapeHtml(formatDateId(p.tanggal_bayar))}</small></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
     }
+    document.getElementById('dashKegiatanCari').addEventListener('input', renderDashboard);
     ['dashBrandFilter', 'dashKegiatanFilter', 'dashStartDate', 'dashEndDate'].forEach(id => document.getElementById(id).addEventListener('change', renderDashboard));
-    document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashKegiatanFilter').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
+    document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashKegiatanFilter').value = ''; document.getElementById('dashKegiatanCari').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
 
     // NAV & TABLE
     const PAGE_SIZES = [5, 10, 20, 50, 100];
@@ -2470,7 +2490,7 @@
     function openSalesModal(prefillCust, editGroup, fromModalId = null) {
       editingSalesGroup = editGroup || null; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; lastSavedSalesMeta = null; autoSavedBatchSig = ''; autoSavedFirstTrxId = null; setSalesSavingState(false); returnToSalesAutoAfterPay = false;
       syncLeadSourceSelects(editGroup?.lead_source || ''); setSalesMode('manual'); document.getElementById('salesModeSwitch').classList.toggle('hidden', Boolean(editGroup));
-      document.getElementById('autoPasteInput').value = ''; document.getElementById('autoPackageMode').value = 'dapat_skp';
+      document.getElementById('autoPasteInput').value = ''; document.getElementById('gridInput').value = ''; document.getElementById('gridBody').innerHTML = ''; document.getElementById('autoPackageMode').value = 'dapat_skp';
       document.getElementById('autoPreviewWrap').classList.add('hidden'); document.getElementById('autoPreviewLegend').classList.add('hidden'); document.getElementById('autoValidationSummary').classList.add('hidden');
       document.getElementById('autoSaveOnlyBtn').disabled = true; autoValidatedRows = []; refreshAutoWebinarSelect(true);
       document.getElementById('salesModalAlert').classList.add('hidden'); document.getElementById('salesModalTitle').textContent = editGroup ? `Edit Penjualan ${editGroup.kode_transaksi}` : 'Record Penjualan Baru';
@@ -2487,9 +2507,9 @@
     // PARSER & VALIDATOR PASTE OTOMATIS
     const MONTHS_ID = { januari: '01', jan: '01', februari: '02', feb: '02', maret: '03', mar: '03', april: '04', apr: '04', mei: '05', juni: '06', jun: '06', juli: '07', jul: '07', agustus: '08', agu: '08', ags: '08', september: '09', sep: '09', oktober: '10', okt: '10', november: '11', nov: '11', desember: '12', des: '12' };
     function extractDateFromTextAuto(blk) { const iso = blk.match(/\b(20\d{2}-\d{2}-\d{2})\b/); if (iso) return iso[1]; const m = blk.match(/\b(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|juni|jun|juli|jul|agustus|agu|ags|september|sep|oktober|okt|november|nov|desember|des)(?:\s+(20\d{2}))?\b/i); if (m) return `${m[3] || todayJakarta().slice(0, 4)}-${MONTHS_ID[m[2].toLowerCase()] || '01'}-${String(m[1]).padStart(2, '0')}`; return todayJakarta(); }
-    function extractTimeFromTextAuto(blk) { const m = blk.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)(?::([0-5]\d))?\b/); if (!m) return nowTimeJakarta(); return `${String(m[1]).padStart(2, '0')}:${m[2]}:${m[3] || '00'}`; }
+    function extractTimeFromTextAuto(blk) { const m = blk.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)(?::([0-5]\d))?\b/); if (!m) return nowTimeJakarta(); return `${String(m[1]).padStart(2, '0')}:${m[2]}`; }
     function extractLeadSourceAuto(blk) { const t = String(blk || ''); if (/\b(?:iklan\s*ig|ig\s*iklan|instagram\s*ads)\b/i.test(t)) return 'Iklan IG'; if (/\b(?:iklan\s*fb|fb\s*iklan|facebook\s*ads)\b/i.test(t)) return 'Iklan FB'; if (/\borgani[ck]\s*lainnya\b/i.test(t)) return 'Organik Lainnya'; if (/\b(?:organik|organic)\b/i.test(t)) return 'Organik Konten'; if (/\b(?:blast|broadcast)\b/i.test(t)) return 'Blast'; if (/\b(?:whatsapp|wa)\b/i.test(t)) return 'WhatsApp'; if (/\b(?:tiktok|tt)\b/i.test(t)) return 'TikTok'; if (/\binstagram\b/i.test(t)) return 'Instagram'; return 'Organik Konten'; }
-    function extractMethodAuto(blk) { const t = String(blk || '').toLowerCase(); if (/\bbri\b/.test(t)) return 'Transfer BRI'; if (/\bmandiri\b/.test(t)) return 'Transfer Mandiri'; if (/\bbca\b/.test(t)) return 'Transfer BCA'; if (/\bbni\b/.test(t)) return 'Transfer BNI'; if (/\bqris\b/.test(t)) return 'QRIS'; if (/\bva\b|virtual\s*account/.test(t)) return 'Virtual Account'; if (/\b(?:gopay|go-pay|ovo|dana|shopeepay|ewallet|e-wallet)\b/.test(t)) return 'E-Wallet'; if (/\b(?:tunai|cash)\b/.test(t)) return 'Tunai'; return 'Transfer BRI'; }
+    function extractMethodAuto(blk) { const t = String(blk || '').toLowerCase(); if (/\bbri\b/.test(t)) return 'Transfer BRI'; if (/\bmandiri\b/.test(t)) return 'Transfer Mandiri'; if (/\bbca\b/.test(t)) return 'Transfer BCA'; if (/\bbni\b/.test(t)) return 'Transfer BNI'; if (/\bqris\b/.test(t)) return 'QRIS'; if (/\bva\b|virtual\s*account/.test(t)) return 'Virtual Account'; if (/\b(?:gopay|go-pay|ovo|dana|shopeepay|ewallet|e-wallet)\b/.test(t)) return 'E-Wallet'; if (/\b(?:tunai|cash)\b/.test(t)) return 'Tunai'; return ''; }
     function mapProfesiAuto(raw) { const s = String(raw || '').trim().toLowerCase(); if (!s) return 'Umum'; if (s.includes('gigi') && s.includes('spesial')) return 'Dokter Gigi Spesialis'; if (s.includes('dokter gigi') || s === 'drg') return 'Dokter Gigi'; if (s.includes('spesialis') || s.startsWith('sp.')) return 'Dokter Spesialis'; if (s.includes('dokter umum') || s === 'dr') return 'Dokter Umum'; if (s.includes('perawat')) return 'Perawat'; if (s.includes('bidan')) return 'Bidan'; if (s.includes('apoteker')) return 'Apoteker'; if (s.includes('mahasiswa')) return 'Mahasiswa'; return String(raw || '').trim(); }
     function mapGenderAuto(raw) { const s = String(raw || '').trim().toLowerCase(); if (s.startsWith('p') || s.includes('wanita') || s.includes('female')) return 'P'; if (s.startsWith('l') || s.includes('pria') || s.includes('laki') || s.includes('male')) return 'L'; return ''; }
     function extractAmountAuto(blk) { const m = String(blk || '').match(/(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(k|rb|ribu|jt|juta)?\b/i); if (!m) return 0; let n = Number(String(m[1]).replace(',', '.')); const u = (m[2] || '').toLowerCase(); if (u === 'k' || u === 'rb' || u === 'ribu') n *= 1000; if (u === 'jt' || u === 'juta') n *= 1000000; return Math.round(n); }
@@ -2552,7 +2572,7 @@
         const hasContact = Boolean(wa || email), hasName = Boolean(nama);
         const status = (!hasName || !hasContact) ? 'error' : (dup ? 'warning' : 'ok');
         const notes = []; if (!hasName) notes.push('Nama kosong'); if (!hasContact) notes.push('Tidak ditemukan di database, isi WA'); if (lama) notes.push('Sudah ada di database'); if (dup) notes.push('Duplikat');
-        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', leadSource, metode, tagihan: amt, payAmount: amt };
+        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', leadSource, metode, tagihan: amt, payAmount: amt, rekening: 'Mandiri' };
       });
     }
 
@@ -2560,7 +2580,7 @@
       const wrap = document.getElementById('autoPreviewWrap'), legend = document.getElementById('autoPreviewLegend'), tbody = document.getElementById('autoPreviewBody');
       if (!autoValidatedRows.length) { wrap.classList.add('hidden'); legend.classList.add('hidden'); document.getElementById('autoSaveOnlyBtn').disabled = true; return; }
       const pkgMode = document.getElementById('autoPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(pkgMode);
-      const jenisOpts = getJenisKegiatanOptions(), leadOpts = getLeadSourceOptions(), methodOpts = getPaymentMethods();
+      const jenisOpts = getJenisKegiatanOptions(), leadOpts = getLeadSourceOptions(), methodOpts = ['', ...getPaymentMethods()];
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
@@ -2577,10 +2597,12 @@
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="profesi" data-i="${i}" value="${escapeHtml(String(r.profesi ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="spesialis" data-i="${i}" value="${escapeHtml(String(r.spesialis ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-trx"><input type="date" class="mini-inp" data-ap-f="tanggal" data-i="${i}" value="${escapeHtml(r.tanggal)}" /></td>
-          <td class="val-col-trx"><input type="time" step="1" class="mini-inp" data-ap-f="jam" data-i="${i}" value="${escapeHtml(r.jam)}" /></td>
+          <td class="val-col-trx"><input type="time" class="mini-inp" data-ap-f="jam" data-i="${i}" value="${escapeHtml(r.jam)}" /></td>
+          <td class="val-col-trx"><select class="mini-sel" data-ap-f="webId" data-i="${i}"><option value="">(pilihan di atas)</option>${webinarList.map(w => `<option value="${w.id}" ${String(r.webId || '') === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="jenisKegiatan" data-i="${i}"><option value="">-- Jenis --</option>${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${r.jenisKegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-jenis="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-jenis="${i}">✎</button></div></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="leadSource" data-i="${i}">${leadOpts.map(o => `<option value="${escapeHtml(o)}" ${r.leadSource === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-lead="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-lead="${i}">✎</button></div></td>
-          <td class="val-col-pay"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="metode" data-i="${i}">${methodOpts.map(o => `<option value="${escapeHtml(o)}" ${r.metode === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
+          <td class="val-col-pay"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="metode" data-i="${i}">${methodOpts.map(o => `<option value="${escapeHtml(o)}" ${r.metode === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
+          <td class="val-col-pay"><select class="mini-sel" data-ap-f="rekening" data-i="${i}">${['', ...new Set([...daftarRekening(), r.rekening].filter(Boolean))].map(o => `<option value="${escapeHtml(o)}" ${(r.rekening || '') === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="tagihan" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.tagihan) || '0'}" ${isFree ? 'disabled' : ''} /></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="payAmount" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.payAmount) || '0'}" ${isFree ? 'disabled' : ''} /></td>
           <td>${escapeHtml(r.notesText)}</td>
@@ -2604,7 +2626,7 @@
     function revalidateAutoRowsState() {
       const dupAct = document.getElementById('autoDupAction').value;
       autoValidatedRows.forEach(r => {
-        const dup = transaksiList.some(t => normalizeWa(t.nomor_wa) === r.wa && String(t.tanggal_penjualan || '').slice(0, 10) === r.tanggal);
+        const dup = transaksiList.some(t => normalizeWa(t.nomor_wa) === r.wa && (r.webId ? String(t.webinar_id) === String(r.webId) : String(t.tanggal_penjualan || '').slice(0, 10) === r.tanggal));
         const okContact = Boolean(r.wa || r.email), notes = [];
         if (!r.nama) notes.push('Nama kosong'); if (!okContact) notes.push('Wajib WA atau Email'); if (dup) notes.push('Duplikat');
         r.status = (!r.nama || !okContact) ? 'error' : (dup ? 'warning' : 'ok'); r.notesText = notes.join(', ') || 'Siap';
@@ -2627,12 +2649,58 @@
       revalidateAutoRowsState();
     });
 
+    const KOLOM_GRID = ['tanggal', 'jam', 'nama_lengkap_gelar', 'nomor_wa', 'email_plataran', 'nik', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi', 'spesialis', 'lead_source', 'metode_pembayaran', 'nominal'];
+    document.getElementById('gridHead').innerHTML = KOLOM_GRID.map(k => `<th>${k}</th>`).join('');
+    document.getElementById('gridSalinBtn').addEventListener('click', () => navigator.clipboard.writeText(KOLOM_GRID.join('\t')).then(() => showToast('success', 'Header disalin. Tempel di baris 1 GSheet.', 3000)).catch(() => showToast('error', 'Gagal menyalin header.', 3000)));
+    function kunciKolom(judul) {
+      const k = String(judul || '').toLowerCase().replace(/[_.]+/g, ' ').trim();
+      const aturan = [['event', /event|kegiatan/], ['invoice', /invoice/], ['waktu', /waktu/], ['abaikan', /lahir|provinsi|akun/], ['tanggal', /tanggal|\btgl\b/], ['jam', /\bjam\b/], ['email_plataran', /e-?mail/], ['nik', /\bnik\b/], ['nomor_wa', /\bwa\b|whats|\bhp\b|telp|telepon|phone/], ['jenis_kelamin', /kelamin|\bjk\b/], ['usia', /usia|umur/], ['kota_domisili', /kota|kabupaten/], ['asal_instansi', /instansi/], ['spesialis', /^spesiali|jurusan|bidang/], ['label_profesi', /profesi/], ['lead_source', /lead|sumber/], ['metode_pembayaran', /metode/], ['nominal', /jumlah|nominal|amount|total/], ['nama_lengkap_gelar', /nama/]];
+      return aturan.find(([, pola]) => pola.test(k))?.[0] || 'abaikan';
+    }
+    function cariKegiatanGrid(nama) {
+      const polos = s => String(s || '').toLowerCase().replace(/\bwebinar\b|\bworkshop\b|[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+      const n = polos(nama); if (!n) return '';
+      const sama = webinarList.filter(w => polos(w.nama_webinar) === n);
+      const mirip = sama.length ? sama : webinarList.filter(w => { const x = polos(w.nama_webinar); return x && (x.includes(n) || n.includes(x)); });
+      return mirip.length === 1 ? String(mirip[0].id) : '';
+    }
+    function bacaGrid(teks) {
+      const baris = teks.replace(/\r/g, '').split('\n').filter(x => x.trim()).map(x => x.split('\t').map(s => s.trim()));
+      if (!baris.length) return [];
+      const kunci = baris[0].map(kunciKolom), adaJudul = kunci.filter(k => k !== 'abaikan').length >= 3;
+      if (!adaJudul && baris[0].length !== KOLOM_GRID.length) { showToast('error', 'Header tidak terbaca. Di Grist gunakan "Copy with headers".', 5000); return []; }
+      const kolom = adaJudul ? kunci : KOLOM_GRID, judul = adaJudul ? baris[0] : KOLOM_GRID, isi = baris.slice(adaJudul ? 1 : 0);
+      document.getElementById('gridHead').innerHTML = judul.map(x => `<th>${escapeHtml(x)}</th>`).join('');
+      document.getElementById('gridBody').innerHTML = isi.map(sel => `<tr>${judul.map((_, j) => `<td title="${escapeHtml(sel[j] || '')}">${escapeHtml(sel[j] || '')}</td>`).join('')}</tr>`).join('');
+      const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
+      return isi.map((sel, i) => {
+        const d = Object.fromEntries(KOLOM_GRID.concat('event', 'invoice', 'waktu').map(k => [k, '']));
+        kolom.forEach((k, j) => { if (sel[j] && (!d[k] || /gelar/i.test(judul[j]))) d[k] = sel[j]; });
+        d.tanggal = d.tanggal || d.waktu.split(' ')[0]; d.jam = d.jam || d.waktu.split(' ')[1] || '';
+        d.label_profesi = d.label_profesi ? mapProfesiAuto(d.label_profesi.replace(/-/g, ' ')) : '';
+        const tg = d.tanggal.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+        const wa = d.nomor_wa ? normalizeWa(d.nomor_wa) : '', lama = cariPelangganAuto(wa, d.email_plataran, d.nama_lengkap_gelar);
+        const uang = Number(d.nominal.replace(/[.,]\d{2}$/, '').replace(/\D/g, '')) || 0;
+        return { idx: i + 1, selected: true, status: 'ok', notesText: 'Siap', nama: d.nama_lengkap_gelar || lama?.nama_lengkap_gelar || '', wa: wa || (lama ? normalizeWa(lama.nomor_wa) : ''),
+          email: d.email_plataran || lama?.email_plataran || '', nik: d.nik || lama?.nik || '', jk: mapGenderAuto(d.jenis_kelamin) || lama?.jenis_kelamin || '', usia: parseInt(d.usia, 10) || lama?.usia || null,
+          kota: d.kota_domisili || lama?.kota_domisili || '', instansi: d.asal_instansi || lama?.asal_instansi || '', profesi: d.label_profesi || lama?.label_profesi || 'Umum', spesialis: d.spesialis || lama?.spesialis || '',
+          tanggal: tg ? `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(d.tanggal) ? d.tanggal.slice(0, 10) : extractDateFromTextAuto(d.tanggal)),
+          jam: d.jam ? extractTimeFromTextAuto(d.jam) : nowTimeJakarta(), jenisKegiatan: web ? String(web.jenis_kegiatan || '') : '', leadSource: d.lead_source, metode: d.metode_pembayaran, rekening: 'Payment Gateway', webId: cariKegiatanGrid(d.event), invoice: d.invoice, tagihan: uang, payAmount: uang };
+      });
+    }
+    document.getElementById('gridInput').addEventListener('paste', () => setTimeout(() => {
+      const hasil = bacaGrid(document.getElementById('gridInput').value); if (!hasil.length) return;
+      autoValidatedRows = hasil; revalidateAutoRowsState();
+    }, 0));
+
     async function saveAutoValidatedBatch() {
       const webId = Number(document.getElementById('autoWebinarSelect').value || 0);
-      if (!webId) return showToast('error', 'Pilih Kegiatan terlebih dahulu sebelum menyimpan.', 3000);
       const pkgMode = document.getElementById('autoPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(pkgMode);
       const rows = autoValidatedRows.filter(r => r.selected && r.nama && (r.wa || r.email));
       if (!rows.length) return showToast('error', 'Tidak ada baris valid untuk disimpan.', 3000);
+      if (rows.some(r => !Number(r.webId || webId))) return showToast('error', 'Pilih Kegiatan di atas atau di kolom Kegiatan setiap baris.', 4000);
+      const kurang = isFree ? [] : rows.filter(r => Number(r.payAmount) > 0 && (!r.metode || !r.rekening));
+      if (kurang.length) return showToast('error', `Metode (dari) dan Ke wajib diisi: ${kurang.map(r => r.nama).slice(0, 3).join(', ')}`, 5000);
       const sig = JSON.stringify({ webId, pkgMode, rows });
       if (sig === autoSavedBatchSig && autoSavedFirstTrxId) return { firstTrxId: autoSavedFirstTrxId, savedCount: rows.length };
       const btn = document.getElementById('autoSaveOnlyBtn'); btn.disabled = true;
@@ -2664,12 +2732,12 @@
           if (!existing) pelangganList.push(pel);
           const tagihan = isFree ? 0 : Number(r.tagihan || 0), bayar = isFree ? 0 : Math.min(tagihan || Number(r.payAmount || 0), Number(r.payAmount || 0));
           const status = (isFree || (tagihan > 0 && bayar >= tagihan)) ? 'Lunas' : 'Belum Lunas';
-          const kode = await ambilKodeFaktur(), ket = `[PKG:${pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}`.trim();
-          const { data: trxIns, error: tErr } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: waKey, webinar_id: webId, tanggal_penjualan: r.tanggal || todayJakarta(), lead_source: r.leadSource || 'Organik Konten', total_tagihan: tagihan, terbayar: bayar, sisa: Math.max(0, tagihan - bayar), status, keterangan: ket, dicatat_oleh: currentUserEmail }]).select('*').single();
+          const kode = await ambilKodeFaktur(), ket = `[PKG:${pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}${r.invoice ? ' · Invoice PG: ' + r.invoice : ''}`.trim();
+          const { data: trxIns, error: tErr } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: waKey, webinar_id: Number(r.webId || webId), tanggal_penjualan: r.tanggal || todayJakarta(), lead_source: r.leadSource || 'Organik Konten', total_tagihan: tagihan, terbayar: bayar, sisa: Math.max(0, tagihan - bayar), status, keterangan: ket, dicatat_oleh: currentUserEmail }]).select('*').single();
           if (tErr && String(tErr.message).includes('DOUBLE')) continue;
           if (tErr) throw tErr;
           if (!firstTrxId) firstTrxId = trxIns.id;
-          if (!isFree && bayar > 0) { const { error: pErr } = await insertPembayaranSafe([{ transaksi_id: trxIns.id, nomor_wa: waKey, tanggal_bayar: r.tanggal || todayJakarta(), jam_bayar: formatTime24(r.jam) || nowTimeJakarta(), nominal: bayar, nominal_dp: 0, metode_pembayaran: r.metode || 'Transfer BRI', jenis: 'Pelunasan', status: 'Aktif', keterangan: 'Auto-paste', dicatat_oleh: currentUserEmail }]); if (pErr) throw pErr; }
+          if (!isFree && bayar > 0) { const { error: pErr } = await insertPembayaranSafe([{ transaksi_id: trxIns.id, nomor_wa: waKey, tanggal_bayar: r.tanggal || todayJakarta(), jam_bayar: formatTime24(r.jam) || nowTimeJakarta(), nominal: bayar, nominal_dp: 0, metode_pembayaran: r.metode, rekening_tujuan: r.rekening, jenis: 'Pelunasan', status: 'Aktif', keterangan: 'Auto-paste', dicatat_oleh: currentUserEmail }]); if (pErr) throw pErr; }
           savedCount++;
         }
         autoSavedBatchSig = sig; autoSavedFirstTrxId = firstTrxId;
@@ -2773,7 +2841,7 @@
       populatePayTrxSelect(wa, seedTrx?.id || '');
       document.getElementById('payTanggalBayar').value = (editPayRow?.tanggal_bayar || stagedSalesMeta?.tgl || todayJakarta()).slice(0, 10);
       document.getElementById('payJamBayar').value = formatTime24(editPayRow?.jam_bayar) !== '-' ? formatTime24(editPayRow?.jam_bayar) : nowTimeJakarta();
-      syncMethodSelects(editPayRow?.metode_pembayaran || defaultMethod || 'Transfer BRI'); isiRekening('payRekening', editPayRow?.rekening_tujuan || '');
+      syncMethodSelects(editPayRow?.metode_pembayaran || defaultMethod || ''); document.getElementById('payMetode').value = editPayRow?.metode_pembayaran || defaultMethod || ''; isiRekening('payRekening', editPayRow?.rekening_tujuan || '');
       payNomEl.value = editPayRow ? (formatRibuan(editPayRow.nominal) || '0') : '';
       document.getElementById('payUseDpCheck').checked = lockedDp > 0; payDpNomEl.value = lockedDp > 0 ? formatRibuan(lockedDp) : '';
       const ketInput = document.getElementById('payKeterangan');
@@ -2842,8 +2910,9 @@
       if (!isFree && totalPay <= 0) return showToast('error', 'Nominal pembayaran harus lebih dari 0.', 3000);
       if (!isFree && totalPay > sisa) return showToast('error', `Pembayaran melebihi sisa tagihan (maks. Rp ${formatRibuan(sisa) || '0'}).`, 3000);
       const tgl = document.getElementById('payTanggalBayar').value || todayJakarta(), jam = formatTime24(document.getElementById('payJamBayar').value) || nowTimeJakarta();
-      const metode = dpUsed > 0 && cashNom === 0 ? 'Saldo DP' : (document.getElementById('payMetode').value || 'Transfer BRI');
+      const metode = dpUsed > 0 && cashNom === 0 ? 'Saldo DP' : document.getElementById('payMetode').value;
       const rekening = metode === 'Saldo DP' ? null : document.getElementById('payRekening').value;
+      if (metode !== 'Saldo DP' && (!metode || !rekening)) return showToast('error', 'Metode bayar (dari) dan rekening tujuan (ke) wajib diisi.', 3500);
       const ketBase = document.getElementById('payKeterangan').value.trim() || (dpUsed > 0 ? `DP - ${grp.kode_transaksi}` : `Transaksi - ${grp.kode_transaksi}`);
       const activeDps = dpList.filter(d => normalizeWa(d.nomor_wa) === normalizeWa(grp.nomor_wa) && String(d.status || 'Aktif') !== 'Batal' && Number(d.sisa_saldo ?? d.nominal ?? 0) > 0);
       const dpTags = activeDps.map(d => `[DP_ID:${d.id}]`).join(''), ketFinal = dpUsed > 0 ? `${ketBase} [DP:${dpUsed}] ${dpTags}`.trim() : ketBase;
@@ -2870,16 +2939,17 @@
       document.getElementById('dpNomorWa').value = cust ? `${cust.nama_lengkap_gelar} (${cust.nomor_wa})` : wa;
       document.getElementById('dpTanggal').value = (editRow?.tanggal_dp || todayJakarta()).slice(0, 10);
       document.getElementById('dpJamBayar').value = formatTime24(editRow?.jam_bayar) !== '-' ? formatTime24(editRow?.jam_bayar) : nowTimeJakarta();
-      dpNomEl.value = editRow ? (formatRibuan(editRow.nominal) || '') : ''; syncMethodSelects(editRow?.metode || 'Transfer BRI'); isiRekening('dpRekening', editRow?.rekening_tujuan || '');
+      dpNomEl.value = editRow ? (formatRibuan(editRow.nominal) || '') : ''; syncMethodSelects(editRow?.metode || ''); document.getElementById('dpMetode').value = editRow?.metode || ''; isiRekening('dpRekening', editRow?.rekening_tujuan || '');
       document.getElementById('dpKeterangan').value = editRow?.keterangan || ''; document.getElementById('dpModalTitle').textContent = editRow ? `Edit DP #${editRow.id}` : 'Input DP Baru';
       document.getElementById('dpModal').classList.remove('hidden');
     }
     document.getElementById('cancelDpBtn').addEventListener('click', handleBackFromDpModal);
     document.getElementById('closeDpModalBtn').addEventListener('click', () => { document.getElementById('dpModal').classList.add('hidden'); modalStack = []; clearDraftDirty(); });
     pasangSubmit('dpForm', async e => {
-      e.preventDefault(); const wa = normalizeWa(document.getElementById('dpNomorWa').value), tgl = document.getElementById('dpTanggal').value, jam = formatTime24(document.getElementById('dpJamBayar').value) || nowTimeJakarta(), nom = parseNum(dpNomEl.value), metode = document.getElementById('dpMetode').value, ket = document.getElementById('dpKeterangan').value.trim(), editId = document.getElementById('dpEditId').value;
+      e.preventDefault(); const wa = normalizeWa(document.getElementById('dpNomorWa').value), tgl = document.getElementById('dpTanggal').value, jam = formatTime24(document.getElementById('dpJamBayar').value) || nowTimeJakarta(), nom = parseNum(dpNomEl.value), metode = document.getElementById('dpMetode').value, rekDp = document.getElementById('dpRekening').value, ket = document.getElementById('dpKeterangan').value.trim(), editId = document.getElementById('dpEditId').value;
       const teksDp = document.getElementById('dpNomorWa').value.trim();
       if (teksDp && !pelangganMapByWa.has(wa)) return tawarkanPelangganBaru(teksDp, 'dpModal', p => { document.getElementById('dpNomorWa').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; });
+      if (!metode || !rekDp) return showToast('error', 'Metode bayar (dari) dan rekening tujuan (ke) wajib diisi.', 3500);
       if (!wa || nom <= 0) return showToast('error', 'No. WA dan Nominal DP wajib diisi.', 3000);
       try {
         if (editId) { const oldRow = dpList.find(d => String(d.id) === String(editId)), oldNom = Number(oldRow?.nominal || 0); const { error } = await updateDpSafe(editId, { nomor_wa: wa, tanggal_dp: tgl, jam_bayar: jam, nominal: nom, metode, rekening_tujuan: document.getElementById('dpRekening').value, keterangan: ket }); if (error) throw error; await refreshAllCaches(); const updatedRow = dpList.find(d => String(d.id) === String(editId)); await syncDpPaymentsWithDpRow(updatedRow, oldNom); }
