@@ -2328,23 +2328,75 @@
       if (currentNav === 'webinar') return { title: 'Template Impor Kegiatan', numCols: [], rows: [{ No: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Kegiatan Contoh', judul_panggilan: 'KC-2026', jenis_kegiatan: 'Webinar', tanggal_mulai: '2026-12-25' }] };
       return { title: 'Template Impor Pelanggan', numCols: [], rows: [{ No: 1, nama_lengkap_gelar: 'dr. Contoh, Sp.PD', nomor_wa: '6281234567890', nik: '', email_plataran: '', kota_domisili: 'Malang', asal_instansi: 'RSUD', label_profesi: 'Dokter Spesialis' }] };
     }
+    async function tambahLogo(wb, ws) {
+      const src = document.getElementById('sonoKlubLogoTpl').content.querySelector('img')?.src; if (!src) return;
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement('canvas'); c.width = 450; c.height = Math.round(450 * img.height / img.width);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const id = wb.addImage({ base64: c.toDataURL('image/png'), extension: 'png' });
+      ws.addImage(id, { tl: { col: 0.1, row: 0.1 }, ext: { width: 150, height: Math.round(150 * c.height / c.width) } });
+    }
+    async function unduhTemplate() {
+      const isWeb = currentNav === 'webinar';
+      // [kolom, wajib, lebar, petunjuk, contoh]
+      const kolom = isWeb ? [
+        ['brand', 1, 30, 'Pilih dari daftar', 'Dokter Spesial (DS)'], ['nama_webinar', 1, 44, 'Nama kegiatan lengkap', 'Webinar Contoh'],
+        ['tanggal_mulai', 1, 18, 'Format TTTT-BB-HH', '2026-12-25'], ['judul_panggilan', 0, 22, 'Nama singkat', 'WC-2026'], ['jenis_kegiatan', 0, 20, 'Webinar / Workshop. Kosong = Webinar', 'Webinar']
+      ] : [
+        ['nama_lengkap_gelar', 1, 34, 'Nama lengkap beserta gelar', 'dr. Contoh, Sp.PD'], ['nomor_wa', 1, 20, 'Awali 62 atau 08, hanya angka', '081234567890'],
+        ['nik', 0, 22, 'Tepat 16 digit', '3573010101900001'], ['email_plataran', 0, 32, 'Email yang valid', 'contoh@email.com'],
+        ['jenis_kelamin', 0, 16, 'L atau P', 'L'], ['usia', 0, 10, 'Angka', '35'], ['kota_domisili', 0, 22, 'Kota atau kabupaten', 'Malang'],
+        ['asal_instansi', 0, 28, 'Rumah sakit / klinik / kampus', 'RSUD Contoh'], ['label_profesi', 0, 22, 'Kosong = Umum', 'Dokter Spesialis'], ['keterangan', 0, 30, 'Catatan bebas', '']
+      ];
+      try {
+        const ExcelJS = await ensureExcelJsLoaded(), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data'), info = wb.addWorksheet('Petunjuk');
+        const isi = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } }), garis = { style: 'thin', color: { argb: 'FFCBD5E1' } }, kotak = { top: garis, left: garis, bottom: garis, right: garis };
+        const judul = (s, teks, lebar) => { s.getRow(1).height = 58; s.mergeCells(1, 1, 1, lebar); const x = s.getCell(1, 1); x.value = teks; x.font = { bold: true, size: 15, color: { argb: 'FF1F3F8F' } }; x.alignment = { horizontal: 'right', vertical: 'middle' }; };
+        judul(ws, `TEMPLATE IMPOR ${isWeb ? 'KEGIATAN' : 'PELANGGAN'}`, kolom.length);
+        ws.mergeCells(2, 1, 2, kolom.length); ws.getCell(2, 1).value = 'Merah = WAJIB diisi. Biru = opsional. Isi mulai baris 5. Jangan mengubah nama kolom di baris 4.'; ws.getCell(2, 1).font = { italic: true, size: 10 };
+        kolom.forEach(([nama, wajib, lebar], i) => {
+          ws.getColumn(i + 1).width = lebar; ws.getColumn(i + 1).numFmt = '@';
+          const tanda = ws.getCell(3, i + 1), kepala = ws.getCell(4, i + 1), warna = wajib ? 'FFC81E2D' : 'FF1F3F8F';
+          tanda.value = wajib ? 'WAJIB' : 'Opsional'; tanda.font = { bold: true, size: 9, color: { argb: warna } }; tanda.fill = isi(wajib ? 'FFFEE2E2' : 'FFEFF4FF');
+          kepala.value = nama; kepala.font = { bold: true, color: { argb: 'FFFFFFFF' } }; kepala.fill = isi(warna);
+          [tanda, kepala].forEach(x => { x.alignment = { horizontal: 'center', vertical: 'middle' }; x.border = kotak; });
+          for (let r = 5; r <= 304; r++) {
+            const x = ws.getCell(r, i + 1); x.numFmt = '@'; x.border = kotak;
+            const opsi = nama === 'brand' ? '"Dokter Spesial (DS),Dokter Dentist (DD),Global Pain Academy (GPA),KI (Klinik Ilmiah)"' : (nama === 'jenis_kelamin' ? '"L,P"' : '');
+            if (opsi) x.dataValidation = { type: 'list', allowBlank: true, formulae: [opsi] };
+          }
+        });
+        ws.views = [{ state: 'frozen', ySplit: 4 }];
+        judul(info, 'PETUNJUK PENGISIAN', 4);
+        [22, 14, 42, 28].forEach((l, i) => { info.getColumn(i + 1).width = l; });
+        [['Kolom', 'Status', 'Cara mengisi', 'Contoh'], ...kolom.map(k => [k[0], k[1] ? 'WAJIB' : 'Opsional', k[3], k[4]])].forEach((baris, r) => baris.forEach((v, i) => {
+          const x = info.getCell(r + 3, i + 1); x.value = v; x.border = kotak; x.alignment = { wrapText: true, vertical: 'middle' };
+          if (!r) { x.fill = isi('FF1F3F8F'); x.font = { bold: true, color: { argb: 'FFFFFFFF' } }; } else if (v === 'WAJIB') x.font = { bold: true, color: { argb: 'FFC81E2D' } };
+        }));
+        ['1. Isi data di lembar "Data", satu baris per data.', '2. Simpan sebagai .xlsx.', '3. Di aplikasi, klik tombol Impor lalu pilih file ini.', '4. Kalau satu baris ditolak, seluruh file batal diimpor.'].forEach((t, i) => { info.getCell(kolom.length + 5 + i, 1).value = t; });
+        await tambahLogo(wb, ws); await tambahLogo(wb, info);
+        const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        const a = document.createElement('a'); a.href = url; a.download = `template_${currentNav}.xlsx`; a.click(); URL.revokeObjectURL(url);
+      } catch (err) { showToast('error', 'Gagal membuat template: ' + err.message, 4000); }
+    }
     async function exportStyledExcel(spec, fileName) {
       if (!spec.rows.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
       try {
         const ExcelJS = await ensureExcelJsLoaded(), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data'), cols = Object.keys(spec.rows[0]);
         const start = document.getElementById('expStartDate').value || '-', end = document.getElementById('expEndDate').value || '-';
-        ws.mergeCells(1, 1, 1, cols.length); const tCell = ws.getCell(1, 1); tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`; tCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }; tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } }; ws.getRow(1).height = 28;
+        ws.mergeCells(1, 1, 1, cols.length); const tCell = ws.getCell(1, 1); tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`; tCell.font = { bold: true, size: 14, color: { argb: 'FF1F3F8F' } }; tCell.alignment = { horizontal: 'right', vertical: 'middle' }; ws.getRow(1).height = 58;
         ws.mergeCells(2, 1, 2, cols.length); const sCell = ws.getCell(2, 1); sCell.value = `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`; sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } }; sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } }; ws.getRow(2).height = 20;
         const hdrRow = ws.getRow(4); cols.forEach((c, idx) => { const cell = hdrRow.getCell(idx + 1); cell.value = c; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; cell.alignment = { vertical: 'middle', horizontal: spec.numCols.includes(c) ? 'right' : (c === 'No' ? 'center' : 'left') }; });
         spec.rows.forEach((r, rIdx) => { const row = ws.getRow(5 + rIdx), zebra = rIdx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF'; cols.forEach((c, cIdx) => { const cell = row.getCell(cIdx + 1); cell.value = r[c] ?? ''; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } }; if (spec.numCols.includes(c)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c === 'No') cell.alignment = { horizontal: 'center', vertical: 'middle' }; }); });
         if (spec.numCols.length) { const totRow = ws.getRow(5 + spec.rows.length); cols.forEach((c, cIdx) => { const cell = totRow.getCell(cIdx + 1); if (cIdx === 0) cell.value = 'TOTAL'; else if (spec.numCols.includes(c)) { cell.value = spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0); cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } }; }); }
         ws.columns.forEach((col, i) => { const key = cols[i]; let maxLen = String(key || '').length + 4; spec.rows.forEach(r => { const txt = spec.numCols.includes(key) ? formatRibuan(r[key]) : String(r[key] ?? ''); if (txt.length + 3 > maxLen) maxLen = Math.min(48, txt.length + 3); }); col.width = Math.max(10, maxLen); });
+        await tambahLogo(wb, ws);
         const buf = await wb.xlsx.writeBuffer(), blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click(); URL.revokeObjectURL(url);
       } catch (err) { const XLSX = await ensureXlsxLoaded(), wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(spec.rows); XLSX.utils.book_append_sheet(wb, ws, 'Data'); XLSX.writeFile(wb, `${fileName}.xlsx`); }
     }
     function exportPdfClean(spec, fileName) { if (!spec.rows.length) return showToast('warn', 'Tidak ada data.', 3000); const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape' }), cols = Object.keys(spec.rows[0]); const body = spec.rows.map(r => cols.map(c => spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : String(r[c] ?? ''))); if (spec.numCols.length) body.push(cols.map((c, idx) => idx === 0 ? 'TOTAL' : (spec.numCols.includes(c) ? (formatRibuan(spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0)) || '0') : ''))); const colStyles = {}; cols.forEach((c, idx) => { if (spec.numCols.includes(c)) colStyles[idx] = { halign: 'right' }; if (c === 'No') colStyles[idx] = { halign: 'center' }; }); doc.autoTable({ head: [cols], body, startY: 22, styles: { fontSize: 8.5 }, headStyles: { fillColor: [5, 150, 105] }, columnStyles: colStyles }); doc.save(`${fileName}.pdf`); }
-    document.getElementById('tplXlsBtn').onclick = () => exportStyledExcel(getTemplateSpec(), `template_${currentNav}`);
+    document.getElementById('tplXlsBtn').onclick = unduhTemplate;
     document.getElementById('expXlsBtn').onclick = () => exportStyledExcel(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('expPdfBtn').onclick = () => exportPdfClean(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('impBtn').onclick = () => document.getElementById('importFileInput').click();
@@ -2358,7 +2410,7 @@
       const alias = { nama: 'nama_lengkap_gelar', no_wa: 'nomor_wa', 'no._wa': 'nomor_wa', wa: 'nomor_wa', email: 'email_plataran', kota: 'kota_domisili', instansi: 'asal_instansi', profesi: 'label_profesi', nama_kegiatan: 'nama_webinar', panggilan: 'judul_panggilan', jenis: 'jenis_kegiatan', mulai: 'tanggal_mulai' };
       const headers = matrix[hdrIdx].map(c => { const k = String(c || '').trim().toLowerCase().replace(/\s+/g, '_'); return alias[k] || k; });
       const out = [];
-      for (let i = hdrIdx + 1; i < matrix.length; i++) { const r = matrix[i]; if (!Array.isArray(r) || String(r[0] ?? '').trim().toLowerCase() === 'total') continue; const obj = {}; headers.forEach((h, cIdx) => { if (!allowed.has(h)) return; const v = r[cIdx]; if (v === undefined || v === null || String(v).trim() === '') return; obj[h] = h === 'nomor_wa' ? normalizeWa(v) : (h === 'kota_domisili' ? normalizeKotaDomisili(v) : (h === 'usia' ? Number(String(v).replace(/\D/g, '')) : String(v).trim())); }); if (target === 'webinar') { if (obj.nama_webinar) out.push(obj); } else if (obj.nomor_wa || obj.nama_lengkap_gelar) out.push(obj); }
+      for (let i = hdrIdx + 1; i < matrix.length; i++) { const r = matrix[i]; if (!Array.isArray(r) || String(r[0] ?? '').trim().toLowerCase() === 'total') continue; const obj = {}; headers.forEach((h, cIdx) => { if (!allowed.has(h)) return; const v = r[cIdx]; if (v === undefined || v === null || String(v).trim() === '') return; obj[h] = h === 'nomor_wa' ? normalizeWa(v) : (h === 'kota_domisili' ? normalizeKotaDomisili(v) : (h === 'usia' ? Number(String(v).replace(/\D/g, '')) : (h === 'tanggal_mulai' && typeof v === 'number' ? new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10) : String(v).trim()))); }); if (target === 'webinar') { if (obj.nama_webinar) out.push(obj); } else if (obj.nomor_wa || obj.nama_lengkap_gelar) out.push(obj); }
       return out;
     }
     document.getElementById('importFileInput').addEventListener('change', async e => {
