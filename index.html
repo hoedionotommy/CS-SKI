@@ -339,6 +339,7 @@
     td.no-cell.no-belum, [data-theme="dark"] td.no-cell.no-belum { background:#dc2626; color:#fff; }
     .grid-excel { border-collapse:collapse; width:max-content; min-width:100%; font-size:12px; white-space:nowrap; }
     .grid-excel th, .grid-excel td { border:1px solid #cbd5e1; padding:5px 10px; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+    .grid-excel input { border:0; border-radius:0; min-width:130px; padding:6px 8px; margin:0; font-size:12px; }
     .grid-excel th { position:sticky; top:0; background:#1f3f8f; color:#fff; }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
@@ -557,7 +558,7 @@
           <div class="card dash-hero">
             <div class="dash-filter-bar">
               <div class="dash-filter-item"><label>Brand</label><select id="dashBrandFilter"><option value="">Semua Brand</option><option value="Dokter Spesial (DS)">Dokter Spesial (DS)</option><option value="Dokter Dentist (DD)">Dokter Dentist (DD)</option><option value="Global Pain Academy (GPA)">Global Pain Academy (GPA)</option><option value="KI (Klinik Ilmiah)">KI (Klinik Ilmiah)</option></select></div>
-              <div class="dash-filter-item"><label>Kegiatan</label><input id="dashKegiatanCari" type="search" placeholder="Cari kegiatan..." /><select id="dashKegiatanFilter" style="max-width:320px;"><option value="">Semua Kegiatan</option></select></div>
+              <div class="dash-filter-item"><label>Kegiatan</label><input id="dashKegiatanCari" type="search" list="dashKegiatanDaftar" placeholder="Semua kegiatan (ketik untuk cari)" /><datalist id="dashKegiatanDaftar"></datalist><select class="hidden" id="dashKegiatanFilter" style="max-width:320px;"><option value="">Semua Kegiatan</option></select></div>
               <div class="dash-filter-item"><label>Dari Tanggal</label><input id="dashStartDate" type="date" /></div>
               <div class="dash-filter-item"><label>Sampai Tanggal</label><input id="dashEndDate" type="date" /></div>
               <button id="dashResetFilterBtn" class="secondary btn-sm" type="button">Reset</button>
@@ -787,14 +788,19 @@
               Jenis kegiatan mengikuti Kegiatan terpilih (kosong jika tidak dipilih).
             </div>
           </div>
+          <div class="mode-switch" style="margin-bottom:10px;">
+            <button type="button" id="srcWaBtn" class="active">Mandiri (copas WA)</button>
+            <button type="button" id="srcGristBtn">Grist (Payment Gateway)</button>
+          </div>
+          <div id="srcWaBox">
           <div style="margin-bottom:10px;">
             <label>Paste Data WhatsApp / Formulir (boleh banyak sekaligus)</label>
             <textarea id="autoPasteInput" class="paste-area" placeholder="Contoh:&#10;29&#10;&#10;15 Des 13:53 140K Gopay - Iklan IG&#10;&#10;FORMULIR PENDAFTARAN :&#10;NIK : ...&#10;Nama Lengkap (dengan Gelar) : dr. ..."></textarea>
           </div>
-          <div style="margin-bottom:10px;">
-            <div class="label-inline"><label>Grid Grist / GSheet (Payment Gateway)</label><button type="button" class="mini-link-btn" id="gridSalinBtn">Salin header</button></div>
-            <div class="table-wrap" style="min-height:0;max-height:320px;overflow:auto;"><table class="grid-excel"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table></div>
-            <textarea id="gridInput" class="paste-area" style="min-height:70px;" placeholder="Di Grist: pilih baris, klik kanan, Copy with headers. Lalu tempel (Ctrl+V) di sini."></textarea>
+          </div>
+          <div id="srcGristBox" class="hidden" style="margin-bottom:10px;">
+            <div class="label-inline"><label>Tabel Grist: klik kotak pertama di baris, lalu tempel satu baris</label><button type="button" class="mini-link-btn" id="gridKosongBtn">Kosongkan</button></div>
+            <div class="table-wrap" style="min-height:0;max-height:340px;overflow:auto;"><table class="grid-excel"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table></div>
           </div>
           <div class="actions" style="margin-bottom:12px;">
             <button type="button" id="autoValidateBtn" class="secondary">Validasi &amp; Pratinjau</button>
@@ -2008,6 +2014,7 @@
       const keg = daftarKeg.some(w => String(w.id) === pilihKeg.value) ? pilihKeg.value : '';
       pilihKeg.innerHTML = '<option value="">Semua Kegiatan</option>' + daftarKeg.map(w => `<option value="${w.id}">${escapeHtml(w.nama_webinar)}</option>`).join('');
       pilihKeg.value = keg;
+      document.getElementById('dashKegiatanDaftar').innerHTML = webinarList.filter(w => !brand || w.brand === brand).map(w => `<option value="${escapeHtml(w.nama_webinar)}"></option>`).join('');
       const cocok = t => (!brand || (webinarMapById.get(String(t?.webinar_id))?.brand || '') === brand) && (keg ? String(t?.webinar_id) === keg : (!cari || daftarKeg.some(w => w.id === t?.webinar_id)));
       const filteredTrx = transaksiList.filter(t => { if (!cocok(t)) return false; const dt = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       let tag = 0, byr = 0, sisa = 0;
@@ -2490,7 +2497,7 @@
     function openSalesModal(prefillCust, editGroup, fromModalId = null) {
       editingSalesGroup = editGroup || null; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; lastSavedSalesMeta = null; autoSavedBatchSig = ''; autoSavedFirstTrxId = null; setSalesSavingState(false); returnToSalesAutoAfterPay = false;
       syncLeadSourceSelects(editGroup?.lead_source || ''); setSalesMode('manual'); document.getElementById('salesModeSwitch').classList.toggle('hidden', Boolean(editGroup));
-      document.getElementById('autoPasteInput').value = ''; document.getElementById('gridInput').value = ''; document.getElementById('gridBody').innerHTML = ''; document.getElementById('autoPackageMode').value = 'dapat_skp';
+      document.getElementById('autoPasteInput').value = ''; gambarGrid([]); pilihSumber(false); document.getElementById('autoPackageMode').value = 'dapat_skp';
       document.getElementById('autoPreviewWrap').classList.add('hidden'); document.getElementById('autoPreviewLegend').classList.add('hidden'); document.getElementById('autoValidationSummary').classList.add('hidden');
       document.getElementById('autoSaveOnlyBtn').disabled = true; autoValidatedRows = []; refreshAutoWebinarSelect(true);
       document.getElementById('salesModalAlert').classList.add('hidden'); document.getElementById('salesModalTitle').textContent = editGroup ? `Edit Penjualan ${editGroup.kode_transaksi}` : 'Record Penjualan Baru';
@@ -2601,7 +2608,7 @@
           <td class="val-col-trx"><select class="mini-sel" data-ap-f="webId" data-i="${i}"><option value="">(pilihan di atas)</option>${webinarList.map(w => `<option value="${w.id}" ${String(r.webId || '') === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="jenisKegiatan" data-i="${i}"><option value="">-- Jenis --</option>${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${r.jenisKegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-jenis="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-jenis="${i}">✎</button></div></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="leadSource" data-i="${i}">${leadOpts.map(o => `<option value="${escapeHtml(o)}" ${r.leadSource === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-lead="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-lead="${i}">✎</button></div></td>
-          <td class="val-col-pay"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="metode" data-i="${i}">${methodOpts.map(o => `<option value="${escapeHtml(o)}" ${r.metode === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
+          <td class="val-col-pay"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="metode" data-i="${i}">${[...new Set([...methodOpts, r.metode || ''])].map(o => `<option value="${escapeHtml(o)}" ${r.metode === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
           <td class="val-col-pay"><select class="mini-sel" data-ap-f="rekening" data-i="${i}">${['', ...new Set([...daftarRekening(), r.rekening].filter(Boolean))].map(o => `<option value="${escapeHtml(o)}" ${(r.rekening || '') === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="tagihan" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.tagihan) || '0'}" ${isFree ? 'disabled' : ''} /></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="payAmount" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.payAmount) || '0'}" ${isFree ? 'disabled' : ''} /></td>
@@ -2643,6 +2650,11 @@
       sum.textContent = `Total: ${autoValidatedRows.length} baris · Siap disimpan: ${usable.length} · Warning: ${warnCnt} · Error: ${errCnt}`;
     }
     document.getElementById('autoValidateBtn').addEventListener('click', () => {
+      if (modeGrist) {
+        const isi = barisGrid().filter(b => b.some(Boolean));
+        if (!isi.length) return showToast('warn', 'Tempel data Grist ke tabel terlebih dahulu.', 2500);
+        autoValidatedRows = bacaGrid([judulGrid, ...isi].map(b => b.join('\t')).join('\n')); return revalidateAutoRowsState();
+      }
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       autoValidatedRows = parseAutoBlocks(raw, web ? String(web.jenis_kegiatan || '').trim() : '');
@@ -2650,8 +2662,6 @@
     });
 
     const KOLOM_GRID = ['tanggal', 'jam', 'nama_lengkap_gelar', 'nomor_wa', 'email_plataran', 'nik', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi', 'spesialis', 'lead_source', 'metode_pembayaran', 'nominal'];
-    document.getElementById('gridHead').innerHTML = KOLOM_GRID.map(k => `<th>${k}</th>`).join('');
-    document.getElementById('gridSalinBtn').addEventListener('click', () => navigator.clipboard.writeText(KOLOM_GRID.join('\t')).then(() => showToast('success', 'Header disalin. Tempel di baris 1 GSheet.', 3000)).catch(() => showToast('error', 'Gagal menyalin header.', 3000)));
     function kunciKolom(judul) {
       const k = String(judul || '').toLowerCase().replace(/[_.]+/g, ' ').trim();
       const aturan = [['event', /event|kegiatan/], ['invoice', /invoice/], ['waktu', /waktu/], ['abaikan', /lahir|provinsi|akun/], ['tanggal', /tanggal|\btgl\b/], ['jam', /\bjam\b/], ['email_plataran', /e-?mail/], ['nik', /\bnik\b/], ['nomor_wa', /\bwa\b|whats|\bhp\b|telp|telepon|phone/], ['jenis_kelamin', /kelamin|\bjk\b/], ['usia', /usia|umur/], ['kota_domisili', /kota|kabupaten/], ['asal_instansi', /instansi/], ['spesialis', /^spesiali|jurusan|bidang/], ['label_profesi', /profesi/], ['lead_source', /lead|sumber/], ['metode_pembayaran', /metode/], ['nominal', /jumlah|nominal|amount|total/], ['nama_lengkap_gelar', /nama/]];
@@ -2670,8 +2680,6 @@
       const kunci = baris[0].map(kunciKolom), adaJudul = kunci.filter(k => k !== 'abaikan').length >= 3;
       if (!adaJudul && baris[0].length !== KOLOM_GRID.length) { showToast('error', 'Header tidak terbaca. Di Grist gunakan "Copy with headers".', 5000); return []; }
       const kolom = adaJudul ? kunci : KOLOM_GRID, judul = adaJudul ? baris[0] : KOLOM_GRID, isi = baris.slice(adaJudul ? 1 : 0);
-      document.getElementById('gridHead').innerHTML = judul.map(x => `<th>${escapeHtml(x)}</th>`).join('');
-      document.getElementById('gridBody').innerHTML = isi.map(sel => `<tr>${judul.map((_, j) => `<td title="${escapeHtml(sel[j] || '')}">${escapeHtml(sel[j] || '')}</td>`).join('')}</tr>`).join('');
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       return isi.map((sel, i) => {
         const d = Object.fromEntries(KOLOM_GRID.concat('event', 'invoice', 'waktu').map(k => [k, '']));
@@ -2685,13 +2693,45 @@
           email: d.email_plataran || lama?.email_plataran || '', nik: d.nik || lama?.nik || '', jk: mapGenderAuto(d.jenis_kelamin) || lama?.jenis_kelamin || '', usia: parseInt(d.usia, 10) || lama?.usia || null,
           kota: d.kota_domisili || lama?.kota_domisili || '', instansi: d.asal_instansi || lama?.asal_instansi || '', profesi: d.label_profesi || lama?.label_profesi || 'Umum', spesialis: d.spesialis || lama?.spesialis || '',
           tanggal: tg ? `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(d.tanggal) ? d.tanggal.slice(0, 10) : extractDateFromTextAuto(d.tanggal)),
-          jam: d.jam ? extractTimeFromTextAuto(d.jam) : nowTimeJakarta(), jenisKegiatan: web ? String(web.jenis_kegiatan || '') : '', leadSource: d.lead_source, metode: d.metode_pembayaran, rekening: 'Payment Gateway', webId: cariKegiatanGrid(d.event), invoice: d.invoice, tagihan: uang, payAmount: uang };
+          jam: d.jam ? extractTimeFromTextAuto(d.jam) : nowTimeJakarta(), jenisKegiatan: web ? String(web.jenis_kegiatan || '') : '', leadSource: d.lead_source, metode: d.metode_pembayaran || 'Payment Gateway', rekening: 'Payment Gateway', webId: cariKegiatanGrid(d.event), invoice: d.invoice, tagihan: uang, payAmount: uang };
       });
     }
-    document.getElementById('gridInput').addEventListener('paste', () => setTimeout(() => {
-      const hasil = bacaGrid(document.getElementById('gridInput').value); if (!hasil.length) return;
-      autoValidatedRows = hasil; revalidateAutoRowsState();
-    }, 0));
+    // TABEL GRIST: tempel per baris
+    const JUDUL_GRIST = ['Tanggal Pembayaran', 'Jam Pembayaran', 'Nama Event', 'Nama Lengkap', 'Email', 'No WA', 'NIK', 'Provinsi', 'Kota/Kabupaten', 'Asal Instansi', 'Profesi', 'Punya Akun', 'Sumber Lead', 'Jumlah Transfer', 'Kode Invoice', 'Waktu Pembayaran'];
+    let judulGrid = JUDUL_GRIST, modeGrist = false;
+    try { judulGrid = JSON.parse(localStorage.getItem('sk_judul_grist') || 'null') || JUDUL_GRIST; } catch (e) {}
+    const barisGrid = () => Array.from(document.querySelectorAll('#gridBody tr')).map(tr => Array.from(tr.querySelectorAll('input')).map(i => i.value));
+    function gambarGrid(baris) {
+      while (baris.length && !baris[baris.length - 1].some(Boolean)) baris.pop();
+      baris.push([]); while (baris.length < 5) baris.push([]);
+      document.getElementById('gridHead').innerHTML = '<th>No</th>' + judulGrid.map(x => `<th>${escapeHtml(x)}</th>`).join('');
+      document.getElementById('gridBody').innerHTML = baris.map((b, r) => `<tr><td>${r + 1}</td>${judulGrid.map((_, c) => `<td style="padding:0;"><input data-r="${r}" data-c="${c}" value="${escapeHtml(b[c] || '')}" /></td>`).join('')}</tr>`).join('');
+    }
+    document.getElementById('gridBody').addEventListener('paste', e => {
+      const teks = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n+$/, '');
+      if (!/[\t\n]/.test(teks)) return;
+      e.preventDefault();
+      const data = teks.split('\n').map(x => x.split('\t').map(s => s.trim())), baris = barisGrid();
+      let r = Number(e.target.dataset.r), c = Number(e.target.dataset.c);
+      if (data[0].filter(x => kunciKolom(x) !== 'abaikan').length >= 3 && !data[0].some(x => /\d{5}|@/.test(x))) {
+        judulGrid = data.shift(); c = 0;
+        try { localStorage.setItem('sk_judul_grist', JSON.stringify(judulGrid)); } catch (err) {}
+      }
+      data.forEach((d, i) => { const t = baris[r + i] || (baris[r + i] = []); d.forEach((v, j) => { if (c + j < judulGrid.length) t[c + j] = v; }); });
+      gambarGrid(Array.from(baris, x => x || []));
+      document.querySelector(`#gridBody input[data-r="${r + data.length}"][data-c="0"]`)?.focus();
+    });
+    document.getElementById('gridBody').addEventListener('input', e => { if (e.target.closest('tr') === document.querySelector('#gridBody tr:last-child')) { const { r, c } = e.target.dataset; gambarGrid(barisGrid()); const el = document.querySelector(`#gridBody input[data-r="${r}"][data-c="${c}"]`); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); } });
+    document.getElementById('gridKosongBtn').addEventListener('click', () => gambarGrid([]));
+    function pilihSumber(grist) {
+      modeGrist = grist;
+      document.getElementById('srcGristBox').classList.toggle('hidden', !grist); document.getElementById('srcWaBox').classList.toggle('hidden', grist);
+      document.getElementById('srcGristBtn').classList.toggle('active', grist); document.getElementById('srcWaBtn').classList.toggle('active', !grist);
+      autoValidatedRows = []; document.getElementById('autoValidationSummary').classList.add('hidden'); renderAutoPreviewTable();
+    }
+    document.getElementById('srcWaBtn').addEventListener('click', () => pilihSumber(false));
+    document.getElementById('srcGristBtn').addEventListener('click', () => pilihSumber(true));
+    gambarGrid([]);
 
     async function saveAutoValidatedBatch() {
       const webId = Number(document.getElementById('autoWebinarSelect').value || 0);
