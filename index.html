@@ -432,6 +432,16 @@
     </div>
   </div>
 
+  <div id="imporModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:1100px;width:96%;">
+      <div class="modal-header"><h3>Impor Data</h3><button type="button" id="imporTutupBtn" class="secondary btn-sm">Tutup</button></div>
+      <div class="actions" style="margin-bottom:10px;flex-wrap:wrap;"><button type="button" id="imporExcelBtn" class="secondary btn-sm">Pilih file Excel</button><button type="button" id="imporTemplateBtn" class="secondary btn-sm">Unduh template</button><button type="button" id="imporKosongBtn" class="secondary btn-sm">Kosongkan tabel</button></div>
+      <p style="font-size:12.5px;margin:0 0 8px;">Atau isi langsung: klik satu kotak lalu ketik atau tempel. Kolom merah wajib diisi.</p>
+      <div class="table-wrap" style="min-height:0;max-height:55vh;overflow:auto;"><table class="grid-excel"><thead><tr id="imporHead"></tr></thead><tbody id="imporBody"></tbody></table></div>
+      <div class="actions" style="justify-content:flex-end;margin-top:10px;"><button type="button" id="imporSimpanBtn" class="primary">Simpan data tabel</button></div>
+    </div>
+  </div>
+
   <div id="docPrintModal" class="modal-backdrop layer-4 hidden">
     <div class="modal-card doc">
       <div class="modal-header no-print">
@@ -2494,7 +2504,7 @@
     document.getElementById('tplXlsBtn').onclick = unduhTemplate;
     document.getElementById('expXlsBtn').onclick = () => exportStyledExcel(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('expPdfBtn').onclick = () => exportPdfClean(getExportSpec(), `ekspor_${currentNav}`);
-    document.getElementById('impBtn').onclick = () => document.getElementById('importFileInput').click();
+    document.getElementById('impBtn').onclick = bukaImpor;
 
     function parseImportMatrix(matrix, target) {
       const allowedPel = new Set(['nomor_wa', 'nik', 'email_plataran', 'nama_lengkap_gelar', 'kota_domisili', 'asal_instansi', 'label_profesi', 'jenis_kelamin', 'usia', 'keterangan']);
@@ -2508,9 +2518,8 @@
       for (let i = hdrIdx + 1; i < matrix.length; i++) { const r = matrix[i]; if (!Array.isArray(r) || String(r[0] ?? '').trim().toLowerCase() === 'total') continue; const obj = {}; headers.forEach((h, cIdx) => { if (!allowed.has(h)) return; const v = r[cIdx]; if (v === undefined || v === null || String(v).trim() === '') return; obj[h] = h === 'nomor_wa' ? normalizeWa(v) : (h === 'kota_domisili' ? normalizeKotaDomisili(v) : (h === 'usia' ? Number(String(v).replace(/\D/g, '')) : (h === 'tanggal_mulai' && typeof v === 'number' ? new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10) : String(v).trim()))); }); if (target === 'webinar') { if (obj.nama_webinar) out.push(obj); } else if (obj.nomor_wa || obj.nama_lengkap_gelar) out.push(obj); }
       return out;
     }
-    document.getElementById('importFileInput').addEventListener('change', async e => {
-      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-      try { const XLSX = await ensureXlsxLoaded(), wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }); const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan'; const rows = parseImportMatrix(matrix, target).map(r => target === 'pelanggan' ? { ...r, dicatat_oleh: currentUserEmail } : r); if (!rows.length) return showToast('error', 'Tidak ada baris data valid ditemukan pada file impor.', 3000);
+    async function prosesImpor(matrix) {
+      try { const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan'; const rows = parseImportMatrix(matrix, target).map(r => target === 'pelanggan' ? { ...r, dicatat_oleh: currentUserEmail } : r); if (!rows.length) return showToast('error', 'Tidak ada baris data valid ditemukan pada file impor.', 3000);
         if (target === 'pelanggan') {
           await refreshAllCaches();
           const wa = new Set(pelangganList.map(p => normalizeWa(p.nomor_wa))), nik = new Set(pelangganList.map(p => p.nik).filter(Boolean)), total = rows.length;
@@ -2519,7 +2528,62 @@
           if (total > baru.length) showToast('warn', `${total - baru.length} data ganda dilewati otomatis.`, 4000);
           if (!rows.length) return;
         }
-        const { error } = await db.from(target).insert(rows); if (error) return showToast('error', error.message, 3000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); } catch (err) { showToast('error', err?.message || 'Gagal memproses file impor.', 3000); }
+        const { error } = await db.from(target).insert(rows); if (error) return showToast('error', error.message, 3000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); return true; } catch (err) { showToast('error', err?.message || 'Gagal memproses data impor.', 3000); }
+    }
+    document.getElementById('importFileInput').addEventListener('change', async e => {
+      const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+      try {
+        const XLSX = await ensureXlsxLoaded(), wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+        const ok = await sekaliSaja(() => prosesImpor(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })));
+        if (ok) document.getElementById('imporModal').classList.add('hidden');
+      } catch (err) { showToast('error', err?.message || 'Gagal membaca file.', 3000); }
+    });
+
+    // IMPOR LANGSUNG LEWAT TABEL
+    let kolomImpor = [];
+    const barisImpor = () => Array.from(document.querySelectorAll('#imporBody tr')).map(tr => Array.from(tr.querySelectorAll('input')).map(i => i.value.trim()));
+    function gambarImpor(baris) {
+      while (baris.length && !baris[baris.length - 1].some(Boolean)) baris.pop();
+      baris.push([]); while (baris.length < 8) baris.push([]);
+      const wajib = ['nama_lengkap_gelar', 'nomor_wa', 'brand', 'nama_webinar', 'tanggal_mulai'];
+      document.getElementById('imporHead').innerHTML = '<th>No</th>' + kolomImpor.map(k => `<th style="${wajib.includes(k) ? 'background:#c81e2d;' : ''}">${k}${wajib.includes(k) ? ' *' : ''}</th>`).join('');
+      const wrap = document.getElementById('imporBody').closest('.table-wrap'), x = wrap.scrollLeft, y = wrap.scrollTop;
+      document.getElementById('imporBody').innerHTML = baris.map((b, r) => `<tr><td>${r + 1}</td>${kolomImpor.map((_, c) => `<td style="padding:0;"><input data-r="${r}" data-c="${c}" value="${escapeHtml(b[c] || '')}" /></td>`).join('')}</tr>`).join('');
+      wrap.scrollLeft = x; wrap.scrollTop = y;
+    }
+    function bukaImpor() {
+      kolomImpor = currentNav === 'webinar' ? ['brand', 'nama_webinar', 'tanggal_mulai', 'judul_panggilan', 'jenis_kegiatan'] : ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi', 'keterangan'];
+      document.getElementById('imporModal').classList.remove('hidden'); gambarImpor([]);
+    }
+    document.getElementById('imporBody').addEventListener('paste', e => {
+      const teks = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n+$/, '');
+      if (!/[\t\n]/.test(teks)) return;
+      e.preventDefault();
+      const data = teks.split('\n').map(x => x.split('\t').map(s => s.trim())), baris = barisImpor();
+      const r = Number(e.target.dataset.r), c = Number(e.target.dataset.c);
+      const peta = data[0].map(x => { const k = x.toLowerCase().replace(/[\s*]+/g, ' ').trim().replace(/ /g, '_'); return kolomImpor.includes(k) ? k : kunciKolom(x); });
+      const adaJudul = peta.filter(k => kolomImpor.includes(k)).length >= 2 && !data[0].some(x => /\d{5}|@/.test(x));
+      if (adaJudul) data.shift();
+      data.forEach((d, i) => {
+        const t = baris[r + i] || (baris[r + i] = []);
+        d.forEach((v, j) => { const col = adaJudul ? kolomImpor.indexOf(peta[j]) : c + j; if (col >= 0 && col < kolomImpor.length) t[col] = v; });
+      });
+      gambarImpor(Array.from(baris, x => x || []));
+    });
+    document.getElementById('imporBody').addEventListener('change', () => gambarImpor(barisImpor()));
+    document.getElementById('imporTutupBtn').addEventListener('click', () => document.getElementById('imporModal').classList.add('hidden'));
+    document.getElementById('imporKosongBtn').addEventListener('click', () => gambarImpor([]));
+    document.getElementById('imporExcelBtn').addEventListener('click', () => document.getElementById('importFileInput').click());
+    document.getElementById('imporTemplateBtn').addEventListener('click', unduhTemplate);
+    document.getElementById('imporSimpanBtn').addEventListener('click', async () => {
+      const isi = barisImpor().filter(b => b.some(Boolean)); if (!isi.length) return showToast('warn', 'Tabel masih kosong.', 2500);
+      const data = isi.map(b => kolomImpor.map((k, i) => {
+        const v = b[i] || '', tg = v.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+        if (k === 'tanggal_mulai' && tg) return `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}`;
+        return k === 'jenis_kelamin' ? mapGenderAuto(v) : v;
+      }));
+      const ok = await sekaliSaja(() => prosesImpor([kolomImpor, ...data]));
+      if (ok) document.getElementById('imporModal').classList.add('hidden');
     });
 
     // RECORD PENJUALAN (MANUAL + AUTO PASTE)
