@@ -348,6 +348,9 @@
     body.menu-sembunyi #menuToggleBtn { left:0; }
     @media (max-width:900px) { #menuToggleBtn { display:none; } }
     #deptBaris tr.sudah td { background:#bbf7d0 !important; color:#14532d !important; }
+    #colDropdownMenu { z-index:100; }
+    #colDropdownMenu input[type="text"], #colDropdownMenu input[type="search"], #colDropdownMenu input:not([type]), .grid-excel td input:not([type="checkbox"]) { background:#fff !important; color:#0f172a !important; -webkit-text-fill-color:#0f172a; }
+    #colDropdownMenu input::placeholder { color:#64748b; -webkit-text-fill-color:#64748b; }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -510,6 +513,7 @@
         <div id="passwordFieldGroup" style="margin-bottom:12px;">
           <label for="loginPassword">Kata Sandi</label>
           <input id="loginPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Masukkan kata sandi" required />
+          <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400;cursor:pointer;"><input type="checkbox" style="width:auto;" onchange="['loginPassword','confirmPassword'].forEach(i => document.getElementById(i).type = this.checked ? 'text' : 'password')" /> Tampilkan kata sandi</label>
           <button id="forgotPasswordLink" class="forgot-password-link" type="button">Lupa kata sandi?</button>
         </div>
         <div id="confirmPasswordGroup" class="hidden" style="margin-bottom:14px;">
@@ -2501,9 +2505,10 @@
 
     const colMenu = document.getElementById('colDropdownMenu');
     let colSel = new Set();
-    function openColMenu(btn, key, label) {
+    function openColMenu(btn, key, label, ctx) {
+      const c = ctx || { rows: currentRowsCache, val: colVal, state: colState, render: renderTable };
       activeMenuColKey = key; activeMenuColLabel = label || key;
-      const vals = Array.from(new Set(currentRowsCache.map(r => colVal(r, key)))).sort(); colSel = new Set(colState.filters[key] || []);
+      const vals = Array.from(new Set(c.rows.map(r => c.val(r, key)))).sort(); colSel = new Set(c.state.filters[key] || []);
       document.getElementById('colMenuFilterInput').value = '';
       const draw = () => {
         const q = document.getElementById('colMenuFilterInput').value.toLowerCase();
@@ -2514,11 +2519,11 @@
       document.getElementById('colMenuFilterInput').oninput = draw;
       document.getElementById('colOptSelAll').onclick = () => { vals.forEach(v => colSel.add(v)); draw(); };
       document.getElementById('colOptClear').onclick = () => { colSel.clear(); draw(); };
-      document.getElementById('colMenuApplyBtn').onclick = () => { if (colSel.size) colState.filters[key] = Array.from(colSel); else delete colState.filters[key]; colMenu.classList.remove('show'); renderTable(); };
-      document.getElementById('colMenuSortAsc').onclick = () => { colState.sortKey = key; colState.sortDir = 'asc'; colMenu.classList.remove('show'); renderTable(); };
-      document.getElementById('colMenuSortDesc').onclick = () => { colState.sortKey = key; colState.sortDir = 'desc'; colMenu.classList.remove('show'); renderTable(); };
-      document.getElementById('colMenuClearBtn').onclick = () => { delete colState.filters[key]; if (colState.sortKey === key) colState.sortKey = null; colMenu.classList.remove('show'); renderTable(); };
-      document.getElementById('colMenuCopyBtn').onclick = () => { const lines = [activeMenuColLabel, ...currentRowsCache.map(r => colVal(r, activeMenuColKey))]; colMenu.classList.remove('show'); copyToClipboard(lines.join('\n'), `Kolom "${activeMenuColLabel}" berhasil disalin.`); };
+      document.getElementById('colMenuApplyBtn').onclick = () => { if (colSel.size) c.state.filters[key] = Array.from(colSel); else delete c.state.filters[key]; colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuSortAsc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'asc'; colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuSortDesc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'desc'; colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuClearBtn').onclick = () => { delete c.state.filters[key]; if (c.state.sortKey === key) c.state.sortKey = null; colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuCopyBtn').onclick = () => { const lines = [activeMenuColLabel, ...c.rows.map(r => c.val(r, activeMenuColKey))]; colMenu.classList.remove('show'); copyToClipboard(lines.join('\n'), `Kolom "${activeMenuColLabel}" berhasil disalin.`); };
       const r = btn.getBoundingClientRect(); colMenu.style.left = `${Math.min(window.innerWidth - 310, Math.max(10, r.left))}px`; colMenu.style.top = `${Math.min(window.innerHeight - 360, r.bottom + 4)}px`; colMenu.classList.add('show');
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
@@ -3507,23 +3512,34 @@
 
   // DEPARTEMEN
   const KOL_DEPT = ['Tanggal', 'Jam', 'Nama', 'WA', 'Kegiatan', 'Nominal', 'Ke', 'Dicatat oleh', 'Ditandai oleh'];
-  const saring = KOL_DEPT.map(() => '');
+  const stateDept = { filters: {}, sortKey: null, sortDir: 'asc' };
+  let dasar = [];
   let tampil = [];
   function gambarDept() {
     const kol = $('deptPilih').value, cari = $('deptCari').value.toLowerCase(), grup = new Map();
     buildGroupedSalesRows().forEach(g => g.items.forEach(t => grup.set(t.id, g)));
     if (!$('deptHead')) {
-      $('deptIsi').innerHTML = `<table class="grid-excel"><thead id="deptHead"><tr><th><input type="checkbox" id="deptSemua" title="Centang semua" style="width:auto;"></th><th>No</th>${KOL_DEPT.map((k, i) => `<th>${k}<input type="search" data-saring="${i}" placeholder="Filter" style="display:block;width:100%;min-width:90px;margin-top:4px;padding:3px 6px;font-weight:400;font-size:11px;"></th>`).join('')}</tr></thead><tbody id="deptBaris"></tbody></table><small id="deptJumlah"></small>`;
-      saring.fill('');
+      $('deptIsi').innerHTML = `<table class="grid-excel"><thead id="deptHead"><tr><th><input type="checkbox" id="deptSemua" title="Centang semua" style="width:auto;"></th><th>No</th>${KOL_DEPT.map((k, i) => `<th>${k} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}</tr></thead><tbody id="deptBaris"></tbody></table><small id="deptJumlah"></small>`;
+      stateDept.filters = {}; stateDept.sortKey = null;
     }
-    tampil = getActivePembayaranList().map((p, i) => ({ p, no: i + 1, sel: [formatDateId(p.tanggal_bayar), formatTime24(p.jam_bayar), pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, p.nomor_wa, grup.get(p.transaksi_id)?.kegiatanText || '-', `Rp ${formatRibuan(p.nominal)}`, p.rekening_tujuan || '-', nama(p.dicatat_oleh), p[kol] ? nama(p[kol + '_oleh']) : '-'] }))
-      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && x.sel.join(' ').toLowerCase().includes(cari)
-        && saring.every((s, i) => !s || String(x.sel[i]).toLowerCase().includes(s) || (i === 5 && /\d/.test(s) && String(x.p.nominal).includes(s.replace(/\D/g, '')))));
+    dasar = getActivePembayaranList().map((p, i) => ({ p, no: i + 1, sel: [formatDateId(p.tanggal_bayar), formatTime24(p.jam_bayar), pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, p.nomor_wa, grup.get(p.transaksi_id)?.kegiatanText || '-', `Rp ${formatRibuan(p.nominal)}`, p.rekening_tujuan || '-', nama(p.dicatat_oleh), p[kol] ? nama(p[kol + '_oleh']) : '-'] }))
+      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && x.sel.join(' ').toLowerCase().includes(cari));
+    tampil = dasar.filter(x => Object.entries(stateDept.filters).every(([i, v]) => v.includes(String(x.sel[i]))));
+    const s = stateDept.sortKey;
+    if (s !== null) {
+      const arah = stateDept.sortDir === 'desc' ? -1 : 1, nilai = x => s === '0' ? String(x.p.tanggal_bayar || '') : (s === '5' ? Number(x.p.nominal) : String(x.sel[s]));
+      tampil = [...tampil].sort((a, b) => arah * (typeof nilai(a) === 'number' ? nilai(a) - nilai(b) : nilai(a).localeCompare(nilai(b))));
+    }
+    document.querySelectorAll('#deptHead [data-saring]').forEach(t => t.classList.toggle('has-filter', Boolean(stateDept.filters[t.dataset.saring]) || s === t.dataset.saring));
     $('deptBaris').innerHTML = tampil.slice(0, 300).map(({ p, no, sel }) => `<tr class="${p[kol] ? 'sudah' : ''}"><td><input type="checkbox" data-tandai="${p.id}" ${p[kol] ? 'checked' : ''} style="width:auto;"></td><td><b>${no}</b></td>${sel.map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`).join('');
     $('deptJumlah').textContent = `Total: ${tampil.length} data${tampil.length > 300 ? ' (300 pertama ditampilkan)' : ''}`;
     $('deptSemua').checked = tampil.length > 0 && tampil.every(x => x.p[kol]);
   }
-  $('deptIsi').addEventListener('input', e => { const i = e.target.dataset.saring; if (i !== undefined) { saring[i] = e.target.value.trim().toLowerCase(); gambarDept(); } });
+  $('deptIsi').addEventListener('click', e => {
+    const t = e.target.closest('[data-saring]'); if (!t) return;
+    e.stopPropagation();
+    openColMenu(t, t.dataset.saring, KOL_DEPT[t.dataset.saring], { rows: dasar, val: (r, k) => String(r.sel[k]), state: stateDept, render: gambarDept });
+  });
   $('deptIsi').addEventListener('change', e => {
     if (e.target.id !== 'deptSemua') return;
     const kol = $('deptPilih').value, ya = e.target.checked, ids = tampil.filter(x => Boolean(x.p[kol]) !== ya).map(x => x.p.id);
