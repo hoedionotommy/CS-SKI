@@ -332,6 +332,11 @@
     .doc-kop-nama { font-size:17px; font-weight:900; color:#0f172a; }
     .doc-kop-alamat { font-size:11px; line-height:1.45; color:#475569; white-space:pre-line; margin-top:3px; }
     @media (max-width:560px) { .doc-paper .doc-kop { flex-direction:column; align-items:flex-start; } }
+    .aksi-menu { display:none; position:fixed; z-index:60; min-width:150px; flex-direction:column; gap:6px; padding:8px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 10px 30px rgba(15,23,42,.2); }
+    .aksi-menu.buka { display:flex; } .aksi-menu button { width:100%; justify-content:flex-start; }
+    [data-theme="dark"] .aksi-menu { background:#1d2530; border-color:#334155; }
+    td.no-cell.no-lunas, [data-theme="dark"] td.no-cell.no-lunas { background:#16a34a; color:#fff; }
+    td.no-cell.no-belum, [data-theme="dark"] td.no-cell.no-belum { background:#dc2626; color:#fff; }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -2118,9 +2123,32 @@
       return String(r[k] ?? '');
     }
     function isNumericSortKey(k) { return ['total_tagihan', 'terbayar', 'sisa', 'nominal', 'sisa_saldo', '_no_statis'].includes(k); }
+    function kelasStatus(s) { return s === 'Lunas' ? 'no-lunas' : (s === 'Belum Lunas' ? 'no-belum' : ''); }
+    function tutupAksi() { document.querySelectorAll('.aksi-menu.buka').forEach(m => m.classList.remove('buka')); }
+    function rapikanAksi() {
+      document.querySelectorAll('#appView td .row-actions:not([data-dd])').forEach(wadah => {
+        wadah.dataset.dd = '1';
+        const menu = document.createElement('div'); menu.className = 'aksi-menu'; menu.append(...wadah.children);
+        const tombol = document.createElement('button'); tombol.type = 'button'; tombol.className = 'secondary btn-sm'; tombol.textContent = 'Aksi ▾';
+        tombol.addEventListener('click', e => {
+          e.stopPropagation(); const sudah = menu.classList.contains('buka'); tutupAksi(); if (sudah) return;
+          menu.classList.add('buka'); const r = tombol.getBoundingClientRect();
+          menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+          menu.style.top = (r.bottom + menu.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - menu.offsetHeight - 4) : r.bottom + 4) + 'px';
+        });
+        menu.addEventListener('click', e => { e.stopPropagation(); setTimeout(tutupAksi, 0); });
+        wadah.append(tombol, menu);
+      });
+    }
+    new MutationObserver(rapikanAksi).observe(document.getElementById('appView'), { childList: true, subtree: true });
+    document.addEventListener('click', tutupAksi); document.addEventListener('scroll', tutupAksi, true);
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? getActivePembayaranList() : [...refundList];
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1 }));
+      if (currentNav === 'pembayaran') {
+        const perTrx = new Map(); buildGroupedSalesRows().forEach(g => g.items.forEach(t => perTrx.set(t.id, g)));
+        rows = rows.map(r => { const g = perTrx.get(r.transaksi_id); return { ...r, kode_transaksi: g?.kode_transaksi || '-', kegiatanText: g?.kegiatanText || '-', _status: g?.status || '' }; });
+      }
       Object.keys(colState.filters).forEach(k => { if (colState.filters[k]?.length) rows = rows.filter(r => colState.filters[k].includes(colVal(r, k))); });
       if (colState.sortKey) {
         const d = colState.sortDir === 'desc' ? -1 : 1, k = colState.sortKey;
@@ -2157,27 +2185,27 @@
       const head = document.getElementById('dataHead'), body = document.getElementById('dataBody');
       const start = (pagerState.page - 1) * pagerState.size, rows = pagerState.items.slice(start, start + pagerState.size);
       if (!rows.length) { head.innerHTML = '<tr><th>Info</th></tr>'; body.innerHTML = '<tr><td style="text-align:center;color:var(--muted);">Kosong.</td></tr>'; document.getElementById('tablePager').innerHTML = ''; return; }
-      const actW = getColWidths(currentNav)._aksi || 195;
+      const actW = 110;
       if (currentNav === 'pelanggan') {
         head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Nama', '_pelanggan', 220)}${thFilter('No. WA', 'nomor_wa', 155)}${thFilter('Email', 'email_plataran', 220)}${thFilter('Kota', 'kota_domisili', 160)}${thFilter('Profesi', 'label_profesi', 170)}</tr>`;
         body.innerHTML = rows.map((p, i) => `<tr><td class="no-cell">${p._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm btn-del" data-p-del="${i}">Hapus</button></div></td><td><b>${escapeHtml(p.nama_lengkap_gelar)}</b></td><td>${escapeHtml(p.nomor_wa || '-')}</td><td>${escapeHtml(p.email_plataran || '-')}</td><td>${escapeHtml(normalizeKotaDomisili(p.kota_domisili) || '-')}</td><td>${escapeHtml(p.label_profesi || '-')}</td></tr>`).join('');
         body.querySelectorAll('[data-p-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('pelanggan', rows[Number(b.dataset.pEdit)])));
         body.querySelectorAll('[data-p-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('pelanggan', rows[Number(b.dataset.pDel)])));
       } else if (currentNav === 'record_penjualan') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:230px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Faktur', 'kode_transaksi', 190)}${thFilter('Paket', '_paket', 135)}${thFilter('Status', 'status', 120)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Lead Source', 'lead_source', 145)}${thFilter('Pelanggan', '_pelanggan', 210)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Tagihan', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 210)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}${thFilter('Status', 'status', 120)}${thFilter('Paket', '_paket', 135)}${thFilter('Lead Source', 'lead_source', 145)}</tr>`;
         body.innerHTML = rows.map((g, i) => {
           const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa));
-          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Invoice</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td>${escapeHtml(g.lead_source || '-')}</td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td></tr>`;
+          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell ${kelasStatus(g.status)}" title="${escapeHtml(g.status || '')}">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Invoice</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${escapeHtml(g.lead_source || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-g-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openDetailPopup(rows[Number(tr.dataset.gOpen)]); }));
         body.querySelectorAll('[data-g-edit]').forEach(b => b.addEventListener('click', () => openSalesModal(null, rows[Number(b.dataset.gEdit)], 'record_penjualan')));
         body.querySelectorAll('[data-g-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('sales_group', rows[Number(b.dataset.gDel)])));
         body.querySelectorAll('[data-g-doc]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(b, rows[Number(b.dataset.gDoc)]); }));
       } else if (currentNav === 'pembayaran') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:305px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Dari', 'metode_pembayaran', 140)}${thFilter('Ke Rekening', 'rekening_tujuan', 130)}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 220)}${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Dari', 'metode_pembayaran', 140)}${thFilter('Ke Rekening', 'rekening_tujuan', 130)}</tr>`;
         body.innerHTML = rows.map((r, i) => {
           const trx = transaksiList.find(t => t.id === r.transaksi_id), sisa = trx ? Math.max(0, Number(trx.total_tagihan || 0) - getTrxPaidTotal(trx.id)) : 0, belumLunas = trx && String(trx.status) !== 'Batal' && sisa > 0;
-          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Kwitansi</button></div></td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${escapeHtml(r.rekening_tujuan || '-')}</td></tr>`;
+          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell ${kelasStatus(r._status)}" title="${escapeHtml(r._status || '')}">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Kwitansi</button></div></td><td><b>${escapeHtml(r.kode_transaksi)}</b></td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td title="${escapeHtml(r.kegiatanText)}">${escapeHtml(r.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${escapeHtml(r.rekening_tujuan || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-pay-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; const r = rows[Number(tr.dataset.payOpen)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
         body.querySelectorAll('[data-pay-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.payEdit)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
@@ -2186,13 +2214,13 @@
         body.querySelectorAll('[data-pay-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('pembayaran', rows[Number(b.dataset.payDel)])));
         body.querySelectorAll('[data-pay-doc]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); const r = rows[Number(b.dataset.payDoc)]; openDocActionDropdown(b, findGroupByTrxId(r.transaksi_id), 'kwitansi'); }));
       } else if (currentNav === 'dp_penjualan') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:165px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_dp', 130)}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Sisa Saldo', 'sisa_saldo', 145, 'num-cell')}${thFilter('Metode', 'metode', 135)}${thFilter('Status', 'status', 110)}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_dp', 130)}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Pelanggan', '_pelanggan', 220)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Sisa Saldo', 'sisa_saldo', 145, 'num-cell')}${thFilter('Metode', 'metode', 135)}${thFilter('Status', 'status', 110)}</tr>`;
         body.innerHTML = rows.map((d, i) => `<tr class="clickable-row" data-dp-open="${i}"><td class="no-cell">${d._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-dp-edit="${i}">Edit</button><button class="btn-sm btn-del" data-dp-del="${i}">Hapus</button></div></td><td>${escapeHtml(formatDateId(d.tanggal_dp))}</td><td>${escapeHtml(formatTime24(d.jam_bayar))}</td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa)}</td><td class="num-cell">Rp ${formatRibuan(d.nominal) || '0'}</td><td class="num-cell"><b>Rp ${formatRibuan(d.sisa_saldo ?? d.nominal) || '0'}</b></td><td>${escapeHtml(d.metode || '-')}</td><td>${badgeStatus(d.status || 'Aktif')}</td></tr>`).join('');
         body.querySelectorAll('[data-dp-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openDpHistoryModal(rows[Number(tr.dataset.dpOpen)]); }));
         body.querySelectorAll('[data-dp-edit]').forEach(b => b.addEventListener('click', () => openDpModal(rows[Number(b.dataset.dpEdit)].nomor_wa, rows[Number(b.dataset.dpEdit)])));
         body.querySelectorAll('[data-dp-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('dp', rows[Number(b.dataset.dpDel)])));
       } else if (currentNav === 'refund_penjualan') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:165px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_refund', 130)}${thFilter('Transaksi / DP', 'transaksi_id', 250)}${thFilter('Nominal Refund', 'nominal', 150, 'num-cell')}<th>Keterangan</th></tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Tanggal', 'tanggal_refund', 130)}${thFilter('Transaksi / DP', 'transaksi_id', 250)}${thFilter('Nominal Refund', 'nominal', 150, 'num-cell')}<th>Keterangan</th></tr>`;
         body.innerHTML = rows.map((r, i) => {
           const t = transaksiList.find(x => x.id === r.transaksi_id), p = t ? pelangganMapByWa.get(normalizeWa(t.nomor_wa)) : null, w = t ? webinarMapById.get(String(t.webinar_id)) : null;
           const dpIds = extractTaggedDpIds(r.keterangan, r), dpRow = dpIds.length ? dpList.find(d => Number(d.id) === dpIds[0]) : null, dpCust = dpRow ? pelangganMapByWa.get(normalizeWa(dpRow.nomor_wa)) : null;
