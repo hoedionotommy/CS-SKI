@@ -2324,7 +2324,7 @@
     document.addEventListener('click', tutupAksi); document.addEventListener('scroll', tutupAksi, true);
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? getActivePembayaranList() : [...refundList];
-      rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1 }));
+      rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1, dicatat_oleh: r.dicatat_oleh || r.items?.[0]?.dicatat_oleh || '' }));
       if (currentNav === 'pembayaran') {
         const perTrx = new Map(); buildGroupedSalesRows().forEach(g => g.items.forEach(t => perTrx.set(t.id, g)));
         rows = rows.map(r => { const g = perTrx.get(r.transaksi_id); return { ...r, kode_transaksi: g?.kode_transaksi || '-', kegiatanText: g?.kegiatanText || '-', _status: g?.status || '' }; });
@@ -2374,20 +2374,20 @@
         body.querySelectorAll('[data-p-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('pelanggan', rows[Number(b.dataset.pEdit)])));
         body.querySelectorAll('[data-p-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('pelanggan', rows[Number(b.dataset.pDel)])));
       } else if (currentNav === 'record_penjualan') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 210)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}${thFilter('Status', 'status', 120)}${thFilter('Paket', '_paket', 135)}${thFilter('Lead Source', 'lead_source', 145)}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 210)}${thFilter('Tanggal', 'tanggal_penjualan', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'total_tagihan', 140, 'num-cell')}${thFilter('Terbayar', 'terbayar', 140, 'num-cell')}${thFilter('Sisa', 'sisa', 140, 'num-cell')}${thFilter('Status', 'status', 120)}${thFilter('Paket', '_paket', 135)}${thFilter('Lead Source', 'lead_source', 145)}${thFilter('Dicatat oleh', 'dicatat_oleh', 170)}</tr>`;
         body.innerHTML = rows.map((g, i) => {
           const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa));
-          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell ${kelasStatus(g.status)}" title="${escapeHtml(g.status || '')}">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Invoice</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${escapeHtml(g.lead_source || '-')}</td></tr>`;
+          return `<tr class="clickable-row" data-g-open="${i}"><td class="no-cell ${kelasStatus(g.status)}" title="${escapeHtml(g.status || '')}">${g._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-g-edit="${i}">Edit</button><button class="btn-sm btn-del" data-g-del="${i}">Hapus</button><button class="btn-doc btn-sm doc-dd-trigger" data-g-doc="${i}">Invoice</button></div></td><td><b>${escapeHtml(g.kode_transaksi)}</b></td><td>${escapeHtml(p?.nama_lengkap_gelar || g.nomor_wa)}</td><td>${escapeHtml(formatDateId(g.tanggal_penjualan))}</td><td title="${escapeHtml(g.kegiatanText)}">${escapeHtml(g.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(g.total_tagihan) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.terbayar) || '0'}</td><td class="num-cell">Rp ${formatRibuan(g.sisa) || '0'}</td><td>${badgeStatus(g.status)}</td><td>${escapeHtml(formatPackageLabel(g.package_mode))}</td><td>${escapeHtml(g.lead_source || '-')}</td><td>${escapeHtml(g.dicatat_oleh || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-g-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openDetailPopup(rows[Number(tr.dataset.gOpen)]); }));
         body.querySelectorAll('[data-g-edit]').forEach(b => b.addEventListener('click', () => openSalesModal(null, rows[Number(b.dataset.gEdit)], 'record_penjualan')));
         body.querySelectorAll('[data-g-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('sales_group', rows[Number(b.dataset.gDel)])));
         body.querySelectorAll('[data-g-doc]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openDocActionDropdown(b, rows[Number(b.dataset.gDoc)]); }));
       } else if (currentNav === 'pembayaran') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 220)}${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Dari', 'metode_pembayaran', 140)}${thFilter('Ke Rekening', 'rekening_tujuan', 130)}</tr>`;
+        head.innerHTML = `<tr>${thNo()}<th style="width:110px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('No. Faktur', 'kode_transaksi', 190)}${thFilter('Nama', '_pelanggan', 220)}${thFilter('Tanggal', 'tanggal_bayar', 130)}${thFilter('Kegiatan', '_webinar', 280)}${thFilter('Nominal', 'nominal', 145, 'num-cell')}${thFilter('Jam', 'jam_bayar', 105)}${thFilter('Dari', 'metode_pembayaran', 140)}${thFilter('Ke Rekening', 'rekening_tujuan', 130)}${thFilter('Dicatat oleh', 'dicatat_oleh', 170)}</tr>`;
         body.innerHTML = rows.map((r, i) => {
           const trx = transaksiList.find(t => t.id === r.transaksi_id), sisa = trx ? Math.max(0, Number(trx.total_tagihan || 0) - getTrxPaidTotal(trx.id)) : 0, belumLunas = trx && String(trx.status) !== 'Batal' && sisa > 0;
-          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell ${kelasStatus(r._status)}" title="${escapeHtml(r._status || '')}">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Kwitansi</button></div></td><td><b>${escapeHtml(r.kode_transaksi)}</b></td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td title="${escapeHtml(r.kegiatanText)}">${escapeHtml(r.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${escapeHtml(r.rekening_tujuan || '-')}</td></tr>`;
+          return `<tr class="clickable-row" data-pay-open="${i}"><td class="no-cell ${kelasStatus(r._status)}" title="${escapeHtml(r._status || '')}">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-pay-edit="${i}">Edit</button><button class="btn-sm btn-del" data-pay-del="${i}">Hapus</button><button class="btn-sm btn-edit" data-pay-refund="${i}">Refund</button>${belumLunas ? `<button class="btn-sm primary" data-pay-bayar="${i}">Bayar</button>` : ''}<button class="btn-doc btn-sm doc-dd-trigger" data-pay-doc="${i}">Kwitansi</button></div></td><td><b>${escapeHtml(r.kode_transaksi)}</b></td><td>${escapeHtml(pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nomor_wa)}</td><td>${escapeHtml(formatDateId(r.tanggal_bayar))}</td><td title="${escapeHtml(r.kegiatanText)}">${escapeHtml(r.kegiatanText)}</td><td class="num-cell">Rp ${formatRibuan(r.nominal) || '0'}</td><td>${escapeHtml(formatTime24(r.jam_bayar))}</td><td>${escapeHtml(r.metode_pembayaran || '-')}</td><td>${escapeHtml(r.rekening_tujuan || '-')}</td><td>${escapeHtml(r.dicatat_oleh || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-pay-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; const r = rows[Number(tr.dataset.payOpen)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
         body.querySelectorAll('[data-pay-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.payEdit)]; openPaymentModal(r.transaksi_id, r, 'pembayaran'); }));
@@ -3465,5 +3465,129 @@
     attachCustomerAutocomplete(document.getElementById('dpNomorWa'), document.getElementById('dpCustomerSuggest'), p => { document.getElementById('dpNomorWa').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; }, true);
     attachCustomerAutocomplete(document.getElementById('refundCustomerSearch'), document.getElementById('refundCustomerSuggest'), p => { document.getElementById('refundCustomerWa').value = normalizeWa(p.nomor_wa); document.getElementById('refundCustomerSearch').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populateRefundTrxSelect(); }, true);
   </script>
+<script>
+// ===== DEPARTEMEN, PENGADUAN INTERNAL, DAN STATUS ONLINE =====
+(() => {
+  const esc = s => escapeHtml(String(s ?? '')), $ = id => document.getElementById(id);
+  const kini = () => new Date().toISOString(), waktu = t => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
+  const nama = e => String(e || '-').split('@')[0];
+  document.body.insertAdjacentHTML('beforeend', `
+  <style>
+    .fab{position:fixed;right:16px;z-index:40;border-radius:999px;padding:12px 16px;border:0;color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
+    .fab b{background:#dc2626;border-radius:999px;padding:1px 8px;margin-left:6px}
+    .kartu{border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
+    .kartu.kendala{border:2px solid #dc2626}
+    .isian{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px}
+  </style>
+  <button type="button" id="fabChat" class="fab hidden" style="bottom:16px;background:#1f3f8f;">💬 Pengaduan <b id="chatBadge" class="hidden"></b></button>
+  <button type="button" id="fabDept" class="fab hidden" style="bottom:72px;background:#0f766e;">🏢 Departemen</button>
+  <div id="deptModal" class="modal-backdrop hidden"><div class="modal-card" style="max-width:1000px;width:96%;">
+    <div class="modal-header"><h3>Departemen</h3><button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button></div>
+    <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><select id="deptPilih" style="width:auto;"><option value="sudah_accurate">Finance: sudah diinput Accurate</option><option value="masuk_grup">CS: sudah dimasukkan grup WA</option></select>
+      <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="deptBelum" checked style="width:auto;">Hanya yang belum</label><input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;"></div>
+    <div id="deptIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>
+  <div id="chatModal" class="modal-backdrop hidden"><div class="modal-card" style="max-width:720px;width:96%;max-height:90vh;overflow:auto;">
+    <div class="modal-header"><h3>Pengaduan Internal</h3><button type="button" class="secondary btn-sm" data-tutup="chatModal">Tutup</button></div>
+    <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
+    <details id="formAduan" class="kartu"><summary><b>+ Buat / edit pengaduan</b></summary>
+      <div class="isian" style="margin-top:8px;">
+        <label>Tanggal<input type="date" id="adTanggal"></label><label>Jam bayar<input type="time" id="adJam"></label><label>Nama<input id="adNama"></label>
+        <label>Nominal<input id="adNominal" inputmode="numeric"></label><label>Metode bayar<input id="adMetode"></label><label>Untuk tim<select id="adTim"><option>Finance</option><option>CS</option><option>Semua</option></select></label></div>
+      <label>Keterangan<textarea id="adKet" rows="3" style="width:100%;"></textarea></label>
+      <label style="display:flex;gap:6px;align-items:center;margin:6px 0;"><input type="checkbox" id="adKendala" style="width:auto;">⚠️ Ada kendala</label>
+      <button type="button" class="primary btn-sm" id="adKirim">Kirim</button></details>
+    <div id="daftarAduan"></div></div></div>`);
+  document.querySelectorAll('[data-tutup]').forEach(b => b.addEventListener('click', () => $(b.dataset.tutup).classList.add('hidden')));
+
+  // DEPARTEMEN
+  function gambarDept() {
+    const kol = $('deptPilih').value, cari = $('deptCari').value.toLowerCase(), grup = new Map();
+    buildGroupedSalesRows().forEach(g => g.items.forEach(t => grup.set(t.id, g)));
+    const baris = getActivePembayaranList().map(p => ({ p, n: pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, k: grup.get(p.transaksi_id)?.kegiatanText || '-' }))
+      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && `${x.n} ${x.k}`.toLowerCase().includes(cari));
+    $('deptIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>✔</th><th>Tanggal</th><th>Jam</th><th>Nama</th><th>WA</th><th>Kegiatan</th><th>Nominal</th><th>Ke</th><th>Dicatat oleh</th><th>Ditandai oleh</th></tr></thead><tbody>${baris.slice(0, 300).map(({ p, n, k }) => `<tr><td><input type="checkbox" data-tandai="${p.id}" ${p[kol] ? 'checked' : ''} style="width:auto;"></td><td>${esc(formatDateId(p.tanggal_bayar))}</td><td>${esc(formatTime24(p.jam_bayar))}</td><td>${esc(n)}</td><td>${esc(p.nomor_wa)}</td><td title="${esc(k)}">${esc(k)}</td><td>Rp ${formatRibuan(p.nominal)}</td><td>${esc(p.rekening_tujuan || '-')}</td><td>${esc(nama(p.dicatat_oleh))}</td><td>${p[kol] ? esc(nama(p[kol + '_oleh'])) : '-'}</td></tr>`).join('')}</tbody></table><small>${baris.length} data${baris.length > 300 ? ' (300 pertama ditampilkan, gunakan pencarian)' : ''}</small>`;
+  }
+  $('deptIsi').addEventListener('change', async e => {
+    const id = Number(e.target.dataset.tandai); if (!id) return;
+    const kol = $('deptPilih').value, ya = e.target.checked; e.target.disabled = true;
+    const { error } = await db.from('pembayaran').update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null }).eq('id', id);
+    if (error) { e.target.checked = !ya; e.target.disabled = false; return showToast('error', error.message, 5000); }
+    await refreshAllCaches(); gambarDept();
+  });
+  ['deptPilih', 'deptBelum', 'deptCari'].forEach(i => $(i).addEventListener('input', gambarDept));
+  $('fabDept').addEventListener('click', async () => { $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); });
+
+  // PENGADUAN
+  let aduan = [], editId = null, kanal = [];
+  async function muatAduan() {
+    const { data, error } = await db.from('pengaduan').select('*').order('id', { ascending: false }).limit(200);
+    if (error) { $('daftarAduan').textContent = 'Pengaduan belum aktif. Jalankan SQL pengaduan di Supabase.'; return; }
+    const basi = data.filter(a => a.selesai_pada && Date.now() - Date.parse(a.selesai_pada) > 3 * 86400000);
+    if (basi.length) {
+      const berkas = basi.flatMap(a => a.balasan.map(b => b.berkas).filter(Boolean));
+      if (berkas.length) await db.storage.from('lampiran').remove(berkas);
+      await db.from('pengaduan').delete().in('id', basi.map(a => a.id));
+    }
+    aduan = data.filter(a => !basi.includes(a));
+    const belum = aduan.filter(a => !a.selesai_pada && !a.balasan.length).length;
+    $('chatBadge').textContent = belum; $('chatBadge').classList.toggle('hidden', !belum);
+    // jangan menimpa balasan yang sedang diketik
+    if (![...document.querySelectorAll('#daftarAduan textarea, #daftarAduan input[type=file]')].some(x => x.value)) gambarAduan();
+  }
+  function gambarAduan() {
+    $('daftarAduan').innerHTML = aduan.map(a => `<div class="kartu ${a.kendala && !a.selesai_pada ? 'kendala' : ''}">
+      <b>${a.selesai_pada ? '✅ Selesai' : (a.balasan.length ? '💬 Dijawab' : '🔴 Belum dijawab')}${a.kendala ? ' · ⚠️ Kendala' : ''}</b> · untuk ${esc(a.tim)}
+      <div style="overflow:auto;"><table class="grid-excel"><tr><th>Tanggal</th><th>Jam bayar</th><th>Nama</th><th>Nominal</th><th>Metode</th><th>Keterangan</th><th>Diajukan</th><th>Oleh</th></tr>
+      <tr><td>${esc(a.tanggal || '-')}</td><td>${esc(String(a.jam_bayar || '-').slice(0, 5))}</td><td>${esc(a.nama)}</td><td>${esc(formatRibuan(a.nominal))}</td><td>${esc(a.metode)}</td><td style="white-space:normal;">${esc(a.keterangan)}</td><td>${waktu(a.created_at)}</td><td>${esc(nama(a.oleh))}</td></tr></table></div>
+      ${a.balasan.map((b, i) => `<div style="margin-top:6px;"><b>${esc(nama(b.oleh))}</b> (${waktu(b.waktu)}): ${esc(b.teks)} ${b.berkas ? `<button type="button" class="mini-link-btn" data-lihat="${a.id}:${i}">📎 ${esc(b.namaBerkas)}</button>` : ''}</div>`).join('')}
+      ${a.selesai_pada ? '<small>Terhapus otomatis 3 hari setelah selesai.</small>' : `<textarea data-teks="${a.id}" rows="2" style="width:100%;margin-top:6px;" placeholder="Tulis jawaban"></textarea>
+      <input type="file" data-berkas="${a.id}" accept="image/*,application/pdf">
+      <div class="actions" style="margin-top:6px;"><button type="button" class="primary btn-sm" data-jawab="${a.id}">Jawab</button>${a.oleh === currentUserEmail ? `<button type="button" class="secondary btn-sm" data-ubah="${a.id}">Edit</button><button type="button" class="secondary btn-sm" data-selesai="${a.id}">Jawaban sesuai, selesai</button>` : ''}</div>`}
+    </div>`).join('') || '<p>Belum ada pengaduan.</p>';
+  }
+  $('adKirim').addEventListener('click', e => sekaliSaja(async () => {
+    const isi = { tanggal: $('adTanggal').value || null, jam_bayar: $('adJam').value || null, nama: $('adNama').value.trim(), nominal: Number($('adNominal').value.replace(/\D/g, '')) || 0, metode: $('adMetode').value.trim(), keterangan: $('adKet').value.trim(), tim: $('adTim').value, kendala: $('adKendala').checked };
+    if (!isi.nama && !isi.keterangan) return showToast('warn', 'Isi nama atau keterangan.', 3000);
+    const { error } = editId ? await db.from('pengaduan').update(isi).eq('id', editId) : await db.from('pengaduan').insert([{ ...isi, oleh: currentUserEmail }]);
+    if (error) return showToast('error', error.message, 5000);
+    editId = null; ['adTanggal', 'adJam', 'adNama', 'adNominal', 'adMetode', 'adKet'].forEach(i => { $(i).value = ''; }); $('adKendala').checked = false; $('formAduan').open = false; await muatAduan();
+  }));
+  $('daftarAduan').addEventListener('click', e => {
+    const d = e.target.dataset;
+    if (d.lihat) { const [id, i] = d.lihat.split(':').map(Number), tab = window.open(); db.storage.from('lampiran').createSignedUrl(aduan.find(a => a.id === id).balasan[i].berkas, 300).then(({ data }) => { if (data) tab.location = data.signedUrl; else tab.close(); }); }
+    if (d.ubah) { const a = aduan.find(x => x.id === Number(d.ubah)); editId = a.id; [['adTanggal', a.tanggal], ['adJam', a.jam_bayar], ['adNama', a.nama], ['adNominal', a.nominal], ['adMetode', a.metode], ['adKet', a.keterangan], ['adTim', a.tim]].forEach(([i, v]) => { $(i).value = v ?? ''; }); $('adKendala').checked = a.kendala; $('formAduan').open = true; $('formAduan').scrollIntoView(); }
+    if (d.selesai) sekaliSaja(async () => { const { error } = await db.from('pengaduan').update({ selesai_pada: kini() }).eq('id', Number(d.selesai)); if (error) showToast('error', error.message, 4000); await muatAduan(); });
+    if (d.jawab) sekaliSaja(async () => {
+      const t = document.querySelector(`[data-teks="${d.jawab}"]`), f = document.querySelector(`[data-berkas="${d.jawab}"]`), file = f.files[0];
+      if (!t.value.trim() && !file) return showToast('warn', 'Isi jawaban atau pilih berkas.', 3000);
+      const balasan = { oleh: currentUserEmail, waktu: kini(), teks: t.value.trim() };
+      if (file) {
+        if (file.size > 2097152) return showToast('error', 'Berkas maksimal 2 MB.', 3000);
+        balasan.berkas = `${d.jawab}/${Date.now()}.${file.name.split('.').pop().replace(/\W/g, '')}`; balasan.namaBerkas = file.name;
+        const up = await db.storage.from('lampiran').upload(balasan.berkas, file); if (up.error) return showToast('error', up.error.message, 5000);
+      }
+      const { error } = await db.rpc('tambah_balasan', { p_id: Number(d.jawab), p_balasan: balasan });
+      if (error) return showToast('error', error.message, 5000);
+      t.value = ''; f.value = ''; await muatAduan();
+    });
+  });
+  $('fabChat').addEventListener('click', () => { $('chatModal').classList.remove('hidden'); muatAduan(); });
+
+  // MULAI / BERHENTI mengikuti status login, serta status online
+  setInterval(() => {
+    ['fabChat', 'fabDept'].forEach(i => $(i).classList.toggle('hidden', !booted));
+    $('impBtn')?.closest('.aksi-menu')?.parentElement.classList.toggle('hidden', currentNav === 'dp_penjualan');
+    if (booted && !kanal.length) {
+      const hadir = db.channel('online', { config: { presence: { key: currentUserEmail } } });
+      hadir.on('presence', { event: 'sync' }, () => { $('onlineList').innerHTML = '🟢 Online: <b>' + Object.keys(hadir.presenceState()).map(x => esc(nama(x))).join(', ') + '</b>'; })
+        .subscribe(s => { if (s === 'SUBSCRIBED') hadir.track({ sejak: kini() }); });
+      kanal = [hadir, db.channel('aduan').on('postgres_changes', { event: '*', schema: 'public', table: 'pengaduan' }, () => muatAduan()).subscribe()];
+      muatAduan();
+    } else if (!booted && kanal.length) {
+      kanal.forEach(k => db.removeChannel(k)); kanal = []; ['chatModal', 'deptModal'].forEach(i => $(i).classList.add('hidden'));
+    }
+  }, 2000);
+})();
+</script>
 </body>
 </html>
