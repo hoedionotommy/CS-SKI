@@ -549,6 +549,7 @@
           <div class="card dash-hero">
             <div class="dash-filter-bar">
               <div class="dash-filter-item"><label>Brand</label><select id="dashBrandFilter"><option value="">Semua Brand</option><option value="Dokter Spesial (DS)">Dokter Spesial (DS)</option><option value="Dokter Dentist (DD)">Dokter Dentist (DD)</option><option value="Global Pain Academy (GPA)">Global Pain Academy (GPA)</option><option value="KI (Klinik Ilmiah)">KI (Klinik Ilmiah)</option></select></div>
+              <div class="dash-filter-item"><label>Kegiatan</label><select id="dashKegiatanFilter" style="max-width:320px;"><option value="">Semua Kegiatan</option></select></div>
               <div class="dash-filter-item"><label>Dari Tanggal</label><input id="dashStartDate" type="date" /></div>
               <div class="dash-filter-item"><label>Sampai Tanggal</label><input id="dashEndDate" type="date" /></div>
               <button id="dashResetFilterBtn" class="secondary btn-sm" type="button">Reset</button>
@@ -805,6 +806,13 @@
                   <th class="val-grp-pel">Pelanggan</th>
                   <th class="val-grp-pel">WA</th>
                   <th class="val-grp-pel">Email</th>
+                  <th class="val-grp-pel">NIK</th>
+                  <th class="val-grp-pel">JK (L/P)</th>
+                  <th class="val-grp-pel">Usia</th>
+                  <th class="val-grp-pel">Kota Domisili</th>
+                  <th class="val-grp-pel">Asal Instansi</th>
+                  <th class="val-grp-pel">Profesi</th>
+                  <th class="val-grp-pel">Spesialis</th>
                   <th class="val-grp-trx">Tanggal</th>
                   <th class="val-grp-trx">Jam</th>
                   <th class="val-grp-trx">Jenis Kegiatan</th>
@@ -1971,7 +1979,13 @@
 
     function renderDashboard() {
       const brand = document.getElementById('dashBrandFilter').value, startDate = document.getElementById('dashStartDate').value || startOfMonthJakarta(), endDate = document.getElementById('dashEndDate').value || todayJakarta();
-      const filteredTrx = transaksiList.filter(t => { const w = webinarMapById.get(String(t.webinar_id)); if (brand && (w?.brand || '') !== brand) return false; const dt = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
+      const pilihKeg = document.getElementById('dashKegiatanFilter');
+      const daftarKeg = webinarList.filter(w => !brand || w.brand === brand);
+      const keg = daftarKeg.some(w => String(w.id) === pilihKeg.value) ? pilihKeg.value : '';
+      pilihKeg.innerHTML = '<option value="">Semua Kegiatan</option>' + daftarKeg.map(w => `<option value="${w.id}">${escapeHtml(w.nama_webinar)}</option>`).join('');
+      pilihKeg.value = keg;
+      const cocok = t => (!brand || (webinarMapById.get(String(t?.webinar_id))?.brand || '') === brand) && (!keg || String(t?.webinar_id) === keg);
+      const filteredTrx = transaksiList.filter(t => { if (!cocok(t)) return false; const dt = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       let tag = 0, byr = 0, sisa = 0;
       const daySalesMap = new Map();
       filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => {
@@ -2034,15 +2048,16 @@
       const webAgg = new Map(); filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => { const w = webinarMapById.get(String(t.webinar_id)); const k = String(t.webinar_id); const cur = webAgg.get(k) || { name: formatWebinarLabel(w), total: 0 }; cur.total += Number(t.total_tagihan || 0); webAgg.set(k, cur); });
       const topWeb = Array.from(webAgg.values()).sort((a, b) => b.total - a.total).slice(0, 5), maxW = Math.max(1, ...topWeb.map(x => x.total));
       document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
-      const pays = getActivePembayaranList().filter(p => { const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
+      const trxById = new Map(transaksiList.map(t => [t.id, t]));
+      const pays = getActivePembayaranList().filter(p => { if ((brand || keg) && !cocok(trxById.get(p.transaksi_id))) return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       const pmAgg = new Map(); pays.forEach(p => { const k = `${p.metode_pembayaran || 'Lainnya'} → ${p.rekening_tujuan || 'belum diisi'}`; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
       document.getElementById('paymentMethodMount').innerHTML = Array.from(pmAgg.entries()).map(([k, v]) => `<div class="breakdown-row"><span>${escapeHtml(k)}</span><b>Rp ${formatRibuan(v)}</b></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
       const rekAgg = new Map(); pays.forEach(p => { if (p.rekening_tujuan) rekAgg.set(p.rekening_tujuan, (rekAgg.get(p.rekening_tujuan) || 0) + Number(p.nominal || 0)); });
       document.getElementById('paymentMethodMount').insertAdjacentHTML('beforeend', Array.from(rekAgg).map(([k, v]) => `<div class="breakdown-row"><span><b>Total masuk ${escapeHtml(k)}</b></span><b>Rp ${formatRibuan(v)}</b></div>`).join(''));
       document.getElementById('recentActivityMount').innerHTML = pays.slice(0, 5).map(p => `<div class="activity-item"><span><b>${escapeHtml(pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa)}</b> · Rp ${formatRibuan(p.nominal)}</span><small>${escapeHtml(formatDateId(p.tanggal_bayar))}</small></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
     }
-    ['dashBrandFilter', 'dashStartDate', 'dashEndDate'].forEach(id => document.getElementById(id).addEventListener('change', renderDashboard));
-    document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
+    ['dashBrandFilter', 'dashKegiatanFilter', 'dashStartDate', 'dashEndDate'].forEach(id => document.getElementById(id).addEventListener('change', renderDashboard));
+    document.getElementById('dashResetFilterBtn').addEventListener('click', () => { document.getElementById('dashBrandFilter').value = ''; document.getElementById('dashKegiatanFilter').value = ''; document.getElementById('dashStartDate').value = startOfMonthJakarta(); document.getElementById('dashEndDate').value = todayJakarta(); renderDashboard(); });
 
     // NAV & TABLE
     const PAGE_SIZES = [5, 10, 20, 50, 100];
@@ -2422,7 +2437,8 @@
     }
     function parseAutoBlocks(rawText, defaultJenis) {
       const pkgMode = document.getElementById('autoPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(pkgMode);
-      return splitBlocksAuto(rawText).map((blk, idx) => {
+      return splitBlocksAuto(rawText).map((asli, idx) => {
+        const blk = asli.replace(/:[ \t]*\n\s*(?=(?!terima|punya|syarat|\()[^\n:]+(?:\n|$))/gi, ': ');
         const getVal = pats => { for (const re of pats) { const m = blk.match(re); if (m && m[1]) return m[1].trim(); } return ''; };
         const nik = getVal([/\bNIK\s*[:=-][ \t]*([^\n]+)/i]).replace(/\D/g, ''), nikInfo = parseNikInfo(nik);
         const header = blk.split('\n').find(l => HEADER_AUTO.test(l)) || '';
@@ -2473,6 +2489,13 @@
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="nama" data-i="${i}" value="${escapeHtml(r.nama)}" placeholder="Nama" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="wa" data-i="${i}" value="${escapeHtml(r.wa)}" placeholder="628..." /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="email" data-i="${i}" value="${escapeHtml(r.email)}" placeholder="email@..." /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="nik" data-i="${i}" value="${escapeHtml(String(r.nik ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="jk" data-i="${i}" value="${escapeHtml(String(r.jk ?? ''))}" style="min-width:60px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="usia" data-i="${i}" value="${escapeHtml(String(r.usia ?? ''))}" style="min-width:60px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="kota" data-i="${i}" value="${escapeHtml(String(r.kota ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="instansi" data-i="${i}" value="${escapeHtml(String(r.instansi ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="profesi" data-i="${i}" value="${escapeHtml(String(r.profesi ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="spesialis" data-i="${i}" value="${escapeHtml(String(r.spesialis ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-trx"><input type="date" class="mini-inp" data-ap-f="tanggal" data-i="${i}" value="${escapeHtml(r.tanggal)}" /></td>
           <td class="val-col-trx"><input type="time" step="1" class="mini-inp" data-ap-f="jam" data-i="${i}" value="${escapeHtml(r.jam)}" /></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="jenisKegiatan" data-i="${i}"><option value="">-- Jenis --</option>${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${r.jenisKegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-jenis="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-jenis="${i}">✎</button></div></td>
@@ -2540,6 +2563,19 @@
           // Pelanggan lama tetap memakai nomor yang sudah tersimpan
           let waKey = existing?.nomor_wa || r.wa || `EMAIL:${String(r.email || '').toLowerCase()}`;
           const pPayload = { nomor_wa: waKey, nama_lengkap_gelar: r.nama, email_plataran: r.email || existing?.email_plataran || null, nik: r.nik || existing?.nik || null, kota_domisili: normalizeKotaDomisili(r.kota || existing?.kota_domisili || ''), asal_instansi: r.instansi || existing?.asal_instansi || '', label_profesi: r.profesi || existing?.label_profesi || 'Umum', jenis_kelamin: r.jk || existing?.jenis_kelamin || null, usia: r.usia ?? existing?.usia ?? null, dicatat_oleh: currentUserEmail };
+          const nikBersih = String(pPayload.nik || '').replace(/\D/g, '');
+          pPayload.nik = nikBersih.length === 16 ? nikBersih : (existing?.nik || null);
+          if (pPayload.email_plataran && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(pPayload.email_plataran)) pPayload.email_plataran = existing?.email_plataran || null;
+          pPayload.jenis_kelamin = ['L', 'P'].includes(String(pPayload.jenis_kelamin || '').toUpperCase()) ? String(pPayload.jenis_kelamin).toUpperCase() : null;
+          pPayload.usia = parseInt(pPayload.usia, 10) || null;
+          pPayload.spesialis = r.spesialis || existing?.spesialis || null;
+          pPayload.jurusan_bidang_ilmu = r.spesialis || existing?.jurusan_bidang_ilmu || null;
+          if (nikBersih.length === 16) {
+            const hari = Number(nikBersih.slice(6, 8)) % 40, bulan = Number(nikBersih.slice(8, 10)), yy = Number(nikBersih.slice(10, 12));
+            const tahun = (yy > Number(todayJakarta().slice(2, 4)) ? 1900 : 2000) + yy;
+            const d = new Date(Date.UTC(tahun, bulan - 1, hari));
+            if (hari && d.getUTCMonth() === bulan - 1) pPayload.tanggal_lahir = d.toISOString().slice(0, 10);
+          }
           const { data: pel, error: cErr } = existing
             ? await db.from('pelanggan').update(pPayload).eq('id', existing.id).select('*').single()
             : await db.from('pelanggan').insert([pPayload]).select('*').single();
