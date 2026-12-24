@@ -541,7 +541,13 @@
         </div>
         <button class="nav-btn" data-nav="pelanggan" type="button"><span>👥 Pelanggan</span></button>
         <button class="nav-btn" data-nav="webinar" type="button"><span>🎓 Kegiatan</span></button>
-        <button class="nav-btn" id="fabDept" type="button"><span>🏢 Departemen</span></button>
+        <div class="nav-group">
+          <button class="nav-btn" type="button" onclick="this.parentElement.classList.toggle('open')"><span>🏢 Departemen</span><span>▾</span></button>
+          <div class="nav-submenu">
+            <button class="sub-nav-btn" data-dept="sudah_accurate" type="button">🧮 Finance</button>
+            <button class="sub-nav-btn" data-dept="masuk_grup" type="button">💬 CS</button>
+          </div>
+        </div>
       <button class="nav-btn" id="btnPengaturan" type="button"><span>⚙️ Pengaturan</span></button>
       </nav>
       <div class="sidebar-footer">
@@ -3514,7 +3520,7 @@
     await refreshAllCaches(); gambarDept();
   });
   ['deptPilih', 'deptBelum', 'deptCari'].forEach(i => $(i).addEventListener('input', gambarDept));
-  $('fabDept').addEventListener('click', async () => { $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); });
+  document.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', async () => { $('deptPilih').value = b.dataset.dept; $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); }));
 
   // STATUS ONLINE, mengikuti status login
   let kanal = null;
