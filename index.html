@@ -429,6 +429,9 @@
       <div style="margin-bottom:12px;"><label for="ttdFile">Gambar tanda tangan (PNG / JPG)</label><input id="ttdFile" type="file" accept="image/png,image/jpeg" /></div>
       <div style="background:#fff;border:1px dashed #94a3b8;border-radius:8px;min-height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:12px;"><img id="ttdPratinjau" alt="Pratinjau tanda tangan" style="max-height:80px;max-width:100%;" class="hidden" /></div>
       <div class="actions" style="justify-content:flex-end;"><button type="button" id="ttdHapusBtn" class="secondary">Hapus gambar</button><button type="button" id="ttdSimpanBtn" class="primary">Simpan</button></div>
+      <div style="margin-top:16px;border-top:1px solid #cbd5e1;padding-top:10px;font-size:13px;"><b>Pemakaian paket gratis</b><div id="infoPakai" style="margin:6px 0;">Memuat...</div>
+        <div>Batas Supabase gratis: database 500 MB, egress 5 GB per bulan, proyek dijeda setelah 1 minggu tidak aktif.</div>
+        <div><a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener">Cek pemakaian Supabase</a> · <a href="https://vercel.com/dashboard" target="_blank" rel="noopener">Cek pemakaian Vercel</a></div></div>
     </div>
   </div>
 
@@ -1923,6 +1926,15 @@
       const { data, error } = await db.from('pengaturan').select('nilai').eq('kunci', 'ttd_finance').maybeSingle();
       if (!error && data?.nilai) ttdFinance = { nama: data.nilai.nama || '', gambar: data.nilai.gambar || '' };
     }
+    async function muatPemakaian() {
+      const el = document.getElementById('infoPakai'); el.textContent = 'Memuat...';
+      const { data, error } = await db.rpc('info_pemakaian');
+      if (error || !data) { el.textContent = 'Belum tersedia. Jalankan SQL info_pemakaian di Supabase.'; return; }
+      const mb = data.ukuran / 1048576, persen = Math.min(100, mb / 500 * 100), warna = persen >= 80 ? '#dc2626' : (persen >= 60 ? '#d97706' : '#16a34a');
+      el.innerHTML = `Database: <b>${mb.toFixed(1)} MB dari 500 MB (${persen.toFixed(0)}%)</b>
+        <div style="height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin:4px 0;"><div style="height:100%;width:${persen}%;background:${warna};"></div></div>
+        Akun terdaftar: <b>${Number(data.akun)}</b>${persen >= 80 ? '<div style="color:#dc2626;font-weight:700;">Database hampir penuh. Unduh cadangan dan pertimbangkan upgrade.</div>' : ''}`;
+    }
     function tampilPratinjauTtd() { const img = document.getElementById('ttdPratinjau'); img.classList.toggle('hidden', !ttdDraf); if (ttdDraf) img.src = ttdDraf; }
     document.getElementById('btnPengaturan').addEventListener('click', async () => {
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
@@ -1931,6 +1943,7 @@
       document.getElementById('ttdNama').value = ttdFinance.nama; document.getElementById('ttdFile').value = '';
       ttdDraf = ttdFinance.gambar; tampilPratinjauTtd();
       document.getElementById('settingsModal').classList.remove('hidden');
+      muatPemakaian().catch(e => console.error(e));
     });
     document.getElementById('ttdTutupBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
     document.getElementById('ttdHapusBtn').addEventListener('click', () => { ttdDraf = ''; document.getElementById('ttdFile').value = ''; tampilPratinjauTtd(); });
