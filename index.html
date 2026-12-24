@@ -344,6 +344,9 @@
     #appView .table-wrap:has(> #mainDataTable) { overflow:auto; max-height:calc(100vh - 190px); }
     #mainDataTable thead th { position:sticky; top:0; z-index:3; }
     @media (min-width:901px) { body.menu-sembunyi { --sidebar-w:0px; } body.menu-sembunyi #sidebar { display:none !important; } body.menu-sembunyi #appView, body.menu-sembunyi .app-shell, body.menu-sembunyi .layout { grid-template-columns:minmax(0,1fr) !important; } body.menu-sembunyi main { margin-left:0 !important; } }
+    #menuToggleBtn { position:fixed; left:var(--sidebar-w, 260px); top:50%; z-index:30; width:20px; height:56px; padding:0; border:0; border-radius:0 10px 10px 0; background:#1f3f8f; color:#fff; font-size:18px; cursor:pointer; }
+    body.menu-sembunyi #menuToggleBtn { left:0; }
+    @media (max-width:900px) { #menuToggleBtn { display:none; } }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -538,7 +541,8 @@
         </div>
         <button class="nav-btn" data-nav="pelanggan" type="button"><span>👥 Pelanggan</span></button>
         <button class="nav-btn" data-nav="webinar" type="button"><span>🎓 Kegiatan</span></button>
-        <button class="nav-btn" id="btnPengaturan" type="button"><span>⚙️ Pengaturan</span></button>
+        <button class="nav-btn" id="fabDept" type="button"><span>🏢 Departemen</span></button>
+      <button class="nav-btn" id="btnPengaturan" type="button"><span>⚙️ Pengaturan</span></button>
       </nav>
       <div class="sidebar-footer">
         <button type="button" class="theme-btn" data-theme-toggle></button>
@@ -1068,7 +1072,8 @@
     let tandaiKotor = () => {};
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: (url, opt) => {
       const ubah = String(url).includes('/rest/v1/') && opt?.method && !['GET', 'HEAD'].includes(opt.method);
-      return fetch(url, opt).finally(() => { if (ubah) { muatTerakhir = 0; tulisTerakhir = Date.now(); tandaiKotor(String(url).split('/rest/v1/')[1].split('?')[0]); } });
+      const batas = String(url).includes('/rest/v1/') && !opt?.signal && AbortSignal.timeout ? { ...opt, signal: AbortSignal.timeout(20000) } : opt;
+      return fetch(url, batas).finally(() => { if (ubah) { muatTerakhir = 0; tulisTerakhir = Date.now(); tandaiKotor(String(url).split('/rest/v1/')[1].split('?')[0]); } });
     } } });
 
     function loadScriptFallback(urls) {
@@ -1592,12 +1597,23 @@
     document.getElementById('tabRegisterBtn').addEventListener('click', () => setAuthMode('register'));
     forgotPasswordLinkEl.addEventListener('click', () => setAuthMode('forgot'));
 
+    async function muatAwal(menu) {
+      document.getElementById('gagalMuat')?.remove();
+      for (let coba = 1; coba <= 3 && booted; coba++) {
+        try { await navigateTo(menu); return; }
+        catch (e) { console.error('Gagal memuat data', e); muatTerakhir = 0; if (coba < 3) await new Promise(ok => setTimeout(ok, coba * 1500)); }
+      }
+      if (!booted) return;
+      document.body.insertAdjacentHTML('beforeend', '<div id="gagalMuat" style="position:fixed;left:12px;right:12px;bottom:12px;z-index:90;background:#b91c1c;color:#fff;padding:12px;border-radius:10px;text-align:center;">Data gagal dimuat. Periksa internet. <button type="button" id="cobaLagiBtn">Coba lagi</button></div>');
+      document.getElementById('cobaLagiBtn').addEventListener('click', () => muatAwal(menu));
+    }
     async function enterAppWithSession(session) {
       if (!session?.user) {
         setLoginAlert('Server belum memberikan sesi login. Silakan coba kembali.');
         return;
       }
       if (sudahKedaluwarsa()) return keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.');
+      if (booted) return;
       currentUserEmail = session.user.email || 'user';
       document.getElementById('userEmailPill').textContent = currentUserEmail;
       document.getElementById('loginView').classList.add('hidden');
@@ -1608,7 +1624,7 @@
       pantauPerubahan();
       muatTtd().catch(e => console.error(e));
       let menuAkhir = ''; try { menuAkhir = sessionStorage.getItem('sk_nav') || ''; } catch (e) {}
-      await navigateTo(menuAkhir || currentNav || 'dashboard');
+      await muatAwal(menuAkhir || currentNav || 'dashboard');
     }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1786,7 +1802,8 @@
     };
     // SALINAN DI PERANGKAT (IndexedDB): setelah unduhan pertama, hanya perubahan yang diambil
     const bukaSimpanan = () => new Promise((ok, gagal) => { const r = indexedDB.open('sk_data', 1); r.onupgradeneeded = () => r.result.createObjectStore('tabel'); r.onsuccess = () => ok(r.result); r.onerror = () => gagal(r.error); });
-    async function simpanan(mode, fn) {
+    function simpanan(mode, fn) { return Promise.race([simpananAsli(mode, fn), new Promise(ok => setTimeout(() => ok(null), 3000))]); }
+    async function simpananAsli(mode, fn) {
       try { const d = await bukaSimpanan(); return await new Promise((ok, gagal) => { const tx = d.transaction('tabel', mode), r = fn(tx.objectStore('tabel')); tx.oncomplete = () => { d.close(); ok(r.result); }; tx.onerror = () => { d.close(); gagal(tx.error); }; }); }
       catch (e) { return null; }
     }
@@ -2267,10 +2284,12 @@
     function pasangAlat() {
       const wrap = document.getElementById('mainDataTable').closest('.table-wrap');
       wrap.insertAdjacentHTML('beforebegin', `<div class="actions" style="margin-bottom:8px;align-items:center;flex-wrap:wrap;">
-        <button type="button" class="secondary btn-sm" id="menuToggleBtn">⇔ Menu</button><button type="button" class="secondary btn-sm" data-zoom="-0.1">A−</button><button type="button" class="secondary btn-sm" data-zoom="0.1">A+</button>
+        <button type="button" id="menuToggleBtn" title="Sembunyikan / tampilkan menu">‹</button><button type="button" class="secondary btn-sm" data-zoom="-0.1">A−</button><button type="button" class="secondary btn-sm" data-zoom="0.1">A+</button>
         <button type="button" class="secondary btn-sm" id="pilihSemuaBtn">Pilih semua</button>
         <small id="totalData" style="color:var(--muted);font-weight:700;"></small>
         <span id="barMassal" class="hidden"><b id="jmlPilih"></b> <button type="button" class="btn-sm btn-del" id="hapusMassalBtn">Hapus</button> <button type="button" class="btn-doc btn-sm" id="dokMassalBtn">Unduh dokumen (PDF)</button></span></div>`);
+      const tepi = document.getElementById('menuToggleBtn'); document.getElementById('appView').appendChild(tepi);
+      tepi.addEventListener('click', () => setTimeout(() => { tepi.textContent = document.body.classList.contains('menu-sembunyi') ? '›' : '‹'; }, 0));
       let zoom = 1; try { zoom = Number(localStorage.getItem('sk_zoom')) || 1; } catch (e) {}
       const tabel = document.getElementById('mainDataTable'); tabel.style.zoom = zoom;
       document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => { zoom = Math.min(1.6, Math.max(0.6, zoom + Number(b.dataset.zoom))); tabel.style.zoom = zoom; try { localStorage.setItem('sk_zoom', zoom); } catch (e) {} }));
@@ -3466,37 +3485,17 @@
     attachCustomerAutocomplete(document.getElementById('refundCustomerSearch'), document.getElementById('refundCustomerSuggest'), p => { document.getElementById('refundCustomerWa').value = normalizeWa(p.nomor_wa); document.getElementById('refundCustomerSearch').value = `${p.nama_lengkap_gelar} (${p.nomor_wa})`; populateRefundTrxSelect(); }, true);
   </script>
 <script>
-// ===== DEPARTEMEN, PENGADUAN INTERNAL, DAN STATUS ONLINE =====
+// ===== DEPARTEMEN DAN STATUS ONLINE =====
 (() => {
   const esc = s => escapeHtml(String(s ?? '')), $ = id => document.getElementById(id);
-  const kini = () => new Date().toISOString(), waktu = t => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
   const nama = e => String(e || '-').split('@')[0];
   document.body.insertAdjacentHTML('beforeend', `
-  <style>
-    .fab{position:fixed;right:16px;z-index:40;border-radius:999px;padding:12px 16px;border:0;color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}
-    .fab b{background:#dc2626;border-radius:999px;padding:1px 8px;margin-left:6px}
-    .kartu{border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px}
-    .kartu.kendala{border:2px solid #dc2626}
-    .isian{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px}
-  </style>
-  <button type="button" id="fabChat" class="fab hidden" style="bottom:16px;background:#1f3f8f;">💬 Pengaduan <b id="chatBadge" class="hidden"></b></button>
-  <button type="button" id="fabDept" class="fab hidden" style="bottom:72px;background:#0f766e;">🏢 Departemen</button>
   <div id="deptModal" class="modal-backdrop hidden"><div class="modal-card" style="max-width:1000px;width:96%;">
     <div class="modal-header"><h3>Departemen</h3><button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button></div>
+    <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
     <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><select id="deptPilih" style="width:auto;"><option value="sudah_accurate">Finance: sudah diinput Accurate</option><option value="masuk_grup">CS: sudah dimasukkan grup WA</option></select>
       <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="deptBelum" checked style="width:auto;">Hanya yang belum</label><input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;"></div>
-    <div id="deptIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>
-  <div id="chatModal" class="modal-backdrop hidden"><div class="modal-card" style="max-width:720px;width:96%;max-height:90vh;overflow:auto;">
-    <div class="modal-header"><h3>Pengaduan Internal</h3><button type="button" class="secondary btn-sm" data-tutup="chatModal">Tutup</button></div>
-    <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
-    <details id="formAduan" class="kartu"><summary><b>+ Buat / edit pengaduan</b></summary>
-      <div class="isian" style="margin-top:8px;">
-        <label>Tanggal<input type="date" id="adTanggal"></label><label>Jam bayar<input type="time" id="adJam"></label><label>Nama<input id="adNama"></label>
-        <label>Nominal<input id="adNominal" inputmode="numeric"></label><label>Metode bayar<input id="adMetode"></label><label>Untuk tim<select id="adTim"><option>Finance</option><option>CS</option><option>Semua</option></select></label></div>
-      <label>Keterangan<textarea id="adKet" rows="3" style="width:100%;"></textarea></label>
-      <label style="display:flex;gap:6px;align-items:center;margin:6px 0;"><input type="checkbox" id="adKendala" style="width:auto;">⚠️ Ada kendala</label>
-      <button type="button" class="primary btn-sm" id="adKirim">Kirim</button></details>
-    <div id="daftarAduan"></div></div></div>`);
+    <div id="deptIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
   document.querySelectorAll('[data-tutup]').forEach(b => b.addEventListener('click', () => $(b.dataset.tutup).classList.add('hidden')));
 
   // DEPARTEMEN
@@ -3515,76 +3514,18 @@
     await refreshAllCaches(); gambarDept();
   });
   ['deptPilih', 'deptBelum', 'deptCari'].forEach(i => $(i).addEventListener('input', gambarDept));
-  $('fabDept').addEventListener('click', async () => { $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); });
+  $('fabDept').addEventListener('click', async () => { $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); });
 
-  // PENGADUAN
-  let aduan = [], editId = null, kanal = [];
-  async function muatAduan() {
-    const { data, error } = await db.from('pengaduan').select('*').order('id', { ascending: false }).limit(200);
-    if (error) { $('daftarAduan').textContent = 'Pengaduan belum aktif. Jalankan SQL pengaduan di Supabase.'; return; }
-    const basi = data.filter(a => a.selesai_pada && Date.now() - Date.parse(a.selesai_pada) > 3 * 86400000);
-    if (basi.length) {
-      const berkas = basi.flatMap(a => a.balasan.map(b => b.berkas).filter(Boolean));
-      if (berkas.length) await db.storage.from('lampiran').remove(berkas);
-      await db.from('pengaduan').delete().in('id', basi.map(a => a.id));
-    }
-    aduan = data.filter(a => !basi.includes(a));
-    const belum = aduan.filter(a => !a.selesai_pada && !a.balasan.length).length;
-    $('chatBadge').textContent = belum; $('chatBadge').classList.toggle('hidden', !belum);
-    // jangan menimpa balasan yang sedang diketik
-    if (![...document.querySelectorAll('#daftarAduan textarea, #daftarAduan input[type=file]')].some(x => x.value)) gambarAduan();
-  }
-  function gambarAduan() {
-    $('daftarAduan').innerHTML = aduan.map(a => `<div class="kartu ${a.kendala && !a.selesai_pada ? 'kendala' : ''}">
-      <b>${a.selesai_pada ? '✅ Selesai' : (a.balasan.length ? '💬 Dijawab' : '🔴 Belum dijawab')}${a.kendala ? ' · ⚠️ Kendala' : ''}</b> · untuk ${esc(a.tim)}
-      <div style="overflow:auto;"><table class="grid-excel"><tr><th>Tanggal</th><th>Jam bayar</th><th>Nama</th><th>Nominal</th><th>Metode</th><th>Keterangan</th><th>Diajukan</th><th>Oleh</th></tr>
-      <tr><td>${esc(a.tanggal || '-')}</td><td>${esc(String(a.jam_bayar || '-').slice(0, 5))}</td><td>${esc(a.nama)}</td><td>${esc(formatRibuan(a.nominal))}</td><td>${esc(a.metode)}</td><td style="white-space:normal;">${esc(a.keterangan)}</td><td>${waktu(a.created_at)}</td><td>${esc(nama(a.oleh))}</td></tr></table></div>
-      ${a.balasan.map((b, i) => `<div style="margin-top:6px;"><b>${esc(nama(b.oleh))}</b> (${waktu(b.waktu)}): ${esc(b.teks)} ${b.berkas ? `<button type="button" class="mini-link-btn" data-lihat="${a.id}:${i}">📎 ${esc(b.namaBerkas)}</button>` : ''}</div>`).join('')}
-      ${a.selesai_pada ? '<small>Terhapus otomatis 3 hari setelah selesai.</small>' : `<textarea data-teks="${a.id}" rows="2" style="width:100%;margin-top:6px;" placeholder="Tulis jawaban"></textarea>
-      <input type="file" data-berkas="${a.id}" accept="image/*,application/pdf">
-      <div class="actions" style="margin-top:6px;"><button type="button" class="primary btn-sm" data-jawab="${a.id}">Jawab</button>${a.oleh === currentUserEmail ? `<button type="button" class="secondary btn-sm" data-ubah="${a.id}">Edit</button><button type="button" class="secondary btn-sm" data-selesai="${a.id}">Jawaban sesuai, selesai</button>` : ''}</div>`}
-    </div>`).join('') || '<p>Belum ada pengaduan.</p>';
-  }
-  $('adKirim').addEventListener('click', e => sekaliSaja(async () => {
-    const isi = { tanggal: $('adTanggal').value || null, jam_bayar: $('adJam').value || null, nama: $('adNama').value.trim(), nominal: Number($('adNominal').value.replace(/\D/g, '')) || 0, metode: $('adMetode').value.trim(), keterangan: $('adKet').value.trim(), tim: $('adTim').value, kendala: $('adKendala').checked };
-    if (!isi.nama && !isi.keterangan) return showToast('warn', 'Isi nama atau keterangan.', 3000);
-    const { error } = editId ? await db.from('pengaduan').update(isi).eq('id', editId) : await db.from('pengaduan').insert([{ ...isi, oleh: currentUserEmail }]);
-    if (error) return showToast('error', error.message, 5000);
-    editId = null; ['adTanggal', 'adJam', 'adNama', 'adNominal', 'adMetode', 'adKet'].forEach(i => { $(i).value = ''; }); $('adKendala').checked = false; $('formAduan').open = false; await muatAduan();
-  }));
-  $('daftarAduan').addEventListener('click', e => {
-    const d = e.target.dataset;
-    if (d.lihat) { const [id, i] = d.lihat.split(':').map(Number), tab = window.open(); db.storage.from('lampiran').createSignedUrl(aduan.find(a => a.id === id).balasan[i].berkas, 300).then(({ data }) => { if (data) tab.location = data.signedUrl; else tab.close(); }); }
-    if (d.ubah) { const a = aduan.find(x => x.id === Number(d.ubah)); editId = a.id; [['adTanggal', a.tanggal], ['adJam', a.jam_bayar], ['adNama', a.nama], ['adNominal', a.nominal], ['adMetode', a.metode], ['adKet', a.keterangan], ['adTim', a.tim]].forEach(([i, v]) => { $(i).value = v ?? ''; }); $('adKendala').checked = a.kendala; $('formAduan').open = true; $('formAduan').scrollIntoView(); }
-    if (d.selesai) sekaliSaja(async () => { const { error } = await db.from('pengaduan').update({ selesai_pada: kini() }).eq('id', Number(d.selesai)); if (error) showToast('error', error.message, 4000); await muatAduan(); });
-    if (d.jawab) sekaliSaja(async () => {
-      const t = document.querySelector(`[data-teks="${d.jawab}"]`), f = document.querySelector(`[data-berkas="${d.jawab}"]`), file = f.files[0];
-      if (!t.value.trim() && !file) return showToast('warn', 'Isi jawaban atau pilih berkas.', 3000);
-      const balasan = { oleh: currentUserEmail, waktu: kini(), teks: t.value.trim() };
-      if (file) {
-        if (file.size > 2097152) return showToast('error', 'Berkas maksimal 2 MB.', 3000);
-        balasan.berkas = `${d.jawab}/${Date.now()}.${file.name.split('.').pop().replace(/\W/g, '')}`; balasan.namaBerkas = file.name;
-        const up = await db.storage.from('lampiran').upload(balasan.berkas, file); if (up.error) return showToast('error', up.error.message, 5000);
-      }
-      const { error } = await db.rpc('tambah_balasan', { p_id: Number(d.jawab), p_balasan: balasan });
-      if (error) return showToast('error', error.message, 5000);
-      t.value = ''; f.value = ''; await muatAduan();
-    });
-  });
-  $('fabChat').addEventListener('click', () => { $('chatModal').classList.remove('hidden'); muatAduan(); });
-
-  // MULAI / BERHENTI mengikuti status login, serta status online
+  // STATUS ONLINE, mengikuti status login
+  let kanal = null;
   setInterval(() => {
-    ['fabChat', 'fabDept'].forEach(i => $(i).classList.toggle('hidden', !booted));
     $('impBtn')?.closest('.aksi-menu')?.parentElement.classList.toggle('hidden', currentNav === 'dp_penjualan');
-    if (booted && !kanal.length) {
-      const hadir = db.channel('online', { config: { presence: { key: currentUserEmail } } });
-      hadir.on('presence', { event: 'sync' }, () => { $('onlineList').innerHTML = '🟢 Online: <b>' + Object.keys(hadir.presenceState()).map(x => esc(nama(x))).join(', ') + '</b>'; })
-        .subscribe(s => { if (s === 'SUBSCRIBED') hadir.track({ sejak: kini() }); });
-      kanal = [hadir, db.channel('aduan').on('postgres_changes', { event: '*', schema: 'public', table: 'pengaduan' }, () => muatAduan()).subscribe()];
-      muatAduan();
-    } else if (!booted && kanal.length) {
-      kanal.forEach(k => db.removeChannel(k)); kanal = []; ['chatModal', 'deptModal'].forEach(i => $(i).classList.add('hidden'));
+    if (booted && !kanal) {
+      kanal = db.channel('online', { config: { presence: { key: currentUserEmail } } });
+      kanal.on('presence', { event: 'sync' }, () => { $('onlineList').innerHTML = '🟢 Online: <b>' + Object.keys(kanal.presenceState()).map(x => esc(nama(x))).join(', ') + '</b>'; })
+        .subscribe(s => { if (s === 'SUBSCRIBED') kanal.track({ sejak: new Date().toISOString() }); });
+    } else if (!booted && kanal) {
+      db.removeChannel(kanal); kanal = null; $('deptModal').classList.add('hidden');
     }
   }, 2000);
 })();
