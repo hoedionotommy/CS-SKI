@@ -1455,6 +1455,7 @@
     function clearIdleTimer() { if (idleTimerId) { clearInterval(idleTimerId); idleTimerId = null; } }
     async function keluarAplikasi(pesan = '') {
       clearIdleTimer(); booted = false; currentNav = 'dashboard';
+      try { sessionStorage.removeItem('sk_nav'); } catch (e) {}
       document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
       modalStack = [];
       document.getElementById('sidebar').classList.remove('open');
@@ -1581,7 +1582,8 @@
       simpanAktif();
       pantauPerubahan();
       muatTtd().catch(e => console.error(e));
-      await navigateTo(currentNav || 'dashboard');
+      let menuAkhir = ''; try { menuAkhir = sessionStorage.getItem('sk_nav') || ''; } catch (e) {}
+      await navigateTo(menuAkhir || currentNav || 'dashboard');
     }
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -2126,6 +2128,7 @@
     };
 
     async function navigateTo(nav, diam = false) {
+      try { sessionStorage.setItem('sk_nav', nav); } catch (e) {}
       currentNav = nav; if (!diam) { colState.sortKey = null; colState.filters = {}; }
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
       document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
@@ -2515,13 +2518,26 @@
       const hdrIdx = matrix.findIndex(row => Array.isArray(row) && row.some(c => { const s = String(c || '').trim().toLowerCase().replace(/\s+/g, '_'); return allowed.has(s) || ['nama', 'no_wa', 'no._wa', 'wa', 'email', 'nama_kegiatan', 'mulai', 'panggilan'].includes(s); }));
       if (hdrIdx < 0) return [];
       const alias = { nama: 'nama_lengkap_gelar', no_wa: 'nomor_wa', 'no._wa': 'nomor_wa', wa: 'nomor_wa', email: 'email_plataran', kota: 'kota_domisili', instansi: 'asal_instansi', profesi: 'label_profesi', nama_kegiatan: 'nama_webinar', panggilan: 'judul_panggilan', jenis: 'jenis_kegiatan', mulai: 'tanggal_mulai' };
-      const headers = matrix[hdrIdx].map(c => { const k = String(c || '').trim().toLowerCase().replace(/\s+/g, '_'); return alias[k] || k; });
+      const headers = matrix[hdrIdx].map(c => { const k = String(c || '').trim().toLowerCase().replace(/\*/g, '').trim().replace(/\s+/g, '_'); if (allowed.has(alias[k] || k)) return alias[k] || k; const tebak = kunciKolom(c); return target === 'pelanggan' && allowed.has(tebak) ? tebak : k; });
       const out = [];
       for (let i = hdrIdx + 1; i < matrix.length; i++) { const r = matrix[i]; if (!Array.isArray(r) || String(r[0] ?? '').trim().toLowerCase() === 'total') continue; const obj = {}; headers.forEach((h, cIdx) => { if (!allowed.has(h)) return; const v = r[cIdx]; if (v === undefined || v === null || String(v).trim() === '') return; obj[h] = h === 'nomor_wa' ? normalizeWa(v) : (h === 'kota_domisili' ? normalizeKotaDomisili(v) : (h === 'usia' ? Number(String(v).replace(/\D/g, '')) : (h === 'tanggal_mulai' && typeof v === 'number' ? new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10) : String(v).trim()))); }); if (target === 'webinar') { if (obj.nama_webinar) out.push(obj); } else if (obj.nomor_wa || obj.nama_lengkap_gelar) out.push(obj); }
       return out;
     }
     async function prosesImpor(matrix) {
-      try { const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan'; const rows = parseImportMatrix(matrix, target).map(r => target === 'pelanggan' ? { ...r, dicatat_oleh: currentUserEmail } : r); if (!rows.length) return showToast('error', 'Tidak ada baris data valid ditemukan pada file impor.', 3000);
+      try { const target = currentNav === 'webinar' ? 'webinar' : 'pelanggan'; const rows = parseImportMatrix(matrix, target).map(r => target === 'pelanggan' ? { ...r, dicatat_oleh: currentUserEmail } : r); if (!rows.length) return showToast('error', 'Tidak ada data terbaca. Pastikan judul kolom sama dengan template.', 5000);
+        if (target === 'pelanggan') {
+          rows.forEach(r => {
+            if (r.jenis_kelamin) r.jenis_kelamin = mapGenderAuto(String(r.jenis_kelamin)) || null;
+            const nik = String(r.nik || '').replace(/\D/g, ''); r.nik = nik.length === 16 ? nik : null;
+            if (r.email_plataran && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(r.email_plataran)) r.email_plataran = null;
+            r.usia = r.usia > 0 && r.usia <= 120 ? r.usia : null;
+            r.nomor_wa = normalizeWa(r.nomor_wa || '');
+          });
+          const sah = rows.filter(r => r.nama_lengkap_gelar && /^628[0-9]{7,12}$/.test(r.nomor_wa));
+          if (sah.length < rows.length) showToast('warn', `${rows.length - sah.length} baris dilewati: nama kosong atau nomor WA tidak valid.`, 5000);
+          rows.splice(0, rows.length, ...sah);
+          if (!rows.length) return;
+        }
         if (target === 'pelanggan') {
           await refreshAllCaches();
           const wa = new Set(pelangganList.map(p => normalizeWa(p.nomor_wa))), nik = new Set(pelangganList.map(p => p.nik).filter(Boolean)), total = rows.length;
@@ -2530,7 +2546,7 @@
           if (total > baru.length) showToast('warn', `${total - baru.length} data ganda dilewati otomatis.`, 4000);
           if (!rows.length) return;
         }
-        const { error } = await db.from(target).insert(rows); if (error) return showToast('error', error.message, 3000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); return true; } catch (err) { showToast('error', err?.message || 'Gagal memproses data impor.', 3000); }
+        const { error } = await db.from(target).insert(rows); if (error) return showToast('error', 'Impor gagal: ' + error.message, 8000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); return true; } catch (err) { showToast('error', err?.message || 'Gagal memproses data impor.', 3000); }
     }
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
