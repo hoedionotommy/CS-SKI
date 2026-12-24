@@ -2560,6 +2560,20 @@
     // IMPOR LANGSUNG LEWAT TABEL
     let kolomImpor = [];
     const barisImpor = () => Array.from(document.querySelectorAll('#imporBody tr')).map(tr => Array.from(tr.querySelectorAll('input')).map(i => i.value.trim()));
+    // Keterangan per baris: data baru, sudah ada di database, atau ganda di tabel
+    function statusImpor(baris) {
+      const iWa = kolomImpor.indexOf('nomor_wa'), iNik = kolomImpor.indexOf('nik'), wa = new Set(), nik = new Set();
+      return baris.map(b => {
+        if (iWa < 0 || !b.some(Boolean)) return '';
+        const w = normalizeWa(b[iWa] || ''), n = iNik < 0 ? '' : String(b[iNik] || '').replace(/\D/g, '');
+        const lama = pelangganList.find(p => (w && normalizeWa(p.nomor_wa) === w) || (n.length === 16 && p.nik === n));
+        if (lama) return `Sudah ada: ${lama.nama_lengkap_gelar}`;
+        if ((w && wa.has(w)) || (n.length === 16 && nik.has(n))) return 'Ganda di tabel';
+        if (!b[0] || !/^628[0-9]{7,12}$/.test(w)) return 'Nama / WA belum benar';
+        wa.add(w); if (n.length === 16) nik.add(n);
+        return 'Baru';
+      });
+    }
     function gambarImpor(baris) {
       while (baris.length && !baris[baris.length - 1].some(Boolean)) baris.pop();
       baris.push([]); while (baris.length < 8) baris.push([]);
@@ -2567,9 +2581,18 @@
       document.getElementById('imporHead').innerHTML = '<th>No</th>' + kolomImpor.map(k => `<th style="${wajib.includes(k) ? 'background:#c81e2d;' : ''}">${k}${wajib.includes(k) ? ' *' : ''}</th>`).join('');
       const wrap = document.getElementById('imporBody').closest('.table-wrap'), x = wrap.scrollLeft, y = wrap.scrollTop;
       document.getElementById('imporBody').innerHTML = baris.map((b, r) => `<tr><td>${r + 1}</td>${kolomImpor.map((_, c) => `<td style="padding:0;"><input data-r="${r}" data-c="${c}" value="${escapeHtml(b[c] || '')}" /></td>`).join('')}</tr>`).join('');
+      if (kolomImpor.includes('nomor_wa')) {
+        const status = statusImpor(baris);
+        document.getElementById('imporHead').insertAdjacentHTML('beforeend', '<th>Keterangan</th>');
+        document.querySelectorAll('#imporBody tr').forEach((tr, i) => {
+          const s = status[i] || '', warna = s === 'Baru' ? '#16a34a' : '#dc2626';
+          tr.insertAdjacentHTML('beforeend', `<td style="font-weight:700;color:${warna};" title="${escapeHtml(s)}">${escapeHtml(s)}</td>`);
+        });
+      }
       wrap.scrollLeft = x; wrap.scrollTop = y;
     }
     function bukaImpor() {
+      refreshAllCaches().then(() => { if (!document.getElementById('imporModal').classList.contains('hidden')) gambarImpor(barisImpor()); }).catch(e => console.error(e));
       kolomImpor = currentNav === 'webinar' ? ['brand', 'nama_webinar', 'tanggal_mulai', 'judul_panggilan', 'jenis_kegiatan'] : ['nama_lengkap_gelar', 'nomor_wa', 'nik', 'email_plataran', 'jenis_kelamin', 'usia', 'kota_domisili', 'asal_instansi', 'label_profesi', 'keterangan'];
       document.getElementById('imporModal').classList.remove('hidden'); gambarImpor([]);
     }
@@ -2594,7 +2617,14 @@
     document.getElementById('imporExcelBtn').addEventListener('click', () => document.getElementById('importFileInput').click());
     document.getElementById('imporTemplateBtn').addEventListener('click', unduhTemplate);
     document.getElementById('imporSimpanBtn').addEventListener('click', async () => {
-      const isi = barisImpor().filter(b => b.some(Boolean)); if (!isi.length) return showToast('warn', 'Tabel masih kosong.', 2500);
+      let isi = barisImpor().filter(b => b.some(Boolean)); if (!isi.length) return showToast('warn', 'Tabel masih kosong.', 2500);
+      if (kolomImpor.includes('nomor_wa')) {
+        await refreshAllCaches();
+        const status = statusImpor(isi), semua = isi.length;
+        isi = isi.filter((_, i) => status[i] === 'Baru');
+        if (!isi.length) { gambarImpor(barisImpor()); return showToast('warn', 'Tidak ada data baru. Lihat kolom Keterangan.', 4000); }
+        if (isi.length < semua && !await askConfirm('Ada Data yang Dilewati', `${isi.length} data baru akan disimpan. ${semua - isi.length} data dilewati (sudah ada, ganda, atau belum benar).`, 'Simpan data baru')) return;
+      }
       const data = isi.map(b => kolomImpor.map((k, i) => {
         const v = b[i] || '', tg = v.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
         if (k === 'tanggal_mulai' && tg) return `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}`;
