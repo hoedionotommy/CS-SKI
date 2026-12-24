@@ -1487,6 +1487,7 @@
       document.getElementById('appView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
       setAuthMode('login', pesan, 'info');
+      if (!pesan) await hapusSimpanan();
       try { await db.auth.signOut(); } catch (e) {}
     }
     function cekIdle() { if (booted && sudahKedaluwarsa()) keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.'); }
@@ -1783,10 +1784,42 @@
       if (t.startsWith('rpc/') || t === 'pengaturan') return;
       kotor.add(t); if (t === 'transaksi') { kotor.add('pembayaran'); kotor.add('refund_penjualan'); }
     };
+    // SALINAN DI PERANGKAT (IndexedDB): setelah unduhan pertama, hanya perubahan yang diambil
+    const bukaSimpanan = () => new Promise((ok, gagal) => { const r = indexedDB.open('sk_data', 1); r.onupgradeneeded = () => r.result.createObjectStore('tabel'); r.onsuccess = () => ok(r.result); r.onerror = () => gagal(r.error); });
+    async function simpanan(mode, fn) {
+      try { const d = await bukaSimpanan(); return await new Promise((ok, gagal) => { const tx = d.transaction('tabel', mode), r = fn(tx.objectStore('tabel')); tx.oncomplete = () => { d.close(); ok(r.result); }; tx.onerror = () => { d.close(); gagal(tx.error); }; }); }
+      catch (e) { return null; }
+    }
+    function hapusSimpanan() { TABEL.forEach(t => { delete cacheData[t]; kotor.add(t); }); return simpanan('readwrite', s => s.clear()); }
+    const waktuTerbaru = (awal, daftar, kolom) => daftar.reduce((m, x) => (x[kolom] && (!m || Date.parse(x[kolom]) > Date.parse(m))) ? x[kolom] : m, awal);
+    async function ambilBertahap(buat) {
+      const hasil = [];
+      for (let i = 0; ; i += 1000) { const { data, error } = await buat().range(i, i + 999); if (error) throw error; hasil.push(...data); if (data.length < 1000) return hasil; }
+    }
+    async function sinkronTabel(tabel) {
+      const lama = await simpanan('readonly', s => s.get(tabel));
+      if (lama?.sejak && Date.now() - lama.penuh < 7 * 86400000) {
+        try {
+          // mundur 2 menit supaya simpanan yang bersamaan tidak terlewat
+          const dari = new Date(Date.parse(lama.sejak) - 120000).toISOString();
+          const hapus = await ambilBertahap(() => db.from('hapus_log').select('*').eq('tabel', tabel).gte('waktu', dari).order('id'));
+          const ubah = await ambilBertahap(() => db.from(tabel).select('*').gte('diubah_pada', dari).order('id'));
+          const peta = new Map((cacheData[tabel] || lama.data).map(x => [x.id, x]));
+          hapus.forEach(x => peta.delete(x.baris_id)); ubah.forEach(x => peta.set(x.id, x));
+          const data = [...peta.values()].sort((a, b) => b.id - a.id);
+          const sejak = waktuTerbaru(waktuTerbaru(lama.sejak, ubah, 'diubah_pada'), hapus, 'waktu');
+          if (hapus.length || ubah.some(x => x.diubah_pada !== lama.sejak)) await simpanan('readwrite', s => s.put({ data, sejak, penuh: lama.penuh }, tabel));
+          return data;
+        } catch (e) { console.warn('Sinkron sebagian gagal, unduh penuh:', tabel, e.message); }
+      }
+      const { data } = await ambilDariServer(tabel);
+      await simpanan('readwrite', s => s.put({ data, sejak: waktuTerbaru(null, data, 'diubah_pada'), penuh: Date.now() }, tabel));
+      return data;
+    }
     async function ambilSemua(tabel) {
       if (cacheData[tabel] && !kotor.has(tabel)) return { data: cacheData[tabel].slice() };
       kotor.delete(tabel); sedangAmbil.add(tabel);
-      try { const hasil = await ambilDariServer(tabel); cacheData[tabel] = hasil.data; return { data: hasil.data.slice() }; }
+      try { cacheData[tabel] = await sinkronTabel(tabel); return { data: cacheData[tabel].slice() }; }
       catch (e) { kotor.add(tabel); throw e; }
       finally { sedangAmbil.delete(tabel); }
     }
