@@ -2465,7 +2465,7 @@
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
-          <td class="val-col-pel"><input type="checkbox" data-ap-use="${i}" ${r.selected ? 'checked' : ''} style="width:auto;" /></td>
+          <td class="val-col-pel"><input type="checkbox" data-ap-use="${i}" ${r.selected ? 'checked' : ''} style="width:auto;" /> <button type="button" class="btn-sm btn-del" data-ap-hapus="${i}" title="Hapus baris ini">✕</button></td>
           <td class="val-col-pel"><span class="preview-tag ${tagCls}">${tagLbl}</span></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="nama" data-i="${i}" value="${escapeHtml(r.nama)}" placeholder="Nama" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="wa" data-i="${i}" value="${escapeHtml(r.wa)}" placeholder="628..." /></td>
@@ -2480,6 +2480,11 @@
           <td>${escapeHtml(r.notesText)}</td>
         </tr>`;
       }).join('');
+      tbody.querySelectorAll('[data-ap-hapus]').forEach(b => b.addEventListener('click', () => {
+        autoValidatedRows.splice(Number(b.dataset.apHapus), 1);
+        if (!autoValidatedRows.length) document.getElementById('autoValidationSummary').textContent = '';
+        renderAutoPreviewTable();
+      }));
       tbody.querySelectorAll('[data-ap-use]').forEach(cb => cb.addEventListener('change', () => { autoValidatedRows[Number(cb.dataset.apUse)].selected = cb.checked; updateAutoSaveButtons(); }));
       tbody.querySelectorAll('[data-ap-f]').forEach(inp => inp.addEventListener('change', () => { const i = Number(inp.dataset.i), f = inp.dataset.apF, r = autoValidatedRows[i]; if (f === 'wa') r.wa = normalizeWa(inp.value); else if (f === 'tagihan' || f === 'payAmount') { r[f] = isFree ? 0 : parseNum(inp.value); inp.value = formatRibuan(r[f]) || '0'; } else r[f] = inp.value; revalidateAutoRowsState(); }));
       tbody.querySelectorAll('[data-ap-add-jenis]').forEach(b => b.addEventListener('click', () => { const v = addJenisKegiatanOption(prompt('Jenis kegiatan baru:')); if (v) { autoValidatedRows[Number(b.dataset.apAddJenis)].jenisKegiatan = v; renderAutoPreviewTable(); } }));
