@@ -599,7 +599,7 @@
           </div>
           <div class="widget-grid-2">
             <div class="card widget-card">
-              <div class="widget-title-row"><h3>Metode Bayar (dari → ke)</h3><span class="widget-tag">Aktif</span></div>
+              <div class="widget-title-row"><h3>Penerimaan per Rekening Perusahaan</h3><span class="widget-tag">Aktif</span></div>
               <div id="paymentMethodMount"></div>
             </div>
             <div class="card widget-card">
@@ -817,7 +817,7 @@
           </div>
           </div>
           <div id="srcGristBox" class="hidden" style="margin-bottom:10px;">
-            <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><div><label for="gridDari">Metode (dari)</label><select id="gridDari"></select></div><div><label for="gridKe">Ke rekening</label><select id="gridKe"></select></div></div>
+            <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><div class="hidden"><select id="gridDari"></select></div><div><label for="gridKe">Ke rekening</label><select id="gridKe"></select></div></div>
             <div class="label-inline"><label>Tabel: klik kotak pertama di baris, lalu tempel satu baris</label><button type="button" class="mini-link-btn" id="gridKosongBtn">Kosongkan</button></div>
             <div class="table-wrap" style="min-height:0;max-height:340px;overflow:auto;"><table class="grid-excel"><thead><tr id="gridHead"></tr></thead><tbody id="gridBody"></tbody></table></div>
           </div>
@@ -2187,10 +2187,8 @@
       document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
       const trxById = new Map(transaksiList.map(t => [t.id, t]));
       const pays = getActivePembayaranList().filter(p => { if ((brand || keg || cari) && !cocok(trxById.get(p.transaksi_id))) return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
-      const pmAgg = new Map(); pays.forEach(p => { const k = `${p.metode_pembayaran || 'Lainnya'} → ${p.rekening_tujuan || 'belum diisi'}`; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
+      const pmAgg = new Map(); pays.forEach(p => { const k = p.rekening_tujuan || 'Belum diisi'; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
       document.getElementById('paymentMethodMount').innerHTML = Array.from(pmAgg.entries()).map(([k, v]) => `<div class="breakdown-row"><span>${escapeHtml(k)}</span><b>Rp ${formatRibuan(v)}</b></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
-      const rekAgg = new Map(); pays.forEach(p => { if (p.rekening_tujuan) rekAgg.set(p.rekening_tujuan, (rekAgg.get(p.rekening_tujuan) || 0) + Number(p.nominal || 0)); });
-      document.getElementById('paymentMethodMount').insertAdjacentHTML('beforeend', Array.from(rekAgg).map(([k, v]) => `<div class="breakdown-row"><span><b>Total masuk ${escapeHtml(k)}</b></span><b>Rp ${formatRibuan(v)}</b></div>`).join(''));
       document.getElementById('recentActivityMount').innerHTML = pays.slice(0, 5).map(p => `<div class="activity-item"><span><b>${escapeHtml(pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa)}</b> · Rp ${formatRibuan(p.nominal)}</span><small>${escapeHtml(formatDateId(p.tanggal_bayar))}</small></div>`).join('') || '<div style="color:var(--muted);">Kosong.</div>';
     }
     document.getElementById('dashKegiatanCari').addEventListener('input', renderDashboard);
@@ -2852,6 +2850,8 @@
       if (!autoValidatedRows.length) { wrap.classList.add('hidden'); legend.classList.add('hidden'); document.getElementById('autoSaveOnlyBtn').disabled = true; return; }
       const pkgMode = document.getElementById('autoPackageMode').value || 'dapat_skp', isFree = isFreePackageMode(pkgMode);
       const jenisOpts = getJenisKegiatanOptions(), leadOpts = getLeadSourceOptions(), methodOpts = ['', ...getPaymentMethods()];
+      let dl = document.getElementById('dlMetodeDari'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlMetodeDari'; document.body.appendChild(dl); }
+      dl.innerHTML = methodOpts.filter(Boolean).map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
@@ -2872,7 +2872,7 @@
           <td class="val-col-trx"><select class="mini-sel" data-ap-f="webId" data-i="${i}"><option value="">(pilihan di atas)</option>${webinarList.map(w => `<option value="${w.id}" ${String(r.webId || '') === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="jenisKegiatan" data-i="${i}"><option value="">-- Jenis --</option>${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${r.jenisKegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-jenis="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-jenis="${i}">✎</button></div></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="leadSource" data-i="${i}">${leadOpts.map(o => `<option value="${escapeHtml(o)}" ${r.leadSource === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-lead="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-lead="${i}">✎</button></div></td>
-          <td class="val-col-pay"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="metode" data-i="${i}">${[...new Set([...methodOpts, r.metode || ''])].map(o => `<option value="${escapeHtml(o)}" ${r.metode === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
+          <td class="val-col-pay"><div class="cell-edit-wrap"><input class="mini-inp" list="dlMetodeDari" data-ap-f="metode" data-i="${i}" value="${escapeHtml(r.metode || '')}" placeholder="Bank peserta" style="min-width:140px;" /><button type="button" class="mini-add-btn" data-ap-add-method="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-method="${i}">✎</button></div></td>
           <td class="val-col-pay"><select class="mini-sel" data-ap-f="rekening" data-i="${i}">${['', ...new Set([...daftarRekening(), r.rekening].filter(Boolean))].map(o => `<option value="${escapeHtml(o)}" ${(r.rekening || '') === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="tagihan" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.tagihan) || '0'}" ${isFree ? 'disabled' : ''} /></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="payAmount" data-i="${i}" value="${formatRibuan(isFree ? 0 : r.payAmount) || '0'}" ${isFree ? 'disabled' : ''} /></td>
@@ -2920,7 +2920,7 @@
       if (modeGrist) {
         const isi = barisGrid().filter(b => b.some(Boolean));
         if (!isi.length) return showToast('warn', 'Tempel data Grist ke tabel terlebih dahulu.', 2500);
-        autoValidatedRows = bacaGrid([judulGrid, ...isi].map(b => b.join('\t')).join('\n')); autoValidatedRows.forEach(r => { r.rekening = document.getElementById('gridKe').value; r.metode = document.getElementById('gridDari').value; });
+        autoValidatedRows = bacaGrid([judulGrid, ...isi].map(b => b.join('\t')).join('\n')); autoValidatedRows.forEach(r => { r.rekening = document.getElementById('gridKe').value; r.metode = r.metode === 'Payment Gateway' ? '' : r.metode; });
         return revalidateAutoRowsState();
       }
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
@@ -2961,7 +2961,7 @@
           email: d.email_plataran || lama?.email_plataran || '', nik: d.nik || lama?.nik || '', jk: mapGenderAuto(d.jenis_kelamin) || lama?.jenis_kelamin || '', usia: parseInt(d.usia, 10) || lama?.usia || null,
           kota: d.kota_domisili || lama?.kota_domisili || '', instansi: d.asal_instansi || lama?.asal_instansi || '', profesi: d.label_profesi || lama?.label_profesi || 'Umum', spesialis: d.spesialis || lama?.spesialis || '',
           tanggal: tg ? `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(d.tanggal) ? d.tanggal.slice(0, 10) : extractDateFromTextAuto(d.tanggal)),
-          jam: d.jam ? extractTimeFromTextAuto(d.jam) : nowTimeJakarta(), jenisKegiatan: web ? String(web.jenis_kegiatan || '') : '', leadSource: d.lead_source, metode: d.metode_pembayaran || 'Payment Gateway', rekening: 'Payment Gateway', webId: cariKegiatanGrid(d.event), invoice: d.invoice, tagihan: uang, payAmount: uang };
+          jam: d.jam ? extractTimeFromTextAuto(d.jam) : nowTimeJakarta(), jenisKegiatan: web ? String(web.jenis_kegiatan || '') : '', leadSource: d.lead_source, metode: d.metode_pembayaran, rekening: 'Payment Gateway', webId: cariKegiatanGrid(d.event), invoice: d.invoice, tagihan: uang, payAmount: uang };
       });
     }
     // TABEL GRIST: tempel per baris
@@ -3002,7 +3002,7 @@
     function pilihSumber(grist) {
       modeGrist = grist;
       document.getElementById('srcSelect').value = grist ? 'kolom' : 'wa';
-      if (grist) isiPilihanGrid('Payment Gateway', 'Payment Gateway');
+      if (grist) isiPilihanGrid('', 'Payment Gateway');
       document.getElementById('srcGristBox').classList.toggle('hidden', !grist); document.getElementById('srcWaBox').classList.toggle('hidden', grist);
       document.getElementById('srcGristBtn').classList.toggle('active', grist); document.getElementById('srcWaBtn').classList.toggle('active', !grist);
       autoValidatedRows = []; document.getElementById('autoValidationSummary').classList.add('hidden'); renderAutoPreviewTable();
