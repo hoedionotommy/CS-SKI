@@ -347,6 +347,7 @@
     #menuToggleBtn { position:fixed; left:var(--sidebar-w, 260px); top:50%; z-index:30; width:20px; height:56px; padding:0; border:0; border-radius:0 10px 10px 0; background:#1f3f8f; color:#fff; font-size:18px; cursor:pointer; }
     body.menu-sembunyi #menuToggleBtn { left:0; }
     @media (max-width:900px) { #menuToggleBtn { display:none; } }
+    #deptBaris tr.sudah td { background:#bbf7d0 !important; color:#14532d !important; }
     .doc-ttd-area { position:relative; height:110px; display:flex; align-items:center; justify-content:center; }
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
@@ -3496,7 +3497,7 @@
   const esc = s => escapeHtml(String(s ?? '')), $ = id => document.getElementById(id);
   const nama = e => String(e || '-').split('@')[0];
   document.body.insertAdjacentHTML('beforeend', `
-  <div id="deptModal" class="modal-backdrop hidden"><div class="modal-card" style="max-width:1000px;width:96%;">
+  <div id="deptModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:1000px;width:96%;">
     <div class="modal-header"><h3>Departemen</h3><button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button></div>
     <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
     <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><select id="deptPilih" style="width:auto;"><option value="sudah_accurate">Finance: sudah diinput Accurate</option><option value="masuk_grup">CS: sudah dimasukkan grup WA</option></select>
@@ -3505,13 +3506,38 @@
   document.querySelectorAll('[data-tutup]').forEach(b => b.addEventListener('click', () => $(b.dataset.tutup).classList.add('hidden')));
 
   // DEPARTEMEN
+  const KOL_DEPT = ['Tanggal', 'Jam', 'Nama', 'WA', 'Kegiatan', 'Nominal', 'Ke', 'Dicatat oleh', 'Ditandai oleh'];
+  const saring = KOL_DEPT.map(() => '');
+  let tampil = [];
   function gambarDept() {
     const kol = $('deptPilih').value, cari = $('deptCari').value.toLowerCase(), grup = new Map();
     buildGroupedSalesRows().forEach(g => g.items.forEach(t => grup.set(t.id, g)));
-    const baris = getActivePembayaranList().map(p => ({ p, n: pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, k: grup.get(p.transaksi_id)?.kegiatanText || '-' }))
-      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && `${x.n} ${x.k}`.toLowerCase().includes(cari));
-    $('deptIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>✔</th><th>Tanggal</th><th>Jam</th><th>Nama</th><th>WA</th><th>Kegiatan</th><th>Nominal</th><th>Ke</th><th>Dicatat oleh</th><th>Ditandai oleh</th></tr></thead><tbody>${baris.slice(0, 300).map(({ p, n, k }) => `<tr><td><input type="checkbox" data-tandai="${p.id}" ${p[kol] ? 'checked' : ''} style="width:auto;"></td><td>${esc(formatDateId(p.tanggal_bayar))}</td><td>${esc(formatTime24(p.jam_bayar))}</td><td>${esc(n)}</td><td>${esc(p.nomor_wa)}</td><td title="${esc(k)}">${esc(k)}</td><td>Rp ${formatRibuan(p.nominal)}</td><td>${esc(p.rekening_tujuan || '-')}</td><td>${esc(nama(p.dicatat_oleh))}</td><td>${p[kol] ? esc(nama(p[kol + '_oleh'])) : '-'}</td></tr>`).join('')}</tbody></table><small>${baris.length} data${baris.length > 300 ? ' (300 pertama ditampilkan, gunakan pencarian)' : ''}</small>`;
+    if (!$('deptHead')) {
+      $('deptIsi').innerHTML = `<table class="grid-excel"><thead id="deptHead"><tr><th><input type="checkbox" id="deptSemua" title="Centang semua" style="width:auto;"></th><th>No</th>${KOL_DEPT.map((k, i) => `<th>${k}<input type="search" data-saring="${i}" placeholder="Filter" style="display:block;width:100%;min-width:90px;margin-top:4px;padding:3px 6px;font-weight:400;font-size:11px;"></th>`).join('')}</tr></thead><tbody id="deptBaris"></tbody></table><small id="deptJumlah"></small>`;
+      saring.fill('');
+    }
+    tampil = getActivePembayaranList().map((p, i) => ({ p, no: i + 1, sel: [formatDateId(p.tanggal_bayar), formatTime24(p.jam_bayar), pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, p.nomor_wa, grup.get(p.transaksi_id)?.kegiatanText || '-', `Rp ${formatRibuan(p.nominal)}`, p.rekening_tujuan || '-', nama(p.dicatat_oleh), p[kol] ? nama(p[kol + '_oleh']) : '-'] }))
+      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && x.sel.join(' ').toLowerCase().includes(cari)
+        && saring.every((s, i) => !s || String(x.sel[i]).toLowerCase().includes(s) || (i === 5 && /\d/.test(s) && String(x.p.nominal).includes(s.replace(/\D/g, '')))));
+    $('deptBaris').innerHTML = tampil.slice(0, 300).map(({ p, no, sel }) => `<tr class="${p[kol] ? 'sudah' : ''}"><td><input type="checkbox" data-tandai="${p.id}" ${p[kol] ? 'checked' : ''} style="width:auto;"></td><td><b>${no}</b></td>${sel.map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`).join('');
+    $('deptJumlah').textContent = `Total: ${tampil.length} data${tampil.length > 300 ? ' (300 pertama ditampilkan)' : ''}`;
+    $('deptSemua').checked = tampil.length > 0 && tampil.every(x => x.p[kol]);
   }
+  $('deptIsi').addEventListener('input', e => { const i = e.target.dataset.saring; if (i !== undefined) { saring[i] = e.target.value.trim().toLowerCase(); gambarDept(); } });
+  $('deptIsi').addEventListener('change', e => {
+    if (e.target.id !== 'deptSemua') return;
+    const kol = $('deptPilih').value, ya = e.target.checked, ids = tampil.filter(x => Boolean(x.p[kol]) !== ya).map(x => x.p.id);
+    sekaliSaja(async () => {
+      if (ids.length && await askConfirm('Centang Semua', `${ids.length} data sesuai filter akan ${ya ? 'DICENTANG' : 'DIHAPUS centangnya'}. Lanjutkan?`, 'Lanjutkan')) {
+        for (let i = 0; i < ids.length; i += 200) {
+          const { error } = await db.from('pembayaran').update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null }).in('id', ids.slice(i, i + 200));
+          if (error) { showToast('error', error.message, 5000); break; }
+        }
+        await refreshAllCaches();
+      }
+      gambarDept();
+    });
+  });
   $('deptIsi').addEventListener('change', async e => {
     const id = Number(e.target.dataset.tandai); if (!id) return;
     const kol = $('deptPilih').value, ya = e.target.checked; e.target.disabled = true;
