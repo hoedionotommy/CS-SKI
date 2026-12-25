@@ -2354,6 +2354,8 @@
     document.addEventListener('click', tutupAksi); document.addEventListener('scroll', tutupAksi, true);
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? getActivePembayaranList() : [...refundList];
+      if ((currentNav === 'record_penjualan' || currentNav === 'pembayaran') && !tampilArsip) rows = rows.filter(r => !terarsip(currentNav === 'pembayaran' ? transaksiList.find(t => t.id === r.transaksi_id)?.webinar_id : (r.items?.[0]?.webinar_id ?? r.webinar_id)));
+      if (currentNav === 'webinar') rows = rows.map(w => { const x = ringkasKegiatan(w.id); return { ...w, total_peserta: x.peserta, total_bayar: x.bayar, status_arsip: w.diarsip ? 'Arsip' : (perluRekon(w) ? 'Selesai - rekon' : 'Aktif') }; });
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1, dicatat_oleh: r.dicatat_oleh || r.items?.[0]?.dicatat_oleh || '' }));
       if (currentNav === 'pembayaran') {
         const perTrx = new Map(); buildGroupedSalesRows().forEach(g => g.items.forEach(t => perTrx.set(t.id, g)));
@@ -2443,8 +2445,8 @@
         body.querySelectorAll('[data-ref-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.refEdit)]; openRefundModal(dpRowOrTrxId(r), r); }));
         body.querySelectorAll('[data-ref-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('refund', rows[Number(b.dataset.refDel)])));
       } else if (currentNav === 'webinar') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 260)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Tanggal Mulai', 'tanggal_mulai', 135)}</tr>`;
-        body.innerHTML = rows.map((w, i) => `<tr><td class="no-cell">${w._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button><button class="btn-sm btn-del" data-w-del="${i}">Hapus</button></div></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 260)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Tanggal Mulai', 'tanggal_mulai', 135)}${thFilter('Total Peserta', 'total_peserta', 130, 'num-cell')}${thFilter('Total Pembayaran', 'total_bayar', 165, 'num-cell')}${thFilter('Status', 'status_arsip', 150)}</tr>`;
+        body.innerHTML = rows.map((w, i) => `<tr><td class="no-cell">${w._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button><button class="btn-sm btn-del" data-w-del="${i}">Hapus</button><button class="btn-sm secondary" data-w-peserta="${w.id}">Lihat peserta</button><button class="btn-sm secondary" data-w-arsip="${w.id}">${w.diarsip ? 'Buka arsip' : 'Arsipkan'}</button></div></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td><td class="num-cell">${w.total_peserta}</td><td class="num-cell">Rp ${formatRibuan(w.total_bayar) || '0'}</td><td>${w.status_arsip}</td></tr>`).join('');
         body.querySelectorAll('[data-w-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('webinar', rows[Number(b.dataset.wEdit)])));
         body.querySelectorAll('[data-w-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('webinar', rows[Number(b.dataset.wDel)])));
       }
@@ -3576,6 +3578,96 @@
       db.removeChannel(kanal); kanal = null; $('deptModal').classList.add('hidden');
     }
   }, 2000);
+})();
+</script>
+<script>
+// ===== PENDAFTARAN MANDIRI PESERTA =====
+(() => {
+  const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
+  const WA = 'FORMULIR PENDAFTARAN\n\nNama Lengkap (dengan Gelar) : \nNIK : \nEmail LMS : \nJenis Kelamin : \nUsia : \nNo WA : \nKota Domisili : \nAsal Instansi : \nProfesi : \nJurusan/Bidang Ilmu/Spesialis : ';
+  let daftar = [];
+  $('btnPengaturan').insertAdjacentHTML('beforebegin', '<button class="nav-btn" id="btnDaftar" type="button"><span>📥 Pendaftaran Masuk</span><span id="jmlDaftar"></span></button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="daftarModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:900px;width:96%;">
+    <div class="modal-header"><h3>Pendaftaran Masuk</h3><button type="button" class="secondary btn-sm" id="dfTutup">Tutup</button></div>
+    <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><button type="button" class="secondary btn-sm" id="dfLink">Salin link form</button><button type="button" class="secondary btn-sm" id="dfWa">Salin format WA</button><label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="dfSemua" style="width:auto;">Tampilkan yang sudah dibayar</label></div>
+    <div id="dfIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
+  const trxDari = d => transaksiList.filter(t => normalizeWa(t.nomor_wa) === d.wa && t.webinar_id === d.webinar_id && t.status !== 'Batal');
+  const sudah = d => trxDari(d).some(t => Number(t.total_tagihan) === 0 || getActivePembayaranList().some(p => p.transaksi_id === t.id));
+  async function muat() {
+    const { data, error } = await db.from('pendaftaran').select('*').order('id', { ascending: false }).limit(500);
+    if (error) { $('dfIsi').textContent = 'Belum aktif. Jalankan SQL pendaftaran di Supabase.'; return; }
+    daftar = data; const belum = data.filter(d => !sudah(d)).length; $('jmlDaftar').textContent = belum || '';
+    $('dfIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>Masuk</th><th>Nama</th><th>WA</th><th>Kegiatan</th><th>Instansi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${data.filter(d => $('dfSemua').checked || !sudah(d)).map(d => `<tr><td>${esc(new Date(d.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(d.nama)}</td><td>${esc(d.wa)}</td><td>${esc(webinarMapById.get(String(d.webinar_id))?.nama_webinar || '-')}</td><td>${esc(d.instansi)}</td><td>${sudah(d) ? '✅ Sudah dibayar' : '🔴 Belum diinput'}</td><td>${sudah(d) ? '' : `<button type="button" class="primary btn-sm" data-proses="${d.id}">Input pembayaran</button> `}<button type="button" class="btn-sm btn-del" data-buang="${d.id}">Hapus</button></td></tr>`).join('')}</tbody></table>`;
+  }
+  $('dfIsi').addEventListener('click', e => {
+    const { proses, buang } = e.target.dataset;
+    if (buang) sekaliSaja(async () => { if (!await askConfirm('Hapus Pendaftaran', 'Hapus data pendaftaran ini dari daftar?', 'Hapus')) return; const { error } = await db.from('pendaftaran').delete().eq('id', Number(buang)); if (error) throw error; await muat(); });
+    if (proses) sekaliSaja(async () => {
+      const d = daftar.find(x => x.id === Number(proses)); await refreshAllCaches();
+      let c = pelangganMapByWa.get(d.wa);
+      if (!c) {
+        const { error } = await db.from('pelanggan').insert([{ nomor_wa: d.wa, nama_lengkap_gelar: d.nama, email_plataran: d.email, nik: d.nik, jenis_kelamin: d.jk, kota_domisili: d.kota, asal_instansi: d.instansi, label_profesi: d.profesi, spesialis: d.spesialis, dicatat_oleh: currentUserEmail }]);
+        if (error) throw error;
+        await refreshAllCaches(); c = pelangganMapByWa.get(d.wa);
+      }
+      $('daftarModal').classList.add('hidden');
+      const t = trxDari(d)[0];
+      if (t) return openPaymentModal(t.id, null);
+      openSalesModal(c, null); $('salesItemsRows').innerHTML = ''; addSalesItemRow(d.webinar_id);
+    });
+  });
+  const salin = (teks, pesan) => navigator.clipboard.writeText(teks).then(() => showToast('success', pesan, 3000)).catch(() => prompt('Salin teks ini:', teks));
+  $('dfLink').addEventListener('click', () => location.protocol.startsWith('http') ? salin(new URL('daftar.html', location.href).href, 'Link form disalin.') : showToast('warn', 'Link tersedia setelah aplikasi di-hosting.', 4000));
+  $('dfWa').addEventListener('click', () => salin(WA, 'Format WA disalin.'));
+  $('dfSemua').addEventListener('change', muat);
+  $('dfTutup').addEventListener('click', () => $('daftarModal').classList.add('hidden'));
+  $('btnDaftar').addEventListener('click', async () => { $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('daftarModal').classList.remove('hidden'); await refreshAllCaches(); await muat(); });
+  setInterval(() => { if (booted && !document.hidden) muat().catch(() => {}); else if (!booted) $('daftarModal').classList.add('hidden'); }, 60000);
+})();
+</script>
+<script>
+// ===== ARSIP KEGIATAN & PENGINGAT REKON =====
+var tampilArsip = false;
+function terarsip(id) { return Boolean(webinarMapById.get(String(id))?.diarsip); }
+function perluRekon(w) { return !w.diarsip && String(w.tanggal_selesai || w.tanggal_mulai || '9999').slice(0, 10) < todayJakarta() && transaksiList.some(t => t.webinar_id === w.id && t.status !== 'Batal'); }
+function ringkasKegiatan(id) {
+  const trx = transaksiList.filter(t => t.webinar_id === id && t.status !== 'Batal'), ids = new Set(trx.map(t => t.id));
+  const bayar = getActivePembayaranList().filter(p => ids.has(p.transaksi_id));
+  return { trx, bayarList: bayar, peserta: new Set(trx.map(t => normalizeWa(t.nomor_wa))).size, bayar: bayar.reduce((s, p) => s + Number(p.nominal || 0), 0) };
+}
+(() => {
+  const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
+  document.body.insertAdjacentHTML('beforeend', `<div id="pesertaModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:1000px;width:96%;">
+    <div class="modal-header"><h3 id="psJudul"></h3><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></div>
+    <p id="psRingkas" style="font-weight:700;"></p><div id="psIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
+  $('psTutup').addEventListener('click', () => $('pesertaModal').classList.add('hidden'));
+  const wrap = $('mainDataTable').closest('.table-wrap');
+  wrap.insertAdjacentHTML('beforebegin', '<div id="pitaRekon" class="hidden" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-weight:700;"></div><label id="cekArsip" class="hidden" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><input type="checkbox" style="width:auto;">Tampilkan data kegiatan yang diarsip</label>');
+  $('cekArsip').querySelector('input').addEventListener('change', e => { tampilArsip = e.target.checked; navigateTo(currentNav, true); });
+  $('dataBody').addEventListener('click', e => {
+    const { wPeserta, wArsip } = e.target.dataset;
+    if (wPeserta) {
+      const w = webinarMapById.get(wPeserta), x = ringkasKegiatan(w.id);
+      $('psJudul').textContent = w.nama_webinar;
+      $('psRingkas').textContent = `Total peserta: ${x.peserta} · Total pembayaran: Rp ${formatRibuan(x.bayar) || 0} · Sudah diinput Accurate: ${x.bayarList.filter(p => p.sudah_accurate).length} dari ${x.bayarList.length}`;
+      $('psIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>No</th><th>No. Faktur</th><th>Nama</th><th>WA</th><th>Tagihan</th><th>Dibayar</th><th>Tanggal bayar</th><th>Ke</th><th>Accurate</th></tr></thead><tbody>${x.trx.map((t, i) => { const p = x.bayarList.filter(b => b.transaksi_id === t.id); return `<tr><td>${i + 1}</td><td>${esc(t.kode_transaksi)}</td><td>${esc(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)}</td><td>${esc(t.nomor_wa)}</td><td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(p.reduce((s, b) => s + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(p.map(b => formatDateId(b.tanggal_bayar)).join(', ') || '-')}</td><td>${esc([...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', ') || '-')}</td><td>${p.length && p.every(b => b.sudah_accurate) ? '✅' : '-'}</td></tr>`; }).join('')}</tbody></table>`;
+      $('pesertaModal').classList.remove('hidden');
+    }
+    if (wArsip) sekaliSaja(async () => {
+      const w = webinarMapById.get(wArsip), x = ringkasKegiatan(w.id), belum = x.bayarList.filter(p => !p.sudah_accurate).length;
+      const pesan = w.diarsip ? 'Data kegiatan ini akan muncul lagi di Penjualan dan Pembayaran.' : `Transaksi dan pembayaran "${w.nama_webinar}" akan disembunyikan.${belum ? ` Perhatian: ${belum} pembayaran belum ditandai masuk Accurate.` : ''}`;
+      if (!await askConfirm(w.diarsip ? 'Buka Arsip' : 'Arsipkan Kegiatan', pesan, 'Lanjutkan')) return;
+      const { error } = await db.from('webinar').update({ diarsip: !w.diarsip }).eq('id', w.id); if (error) throw error;
+      await refreshAllCaches(); await navigateTo('webinar', true);
+    });
+  }, true);
+  setInterval(() => {
+    if (!booted) return $('pesertaModal').classList.add('hidden');
+    $('cekArsip').classList.toggle('hidden', !['record_penjualan', 'pembayaran'].includes(currentNav));
+    const n = webinarList.filter(perluRekon).length, pita = $('pitaRekon');
+    pita.textContent = `🔔 ${n} kegiatan sudah selesai. Rekon di Accurate, lalu arsipkan di menu Kegiatan.`;
+    pita.classList.toggle('hidden', !n || currentNav === 'dashboard');
+  }, 1000);
 })();
 </script>
 </body>
