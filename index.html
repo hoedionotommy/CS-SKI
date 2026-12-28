@@ -503,6 +503,7 @@
       <button type="button" class="secondary btn-sm" id="colMenuSortDesc">↓ Z-A</button>
       <button type="button" class="secondary btn-sm" id="colMenuClearBtn">Reset</button>
     </div>
+    <button type="button" class="secondary btn-sm" style="width:100%;margin-bottom:6px;" id="colMenuClearAllBtn">Lepas Semua Filter</button>
     <button type="button" class="primary btn-sm" style="width:100%;" id="colMenuApplyBtn">Terapkan</button>
   </div>
 
@@ -1632,6 +1633,7 @@
       if (sudahKedaluwarsa()) return keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.');
       if (booted) return;
       currentUserEmail = session.user.email || 'user';
+      currentFilterUserId = session.user.id || session.user.email || 'user';
       document.getElementById('userEmailPill').textContent = currentUserEmail;
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appView').classList.remove('hidden');
@@ -2252,7 +2254,23 @@
     // NAV & TABLE
     const PAGE_SIZES = [5, 10, 20, 50, 100];
     const pagerState = { items: [], page: 1, size: 10 };
-    const colState = { sortKey: null, sortDir: 'asc', filters: {} };
+    // Filter dan urutan disimpan terpisah untuk setiap akun Supabase dan setiap menu.
+    let currentFilterUserId = 'guest';
+    let colState = { sortKey: null, sortDir: 'asc', filters: {} };
+    function colStateStorageKey(nav = currentNav) {
+      return `sk_colstate_${encodeURIComponent(currentFilterUserId || 'guest')}_${encodeURIComponent(nav || 'dashboard')}`;
+    }
+    function loadColState(nav = currentNav) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(colStateStorageKey(nav)) || 'null');
+        return saved && typeof saved === 'object'
+          ? { sortKey: saved.sortKey || null, sortDir: saved.sortDir === 'desc' ? 'desc' : 'asc', filters: saved.filters && typeof saved.filters === 'object' ? saved.filters : {} }
+          : { sortKey: null, sortDir: 'asc', filters: {} };
+      } catch (e) { return { sortKey: null, sortDir: 'asc', filters: {} }; }
+    }
+    function saveColState(nav = currentNav) {
+      try { localStorage.setItem(colStateStorageKey(nav), JSON.stringify(colState)); } catch (e) {}
+    }
     let activeMenuColKey = null, activeMenuColLabel = '';
     function getColWidths(nav) { try { return JSON.parse(localStorage.getItem(`sk_colw_${nav}`) || '{}'); } catch (e) { return {}; } }
     function saveColWidth(nav, key, w) { const cur = getColWidths(nav); cur[key] = Math.max(60, Math.round(w)); try { localStorage.setItem(`sk_colw_${nav}`, JSON.stringify(cur)); } catch (e) {} }
@@ -2271,7 +2289,9 @@
     let hitungDpTerakhir = 0;
     async function navigateTo(nav, diam = false) {
       try { sessionStorage.setItem('sk_nav', nav); } catch (e) {}
-      currentNav = nav; if (!diam) { colState.sortKey = null; colState.filters = {}; }
+      // Ambil filter milik akun + menu yang dituju; tidak dihapus saat edit/simpan.
+      currentNav = nav;
+      colState = loadColState(nav);
       document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show');
       document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === nav));
       if (!muatTerakhir) await refreshAllCaches();
@@ -2597,10 +2617,11 @@
       document.getElementById('colMenuFilterInput').oninput = draw;
       document.getElementById('colOptSelAll').onclick = () => { vals.forEach(v => colSel.add(v)); draw(); };
       document.getElementById('colOptClear').onclick = () => { colSel.clear(); draw(); };
-      document.getElementById('colMenuApplyBtn').onclick = () => { if (colSel.size) c.state.filters[key] = Array.from(colSel); else delete c.state.filters[key]; colMenu.classList.remove('show'); c.render(); };
-      document.getElementById('colMenuSortAsc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'asc'; colMenu.classList.remove('show'); c.render(); };
-      document.getElementById('colMenuSortDesc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'desc'; colMenu.classList.remove('show'); c.render(); };
-      document.getElementById('colMenuClearBtn').onclick = () => { delete c.state.filters[key]; if (c.state.sortKey === key) c.state.sortKey = null; colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuApplyBtn').onclick = () => { if (colSel.size) c.state.filters[key] = Array.from(colSel); else delete c.state.filters[key]; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuSortAsc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'asc'; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuSortDesc').onclick = () => { c.state.sortKey = key; c.state.sortDir = 'desc'; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuClearBtn').onclick = () => { delete c.state.filters[key]; if (c.state.sortKey === key) c.state.sortKey = null; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
+      document.getElementById('colMenuClearAllBtn').onclick = () => { c.state.filters = {}; c.state.sortKey = null; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
       document.getElementById('colMenuCopyBtn').onclick = () => { const lines = [activeMenuColLabel, ...c.rows.map(r => c.val(r, activeMenuColKey))]; colMenu.classList.remove('show'); copyToClipboard(lines.join('\n'), `Kolom "${activeMenuColLabel}" berhasil disalin.`); };
       const r = btn.getBoundingClientRect(); colMenu.style.left = `${Math.min(window.innerWidth - 310, Math.max(10, r.left))}px`; colMenu.style.top = `${Math.min(window.innerHeight - 360, r.bottom + 4)}px`; colMenu.classList.add('show');
     }
