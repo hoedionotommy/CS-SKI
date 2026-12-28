@@ -367,6 +367,14 @@
     .doc-ttd-area > img { position:relative; z-index:1; max-height:90px; max-width:200px; mix-blend-mode:multiply; }
     .doc-stempel { position:absolute; left:-14px; top:0; width:116px; height:116px; opacity:.72; transform:rotate(-12deg); pointer-events:none; }
 
+    #deptModal .modal-card { display:flex; flex-direction:column; max-height:92vh; overflow:hidden; }
+    #deptModal .modal-card > * { flex-shrink:0; }
+    #deptModal #deptIsi { flex:1 1 0; min-height:160px !important; max-height:none !important; overflow:auto; overscroll-behavior:contain; }
+    #deptIsi thead th { position:sticky; top:0; z-index:3; }
+    #deptIsi td { max-width:none; overflow:visible; vertical-align:top; }
+    #deptIsi td:nth-child(6), #deptIsi td:nth-child(7) { white-space:normal; min-width:180px; }
+    #deptIsi td:nth-child(9) { white-space:normal; min-width:340px; }
+
     @media print {
       @page { size:A4; margin:0; }
       html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; min-height:0 !important; }
@@ -3816,6 +3824,7 @@
   let dasar = [];
   let tampil = [];
   let dragId = null;
+  const baruDicentang = new Set();
 
   function loadOrder() {
     try {
@@ -3874,7 +3883,7 @@
     const kol = $('deptPilih').value;
     const cari = $('deptCari').value.trim().toLocaleLowerCase('id');
     const allOrdered = applySavedOrder(getDeptRecords());
-    dasar = allOrdered.filter(x => (!$('deptBelum').checked || !x.p[kol]) &&
+    dasar = allOrdered.filter(x => (!$('deptBelum').checked || !x.p[kol] || baruDicentang.has(kol + x.id)) &&
       (!cari || [
         x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
         x.nominal, x.rekening, x.dicatat, x.ditandai
@@ -3991,6 +4000,7 @@
     if (!id) return;
     const kol = $('deptPilih').value, ya = e.target.checked;
     e.target.disabled = true;
+    baruDicentang.add(kol + id);
     const { error } = await db.from('pembayaran')
       .update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null })
       .eq('id', id);
@@ -4009,6 +4019,7 @@
     stateDept.sortKey = null;
     gambarDept();
   });
+  $('deptBelum').addEventListener('input', () => baruDicentang.clear());
   ['deptBelum', 'deptCari'].forEach(id => $(id).addEventListener('input', gambarDept));
 
   $('deptResetUrutanBtn').addEventListener('click', () => {
@@ -4052,6 +4063,7 @@
   document.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', async () => {
     $('deptPilih').value = b.dataset.dept;
     $('deptBelum').checked = false;
+    baruDicentang.clear();
     $('deptCari').value = '';
     $('sidebar').classList.remove('open');
     $('sidebarOverlay').classList.remove('show');
@@ -4076,51 +4088,6 @@
       $('deptModal').classList.add('hidden');
     }
   }, 2000);
-})();
-</script>
-<script>
-// ===== PENDAFTARAN MANDIRI PESERTA =====
-(() => {
-  const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
-  const WA = 'FORMULIR PENDAFTARAN\n\nNama Lengkap (dengan Gelar) : \nNIK : \nEmail LMS : \nJenis Kelamin : \nUsia : \nNo WA : \nKota Domisili : \nAsal Instansi : \nProfesi : \nJurusan/Bidang Ilmu/Spesialis : ';
-  let daftar = [];
-  $('btnPengaturan').insertAdjacentHTML('beforebegin', '<button class="nav-btn" id="btnDaftar" type="button"><span>📥 Pendaftaran Masuk</span><span id="jmlDaftar"></span></button>');
-  document.body.insertAdjacentHTML('beforeend', `<div id="daftarModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:900px;width:96%;">
-    <div class="modal-header"><h3>Pendaftaran Masuk</h3><button type="button" class="secondary btn-sm" id="dfTutup">Tutup</button></div>
-    <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><button type="button" class="secondary btn-sm" id="dfLink">Salin link form</button><button type="button" class="secondary btn-sm" id="dfWa">Salin format WA</button><label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="dfSemua" style="width:auto;">Tampilkan yang sudah dibayar</label></div>
-    <div id="dfIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
-  const trxDari = d => transaksiList.filter(t => normalizeWa(t.nomor_wa) === d.wa && t.webinar_id === d.webinar_id && t.status !== 'Batal');
-  const sudah = d => trxDari(d).some(t => Number(t.total_tagihan) === 0 || getActivePembayaranList().some(p => p.transaksi_id === t.id));
-  async function muat() {
-    const { data, error } = await db.from('pendaftaran').select('*').order('id', { ascending: false }).limit(500);
-    if (error) { $('dfIsi').textContent = 'Belum aktif. Jalankan SQL pendaftaran di Supabase.'; return; }
-    daftar = data; const belum = data.filter(d => !sudah(d)).length; $('jmlDaftar').textContent = belum || '';
-    $('dfIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>Masuk</th><th>Nama</th><th>WA</th><th>Kegiatan</th><th>Instansi</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${data.filter(d => $('dfSemua').checked || !sudah(d)).map(d => `<tr><td>${esc(new Date(d.created_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(d.nama)}</td><td>${esc(d.wa)}</td><td>${esc(webinarMapById.get(String(d.webinar_id))?.nama_webinar || '-')}</td><td>${esc(d.instansi)}</td><td>${sudah(d) ? '✅ Sudah dibayar' : '🔴 Belum diinput'}</td><td>${sudah(d) ? '' : `<button type="button" class="primary btn-sm" data-proses="${d.id}">Input pembayaran</button> `}<button type="button" class="btn-sm btn-del" data-buang="${d.id}">Hapus</button></td></tr>`).join('')}</tbody></table>`;
-  }
-  $('dfIsi').addEventListener('click', e => {
-    const { proses, buang } = e.target.dataset;
-    if (buang) sekaliSaja(async () => { if (!await askConfirm('Hapus Pendaftaran', 'Hapus data pendaftaran ini dari daftar?', 'Hapus')) return; const { error } = await db.from('pendaftaran').delete().eq('id', Number(buang)); if (error) throw error; await muat(); });
-    if (proses) sekaliSaja(async () => {
-      const d = daftar.find(x => x.id === Number(proses)); await refreshAllCaches();
-      let c = pelangganMapByWa.get(d.wa);
-      if (!c) {
-        const { error } = await db.from('pelanggan').insert([{ nomor_wa: d.wa, nama_lengkap_gelar: d.nama, email_plataran: d.email, nik: d.nik, jenis_kelamin: d.jk, kota_domisili: d.kota, asal_instansi: d.instansi, label_profesi: d.profesi, spesialis: d.spesialis, dicatat_oleh: currentUserEmail }]);
-        if (error) throw error;
-        await refreshAllCaches(); c = pelangganMapByWa.get(d.wa);
-      }
-      $('daftarModal').classList.add('hidden');
-      const t = trxDari(d)[0];
-      if (t) return openPaymentModal(t.id, null);
-      openSalesModal(c, null); $('salesItemsRows').innerHTML = ''; addSalesItemRow(d.webinar_id);
-    });
-  });
-  const salin = (teks, pesan) => navigator.clipboard.writeText(teks).then(() => showToast('success', pesan, 3000)).catch(() => prompt('Salin teks ini:', teks));
-  $('dfLink').addEventListener('click', () => location.protocol.startsWith('http') ? salin(new URL('daftar.html', location.href).href, 'Link form disalin.') : showToast('warn', 'Link tersedia setelah aplikasi di-hosting.', 4000));
-  $('dfWa').addEventListener('click', () => salin(WA, 'Format WA disalin.'));
-  $('dfSemua').addEventListener('change', muat);
-  $('dfTutup').addEventListener('click', () => $('daftarModal').classList.add('hidden'));
-  $('btnDaftar').addEventListener('click', async () => { $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('daftarModal').classList.remove('hidden'); await refreshAllCaches(); await muat(); });
-  setInterval(() => { if (booted && !document.hidden) muat().catch(() => {}); else if (!booted) $('daftarModal').classList.add('hidden'); }, 60000);
 })();
 </script>
 <script>
