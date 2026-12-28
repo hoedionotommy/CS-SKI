@@ -196,11 +196,14 @@
     .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }\n    body.col-resizing-active { cursor: col-resize !important; user-select: none !important; }\n    body.col-resizing-active * { cursor: col-resize !important; user-select: none !important; }
     .col-menu-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
     .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
-    .col-dropdown-menu { position: fixed; width: 296px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 90; padding: 8px; display: none; }
+    .col-dropdown-menu { position: fixed; width: 296px; max-height: min(76vh, 520px); overflow-y: auto; overscroll-behavior: contain; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 150; padding: 8px; display: none; }
     .col-dropdown-menu.show { display: block; }
-    .col-opt-list { max-height: 200px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin: 6px 0; }
+    .col-opt-list { max-height: 32vh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e5e7eb; border-radius: 6px; margin: 6px 0; }
     .col-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
     .col-opt input { width: auto; }
+    #deptBaris tr[draggable="true"] { cursor: grab; }
+    #deptBaris tr.dept-dragging { opacity: .45; }
+    #deptBaris tr[draggable="true"]:hover td { background: #f0fdf4; }
 
     .val-group-hdr td { font-size: 11.5px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 7px 10px; }
     .val-grp-pel { background: #eff6ff !important; color: #1e40af !important; border-bottom: 2px solid #93c5fd !important; }
@@ -2623,7 +2626,15 @@
       document.getElementById('colMenuClearBtn').onclick = () => { delete c.state.filters[key]; if (c.state.sortKey === key) c.state.sortKey = null; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
       document.getElementById('colMenuClearAllBtn').onclick = () => { c.state.filters = {}; c.state.sortKey = null; if (!ctx) saveColState(); colMenu.classList.remove('show'); c.render(); };
       document.getElementById('colMenuCopyBtn').onclick = () => { const lines = [activeMenuColLabel, ...c.rows.map(r => c.val(r, activeMenuColKey))]; colMenu.classList.remove('show'); copyToClipboard(lines.join('\n'), `Kolom "${activeMenuColLabel}" berhasil disalin.`); };
-      const r = btn.getBoundingClientRect(); colMenu.style.left = `${Math.min(window.innerWidth - 310, Math.max(10, r.left))}px`; colMenu.style.top = `${Math.min(window.innerHeight - 360, r.bottom + 4)}px`; colMenu.classList.add('show');
+      const r = btn.getBoundingClientRect();
+      colMenu.classList.add('show');
+      const menuH = colMenu.getBoundingClientRect().height;
+      const left = Math.max(8, Math.min(window.innerWidth - colMenu.offsetWidth - 8, r.left));
+      let top = r.bottom + 4;
+      if (top + menuH > window.innerHeight - 8) top = r.top - menuH - 4;
+      top = Math.max(8, Math.min(window.innerHeight - menuH - 8, top));
+      colMenu.style.left = `${left}px`;
+      colMenu.style.top = `${top}px`;
     }
     document.addEventListener('click', e => { if (!e.target.closest('#colDropdownMenu') && !e.target.closest('.col-menu-btn')) colMenu.classList.remove('show'); });
 
@@ -3690,70 +3701,293 @@
 <script>
 // ===== DEPARTEMEN DAN STATUS ONLINE =====
 (() => {
-  const esc = s => escapeHtml(String(s ?? '')), $ = id => document.getElementById(id);
+  const esc = s => escapeHtml(String(s ?? ''));
+  const $ = id => document.getElementById(id);
   const nama = e => String(e || '-').split('@')[0];
-  document.body.insertAdjacentHTML('beforeend', `
-  <div id="deptModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:1000px;width:96%;">
-    <div class="modal-header"><h3>Departemen</h3><button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button></div>
-    <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
-    <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;"><select id="deptPilih" style="width:auto;"><option value="sudah_accurate">Finance: sudah diinput Accurate</option><option value="masuk_grup">CS: sudah dimasukkan grup WA</option></select>
-      <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="deptBelum" checked style="width:auto;">Hanya yang belum</label><input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;"></div>
-    <div id="deptIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
-  document.querySelectorAll('[data-tutup]').forEach(b => b.addEventListener('click', () => $(b.dataset.tutup).classList.add('hidden')));
+  const ORDER_KEY = 'sk_dept_manual_order_v2';
 
-  // DEPARTEMEN
-  const KOL_DEPT = ['Tanggal', 'Jam', 'Nama', 'WA', 'Kegiatan', 'Nominal', 'Ke', 'Dicatat oleh', 'Ditandai oleh'];
-  const stateDept = { filters: {}, sortKey: null, sortDir: 'asc' };
+  document.body.insertAdjacentHTML('beforeend', `
+  <div id="deptModal" class="modal-backdrop hidden" style="z-index:50;">
+    <div class="modal-card" style="max-width:1200px;width:98%;">
+      <div class="modal-header">
+        <h3>Departemen</h3>
+        <button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button>
+      </div>
+      <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
+      <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;">
+        <select id="deptPilih" style="width:auto;">
+          <option value="sudah_accurate">Finance: sudah diinput Accurate</option>
+          <option value="masuk_grup">CS: sudah dimasukkan grup WA</option>
+        </select>
+        <label style="display:flex;gap:6px;align-items:center;">
+          <input type="checkbox" id="deptBelum" style="width:auto;">Hanya yang belum
+        </label>
+        <input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;">
+        <button type="button" class="primary btn-sm" id="deptCsvBtn">Ekspor CSV</button>
+        <button type="button" class="secondary btn-sm" id="deptResetUrutanBtn">Reset urutan</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin:0 0 8px;">
+        Urutan awal mengikuti data yang pertama kali diinput. Untuk mengurutkan per kegiatan, gunakan filter kolom Kegiatan lalu geser baris dengan drag &amp; drop.
+      </div>
+      <div id="deptIsi" class="table-wrap" style="max-height:65vh;overflow:auto;min-height:0;"></div>
+    </div>
+  </div>`);
+
+  document.querySelectorAll('[data-tutup]').forEach(b =>
+    b.addEventListener('click', () => $(b.dataset.tutup).classList.add('hidden'))
+  );
+
+  const KOL_DEPT = [
+    'Tanggal', 'Jam', 'Brand', 'Nama', 'Judul Panggilan',
+    'WA', 'Kegiatan', 'Nominal', 'Ke', 'Dicatat oleh', 'Ditandai oleh'
+  ];
+  const stateDept = { filters: {}, sortKey: null, sortDir: 'asc', order: [] };
   let dasar = [];
   let tampil = [];
-  function gambarDept() {
-    const kol = $('deptPilih').value, cari = $('deptCari').value.toLowerCase(), grup = new Map();
-    buildGroupedSalesRows().forEach(g => g.items.forEach(t => grup.set(t.id, g)));
-    if (!$('deptHead')) {
-      $('deptIsi').innerHTML = `<table class="grid-excel"><thead id="deptHead"><tr><th><input type="checkbox" id="deptSemua" title="Centang semua" style="width:auto;"></th><th>No</th>${KOL_DEPT.map((k, i) => `<th>${k} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}</tr></thead><tbody id="deptBaris"></tbody></table><small id="deptJumlah"></small>`;
-      stateDept.filters = {}; stateDept.sortKey = null;
-    }
-    dasar = getActivePembayaranList().map((p, i) => ({ p, no: i + 1, sel: [formatDateId(p.tanggal_bayar), formatTime24(p.jam_bayar), pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, p.nomor_wa, grup.get(p.transaksi_id)?.kegiatanText || '-', `Rp ${formatRibuan(p.nominal)}`, p.rekening_tujuan || '-', nama(p.dicatat_oleh), p[kol] ? nama(p[kol + '_oleh']) : '-'] }))
-      .filter(x => (!$('deptBelum').checked || !x.p[kol]) && x.sel.join(' ').toLowerCase().includes(cari));
-    tampil = dasar.filter(x => Object.entries(stateDept.filters).every(([i, v]) => v.includes(String(x.sel[i]))));
-    const s = stateDept.sortKey;
-    if (s !== null) {
-      const arah = stateDept.sortDir === 'desc' ? -1 : 1, nilai = x => s === '0' ? String(x.p.tanggal_bayar || '') : (s === '5' ? Number(x.p.nominal) : String(x.sel[s]));
-      tampil = [...tampil].sort((a, b) => arah * (typeof nilai(a) === 'number' ? nilai(a) - nilai(b) : nilai(a).localeCompare(nilai(b))));
-    }
-    document.querySelectorAll('#deptHead [data-saring]').forEach(t => t.classList.toggle('has-filter', Boolean(stateDept.filters[t.dataset.saring]) || s === t.dataset.saring));
-    $('deptBaris').innerHTML = tampil.slice(0, 300).map(({ p, no, sel }) => `<tr class="${p[kol] ? 'sudah' : ''}"><td><input type="checkbox" data-tandai="${p.id}" ${p[kol] ? 'checked' : ''} style="width:auto;"></td><td><b>${no}</b></td>${sel.map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}</tr>`).join('');
-    $('deptJumlah').textContent = `Total: ${tampil.length} data${tampil.length > 300 ? ' (300 pertama ditampilkan)' : ''}`;
-    $('deptSemua').checked = tampil.length > 0 && tampil.every(x => x.p[kol]);
+  let dragId = null;
+
+  function loadOrder() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+      stateDept.order = Array.isArray(raw) ? raw.map(String) : [];
+    } catch (_) { stateDept.order = []; }
   }
+  function saveOrder() {
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(stateDept.order)); } catch (_) {}
+  }
+  function getDeptRecords() {
+    const kol = $('deptPilih').value;
+    const groups = new Map();
+    buildGroupedSalesRows().forEach(g => g.items.forEach(t => groups.set(String(t.id), g)));
+
+    return getActivePembayaranList()
+      .map(p => {
+        const trx = transaksiList.find(t => Number(t.id) === Number(p.transaksi_id));
+        const webinar = webinarMapById.get(String(trx?.webinar_id || ''));
+        const g = groups.get(String(p.transaksi_id));
+        const customer = pelangganMapByWa.get(normalizeWa(p.nomor_wa));
+        const brand = webinar?.brand || '';
+        const namaKegiatan = webinar?.nama_webinar || '';
+        const judul = webinar?.judul_panggilan || '';
+        const labelKegiatan = [brand, namaKegiatan, judul].filter(Boolean).join(' - ') || g?.kegiatanText || '-';
+        return {
+          p,
+          id: String(p.id),
+          tanggal: formatDateId(p.tanggal_bayar),
+          jam: formatTime24(p.jam_bayar),
+          brand: brand || '-',
+          nama: customer?.nama_lengkap_gelar || p.nomor_wa || '-',
+          judul: judul || '-',
+          wa: p.nomor_wa || '-',
+          kegiatan: labelKegiatan,
+          nominal: Number(p.nominal || 0),
+          rekening: p.rekening_tujuan || '-',
+          dicatat: nama(p.dicatat_oleh),
+          ditandai: p[kol] ? nama(p[kol + '_oleh']) : '-'
+        };
+      })
+      // Nomor input awal mengikuti ID pembayaran (ID lebih kecil = lebih dahulu diinput).
+      .sort((a, b) => Number(a.p.id) - Number(b.p.id));
+  }
+
+  function applySavedOrder(records) {
+    const byId = new Map(records.map(x => [x.id, x]));
+    const ordered = [];
+    stateDept.order.forEach(id => { if (byId.has(id)) { ordered.push(byId.get(id)); byId.delete(id); } });
+    records.forEach(x => { if (byId.has(x.id)) { ordered.push(x); byId.delete(x.id); } });
+    stateDept.order = ordered.map(x => x.id);
+    return ordered.map((x, i) => ({ ...x, no: i + 1 }));
+  }
+
+  function gambarDept() {
+    const kol = $('deptPilih').value;
+    const cari = $('deptCari').value.trim().toLocaleLowerCase('id');
+    const allOrdered = applySavedOrder(getDeptRecords());
+    dasar = allOrdered.filter(x => (!$('deptBelum').checked || !x.p[kol]) &&
+      (!cari || [
+        x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
+        x.nominal, x.rekening, x.dicatat, x.ditandai
+      ].join(' ').toLocaleLowerCase('id').includes(cari)));
+
+    tampil = dasar.filter(x => Object.entries(stateDept.filters)
+      .every(([i, vals]) => vals.includes(String(deptFilterValue(x, i)))));
+
+    const sortKey = stateDept.sortKey;
+    if (sortKey !== null) {
+      const direction = stateDept.sortDir === 'desc' ? -1 : 1;
+      tampil = [...tampil].sort((a, b) => {
+        const av = deptFilterValue(a, sortKey), bv = deptFilterValue(b, sortKey);
+        return direction * (sortKey === '7'
+          ? Number(av || 0) - Number(bv || 0)
+          : String(av).localeCompare(String(bv), 'id', { numeric: true }));
+      });
+    }
+
+    const table = $('deptIsi');
+    if (!$('deptHead')) {
+      table.innerHTML = `
+        <table class="grid-excel">
+          <thead id="deptHead"><tr>
+            <th style="width:38px;">Geser</th><th style="width:42px;">No</th>
+            ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}
+            <th style="width:48px;">Status</th>
+          </tr></thead>
+          <tbody id="deptBaris"></tbody>
+        </table>
+        <small id="deptJumlah"></small>`;
+    }
+
+    document.querySelectorAll('#deptHead [data-saring]').forEach(th =>
+      th.classList.toggle('has-filter', Boolean(stateDept.filters[th.dataset.saring]) ||
+        stateDept.sortKey === th.dataset.saring)
+    );
+
+    $('deptBaris').innerHTML = tampil.map(x => `
+      <tr class="${x.p[kol] ? 'sudah' : ''}" draggable="true" data-dept-row="${esc(x.id)}">
+        <td style="text-align:center;cursor:grab;" title="Tarik untuk mengurutkan">⠿</td>
+        <td><b>${x.no}</b></td>
+        ${[
+          x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
+          'Rp ' + formatRibuan(x.nominal), x.rekening, x.dicatat, x.ditandai
+        ].map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}
+        <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
+      </tr>`).join('');
+
+    $('deptJumlah').textContent =
+      `Total: ${tampil.length} data${tampil.length > 300 ? '' : ''}. Nomor mengikuti urutan input / urutan drag & drop.`;
+  }
+
+  function deptFilterValue(x, idx) {
+    return String([
+      x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
+      x.nominal, x.rekening, x.dicatat, x.ditandai
+    ][Number(idx)] ?? '');
+  }
+
   $('deptIsi').addEventListener('click', e => {
-    const t = e.target.closest('[data-saring]'); if (!t) return;
+    const btn = e.target.closest('[data-saring]');
+    if (!btn) return;
     e.stopPropagation();
-    openColMenu(t, t.dataset.saring, KOL_DEPT[t.dataset.saring], { rows: dasar, val: (r, k) => String(r.sel[k]), state: stateDept, render: gambarDept });
-  });
-  $('deptIsi').addEventListener('change', e => {
-    if (e.target.id !== 'deptSemua') return;
-    const kol = $('deptPilih').value, ya = e.target.checked, ids = tampil.filter(x => Boolean(x.p[kol]) !== ya).map(x => x.p.id);
-    sekaliSaja(async () => {
-      if (ids.length && await askConfirm('Centang Semua', `${ids.length} data sesuai filter akan ${ya ? 'DICENTANG' : 'DIHAPUS centangnya'}. Lanjutkan?`, 'Lanjutkan')) {
-        for (let i = 0; i < ids.length; i += 200) {
-          const { error } = await db.from('pembayaran').update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null }).in('id', ids.slice(i, i + 200));
-          if (error) { showToast('error', error.message, 5000); break; }
-        }
-        await refreshAllCaches();
-      }
-      gambarDept();
+    openColMenu(btn, btn.dataset.saring, KOL_DEPT[Number(btn.dataset.saring)], {
+      rows: dasar,
+      val: deptFilterValue,
+      state: stateDept,
+      render: gambarDept
     });
   });
-  $('deptIsi').addEventListener('change', async e => {
-    const id = Number(e.target.dataset.tandai); if (!id) return;
-    const kol = $('deptPilih').value, ya = e.target.checked; e.target.disabled = true;
-    const { error } = await db.from('pembayaran').update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null }).eq('id', id);
-    if (error) { e.target.checked = !ya; e.target.disabled = false; return showToast('error', error.message, 5000); }
-    await refreshAllCaches(); gambarDept();
+
+  $('deptIsi').addEventListener('dragstart', e => {
+    const tr = e.target.closest('[data-dept-row]');
+    if (!tr) return;
+    dragId = tr.dataset.deptRow;
+    tr.classList.add('dept-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragId);
   });
-  ['deptPilih', 'deptBelum', 'deptCari'].forEach(i => $(i).addEventListener('input', gambarDept));
-  document.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', async () => { $('deptPilih').value = b.dataset.dept; $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show'); $('deptModal').classList.remove('hidden'); await refreshAllCaches(); gambarDept(); }));
+  $('deptIsi').addEventListener('dragover', e => {
+    const tr = e.target.closest('[data-dept-row]');
+    if (!tr || !dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  });
+  $('deptIsi').addEventListener('drop', e => {
+    const target = e.target.closest('[data-dept-row]');
+    if (!target || !dragId || target.dataset.deptRow === dragId) return;
+    e.preventDefault();
+    const visibleIds = tampil.map(x => x.id);
+    const from = visibleIds.indexOf(dragId), to = visibleIds.indexOf(target.dataset.deptRow);
+    if (from < 0 || to < 0) return;
+    visibleIds.splice(to, 0, visibleIds.splice(from, 1)[0]);
+
+    // Ganti hanya slot baris yang sedang tampil; urutan baris tersembunyi tetap terjaga.
+    const fullOrder = [...stateDept.order];
+    const visibleSet = new Set(tampil.map(x => x.id));
+    const slots = [];
+    fullOrder.forEach((id, i) => { if (visibleSet.has(id)) slots.push(i); });
+    slots.forEach((slot, i) => { fullOrder[slot] = visibleIds[i]; });
+    stateDept.order = fullOrder;
+    saveOrder();
+    dragId = null;
+    gambarDept();
+  });
+  $('deptIsi').addEventListener('dragend', () => {
+    dragId = null;
+    document.querySelectorAll('.dept-dragging').forEach(x => x.classList.remove('dept-dragging'));
+  });
+
+  $('deptIsi').addEventListener('change', async e => {
+    const id = Number(e.target.dataset.tandai);
+    if (!id) return;
+    const kol = $('deptPilih').value, ya = e.target.checked;
+    e.target.disabled = true;
+    const { error } = await db.from('pembayaran')
+      .update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null })
+      .eq('id', id);
+    if (error) {
+      e.target.checked = !ya;
+      e.target.disabled = false;
+      return showToast('error', error.message, 5000);
+    }
+    await refreshAllCaches();
+    // Baris tetap ditampilkan agar status bisa langsung dicentang / dilepas kembali.
+    gambarDept();
+  });
+
+  $('deptPilih').addEventListener('change', () => {
+    stateDept.filters = {};
+    stateDept.sortKey = null;
+    gambarDept();
+  });
+  ['deptBelum', 'deptCari'].forEach(id => $(id).addEventListener('input', gambarDept));
+
+  $('deptResetUrutanBtn').addEventListener('click', () => {
+    stateDept.order = getDeptRecords().map(x => x.id);
+    saveOrder();
+    stateDept.sortKey = null;
+    gambarDept();
+    showToast('success', 'Urutan dikembalikan sesuai urutan input pertama.', 3000);
+  });
+
+  function csvCell(value) {
+    const s = String(value ?? '');
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  $('deptCsvBtn').addEventListener('click', () => {
+    if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
+    const headers = [
+      'No', 'Tanggal', 'Jam', 'Brand', 'Nama', 'Judul Panggilan',
+      'No. WA', 'Kegiatan', 'Nominal', 'Ke Rekening',
+      'Dicatat Oleh', 'Ditandai Oleh'
+    ];
+    const rows = tampil.map(x => [
+      x.no, x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa,
+      x.kegiatan, x.nominal, x.rekening, x.dicatat, x.ditandai
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : 'cs';
+    a.download = `departemen_${bagian}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('success', `CSV berhasil diekspor (${rows.length} baris).`, 3000);
+  });
+
+  loadOrder();
+  document.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', async () => {
+    $('deptPilih').value = b.dataset.dept;
+    $('deptBelum').checked = false;
+    $('deptCari').value = '';
+    $('sidebar').classList.remove('open');
+    $('sidebarOverlay').classList.remove('show');
+    $('deptModal').classList.remove('hidden');
+    await refreshAllCaches();
+    gambarDept();
+  }));
 
   // STATUS ONLINE, mengikuti status login
   let kanal = null;
@@ -3761,10 +3995,14 @@
     $('impBtn')?.closest('.aksi-menu')?.parentElement.classList.toggle('hidden', currentNav === 'dp_penjualan');
     if (booted && !kanal) {
       kanal = db.channel('online', { config: { presence: { key: currentUserEmail } } });
-      kanal.on('presence', { event: 'sync' }, () => { $('onlineList').innerHTML = '🟢 Online: <b>' + Object.keys(kanal.presenceState()).map(x => esc(nama(x))).join(', ') + '</b>'; })
-        .subscribe(s => { if (s === 'SUBSCRIBED') kanal.track({ sejak: new Date().toISOString() }); });
+      kanal.on('presence', { event: 'sync' }, () => {
+        $('onlineList').innerHTML = '🟢 Online: <b>' +
+          Object.keys(kanal.presenceState()).map(x => esc(nama(x))).join(', ') + '</b>';
+      }).subscribe(st => { if (st === 'SUBSCRIBED') kanal.track({ sejak: new Date().toISOString() }); });
     } else if (!booted && kanal) {
-      db.removeChannel(kanal); kanal = null; $('deptModal').classList.add('hidden');
+      db.removeChannel(kanal);
+      kanal = null;
+      $('deptModal').classList.add('hidden');
     }
   }, 2000);
 })();
