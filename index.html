@@ -193,7 +193,7 @@
     tr.clickable-row:hover td { background: #f0fdf4; }
     .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-right: 8px; }
     .col-resizer { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
-    .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }
+    .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }\n    body.col-resizing-active { cursor: col-resize !important; user-select: none !important; }\n    body.col-resizing-active * { cursor: col-resize !important; user-select: none !important; }
     .col-menu-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
     .col-menu-btn.has-filter { background: var(--brand); color: #ffffff; border-color: var(--brand-dark); }
     .col-dropdown-menu { position: fixed; width: 296px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,0.18); z-index: 90; padding: 8px; display: none; }
@@ -2395,7 +2395,58 @@
     }
     function thFilter(label, key, defaultW = 150, extraClass = '') { const w = getColWidths(currentNav)[key] || defaultW, f = (colState.filters[key] || []).length > 0, s = colState.sortKey === key; return `<th data-col-key="${escapeHtml(key)}" data-col-label="${escapeHtml(label)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`; }
     function thNo() { const w = getColWidths(currentNav)._no || 68; return `<th class="no-cell" style="width:${w}px">No<span class="col-resizer" data-resize-key="_no"></span></th>`; }
-    function attachColumnResizers() { document.querySelectorAll('#mainDataTable .col-resizer').forEach(handle => { handle.addEventListener('mousedown', ev => { ev.preventDefault(); ev.stopPropagation(); const th = handle.parentElement, key = handle.dataset.resizeKey, startX = ev.clientX, startW = th.getBoundingClientRect().width; handle.classList.add('resizing'); const onMove = me => { th.style.width = `${Math.max(60, startW + (me.clientX - startX))}px`; }; const onUp = () => { handle.classList.remove('resizing'); saveColWidth(currentNav, key, th.getBoundingClientRect().width); document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }; document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp); }); }); }
+    function attachColumnResizers() {
+      document.querySelectorAll('#mainDataTable .col-resizer').forEach(handle => {
+        const th = handle.parentElement;
+        const key = handle.dataset.resizeKey;
+        // Tarik garis di kanan judul kolom untuk mengubah lebar secara manual.
+        handle.addEventListener('mousedown', ev => {
+          ev.preventDefault(); ev.stopPropagation();
+          const startX = ev.clientX, startW = th.getBoundingClientRect().width;
+          handle.classList.add('resizing');
+          document.body.classList.add('col-resizing-active');
+          const onMove = me => {
+            const nextW = Math.max(44, Math.min(700, startW + (me.clientX - startX)));
+            th.style.width = `${nextW}px`;
+          };
+          const onUp = () => {
+            handle.classList.remove('resizing');
+            document.body.classList.remove('col-resizing-active');
+            saveColWidth(currentNav, key, th.getBoundingClientRect().width);
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+          };
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+
+        // Double-click garis kolom: sesuaikan otomatis dengan isi terpanjang.
+        handle.addEventListener('dblclick', ev => {
+          ev.preventDefault(); ev.stopPropagation();
+          const table = document.getElementById('mainDataTable');
+          const colIndex = Array.from(th.parentElement.children).indexOf(th);
+          const cells = Array.from(table.querySelectorAll('tr')).map(row => row.children[colIndex]).filter(Boolean);
+          let best = 60;
+          cells.forEach(cell => {
+            let contentWidth = Math.max(cell.scrollWidth || 0, cell.getBoundingClientRect().width);
+            const text = (cell.innerText || cell.textContent || '').trim();
+            if (text) {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              const rect = range.getBoundingClientRect();
+              contentWidth = Math.max(contentWidth, rect.width + 26);
+            }
+            cell.querySelectorAll('input,select,textarea,button').forEach(el => {
+              contentWidth = Math.max(contentWidth, el.scrollWidth + 24);
+            });
+            best = Math.max(best, contentWidth + 8);
+          });
+          const fitted = Math.max(60, Math.min(520, Math.ceil(best)));
+          th.style.width = `${fitted}px`;
+          saveColWidth(currentNav, key, fitted);
+        });
+      });
+    }
 
     async function recalculateInvoiceGroup(items) { if (!items || !items.length) return; const ids = items.map(t => t.id); const pays = pembayaranList.filter(p => ids.includes(p.transaksi_id) && String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)); let totalPaid = pays.reduce((a, p) => a + Number(p.nominal || 0), 0); for (const t of items) { if (String(t.status) === 'Batal') continue; const isFree = isFreePackageMode(extractPackageModeFromKet(t.keterangan)); const tag = Number(t.total_tagihan || 0), cut = Math.min(tag, totalPaid); totalPaid -= cut; await db.from('transaksi').update({ terbayar: cut, sisa: Math.max(0, tag - cut), status: (isFree || (cut >= tag && tag > 0)) ? 'Lunas' : 'Belum Lunas' }).eq('id', t.id); } }
 
