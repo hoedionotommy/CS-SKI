@@ -2857,7 +2857,7 @@
     function cariPelangganAuto(wa, email, nama) {
       const byWa = wa && pelangganMapByWa.get(wa); if (byWa) return byWa;
       const byEmail = email && pelangganList.find(p => String(p.email_plataran || '').toLowerCase() === email.toLowerCase()); if (byEmail) return byEmail;
-      const n = namaPolos(nama); if (wa || email || !n) return null;
+      const n = namaPolos(nama); if (!n) return null;
       const sama = pelangganList.filter(p => namaPolos(p.nama_lengkap_gelar) === n);
       return sama.length === 1 ? sama[0] : null;
     }
@@ -2866,7 +2866,7 @@
       return splitBlocksAuto(rawText).map((asli, idx) => {
         const blk = asli.replace(/:[ \t]*\n\s*(?=(?!terima|punya|syarat|\()[^\n:]+(?:\n|$))/gi, ': ');
         const getVal = pats => { for (const re of pats) { const m = blk.match(re); if (m && m[1]) return m[1].trim(); } return ''; };
-        const nik = getVal([/\bNIK\s*[:=-][ \t]*([^\n]+)/i]).replace(/\D/g, ''), nikInfo = parseNikInfo(nik);
+        const nik = getVal([/\bNIK(?:\s*\([^\n:]*\))?\s*[:=-][ \t]*([^\n]+)/i]).replace(/\D/g, ''), nikInfo = parseNikInfo(nik);
         const header = blk.split('\n').find(l => HEADER_AUTO.test(l)) || '';
         let nama = getVal([/Nama\s*Lengkap[^\n:]*:[ \t]*([^\n]+)/i, /Nama\s*Lengkap[^\n:]*:[ \t]*\n\s*([^\n:]+)(?=\n|$)/i, /\bNama\s*[:=-][ \t]*([^\n]+)/i, /Nama\s*(?:Di\s*)?LMS\s*:[ \t]*([^\n]+)/i]);
         const waRaw = getVal([/(?:No\.?\s*(?:WA|WhatsApp|HP|Telp)|WhatsApp|WA)\s*[:=-][ \t]*([^\n]+)/i]);
@@ -2909,6 +2909,10 @@
       const jenisOpts = getJenisKegiatanOptions(), leadOpts = getLeadSourceOptions(), methodOpts = ['', ...getPaymentMethods()];
       let dl = document.getElementById('dlMetodeDari'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlMetodeDari'; document.body.appendChild(dl); }
       dl.innerHTML = methodOpts.filter(Boolean).map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
+      let dlProf = document.getElementById('dlAutoProfesi'); if (!dlProf) { dlProf = document.createElement('datalist'); dlProf.id = 'dlAutoProfesi'; document.body.appendChild(dlProf); }
+      dlProf.innerHTML = getProfesiOptions().map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
+      let dlSpec = document.getElementById('dlAutoSpesialis'); if (!dlSpec) { dlSpec = document.createElement('datalist'); dlSpec.id = 'dlAutoSpesialis'; document.body.appendChild(dlSpec); }
+      dlSpec.innerHTML = getSpesialisOptions('Dokter Spesialis').map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
@@ -2922,8 +2926,8 @@
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="usia" data-i="${i}" value="${escapeHtml(String(r.usia ?? ''))}" style="min-width:60px;" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="kota" data-i="${i}" value="${escapeHtml(String(r.kota ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="instansi" data-i="${i}" value="${escapeHtml(String(r.instansi ?? ''))}" style="min-width:150px;" /></td>
-          <td class="val-col-pel"><input class="mini-inp" data-ap-f="profesi" data-i="${i}" value="${escapeHtml(String(r.profesi ?? ''))}" style="min-width:150px;" /></td>
-          <td class="val-col-pel"><input class="mini-inp" data-ap-f="spesialis" data-i="${i}" value="${escapeHtml(String(r.spesialis ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="profesi" data-i="${i}" list="dlAutoProfesi" value="${escapeHtml(String(r.profesi ?? ''))}" style="min-width:150px;" /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="spesialis" data-i="${i}" list="dlAutoSpesialis" value="${escapeHtml(String(r.spesialis ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-trx"><input type="date" class="mini-inp" data-ap-f="tanggal" data-i="${i}" value="${escapeHtml(r.tanggal)}" /></td>
           <td class="val-col-trx"><input type="time" class="mini-inp" data-ap-f="jam" data-i="${i}" value="${escapeHtml(r.jam)}" /></td>
           <td class="val-col-trx"><select class="mini-sel" data-ap-f="webId" data-i="${i}"><option value="">(pilihan di atas)</option>${webinarList.map(w => `<option value="${w.id}" ${String(r.webId || '') === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></td>
@@ -2983,6 +2987,8 @@
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       autoValidatedRows = parseAutoBlocks(raw, web ? String(web.jenis_kegiatan || '').trim() : '');
+      autoValidatedRows.sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || String(a.jam || '').localeCompare(String(b.jam || '')));
+      autoValidatedRows.forEach((r, i) => r.idx = i + 1);
       revalidateAutoRowsState();
     });
 
@@ -3121,7 +3127,7 @@
       } catch (err) { showToast('error', err?.message || 'Gagal menyimpan auto-paste.', 3000); return null; }
       finally { btn.disabled = false; }
     }
-    document.getElementById('autoSaveOnlyBtn').addEventListener('click', async () => { const res = await sekaliSaja(saveAutoValidatedBatch); if (res) { clearDraftDirty(); document.getElementById('salesModal').classList.add('hidden'); modalStack = []; returnToSalesAutoAfterPay = false; navigateTo('record_penjualan'); } });
+    document.getElementById('autoSaveOnlyBtn').addEventListener('click', async () => { const res = await sekaliSaja(saveAutoValidatedBatch); if (res) { clearDraftDirty(); returnToSalesAutoAfterPay = false; showToast('success', `${res.savedCount} data tersimpan. Jendela tetap terbuka; klik Tutup jika sudah selesai.`, 4000); } });
 
     async function saveSalesRecord(openPayAfter) {
       if (isSavingSales) return;
@@ -3173,7 +3179,7 @@
         await refreshAllCaches();
         lastSavedSalesSignature = sig; lastSavedSalesFirstId = firstTrxId; lastSavedSalesMeta = { wa: waDb, tgl, lead, pkgMode, ketRaw, totalTagihan: items.reduce((a, x) => a + x.nom, 0) };
         showToast('success', 'Record penjualan tersimpan.', 3000);
-        if (openPayAfter && !isFree) { document.getElementById('salesModal').classList.add('hidden'); openPaymentModal(firstTrxId, null, 'salesModal', 'Transfer BRI', lastSavedSalesMeta); }
+        if (openPayAfter && !isFree) { document.getElementById('salesModal').classList.add('hidden'); openPaymentModal(firstTrxId, null, 'salesModal', '', lastSavedSalesMeta); }
         else { clearDraftDirty(); document.getElementById('salesModal').classList.add('hidden'); modalStack = []; navigateTo('record_penjualan'); }
       } catch (err) { alertEl.className = 'alert error'; alertEl.textContent = err.message; alertEl.classList.remove('hidden'); showToast('error', err.message, 3000); }
       finally { setSalesSavingState(false); }
@@ -3216,7 +3222,7 @@
       populatePayTrxSelect(wa, seedTrx?.id || '');
       document.getElementById('payTanggalBayar').value = (editPayRow?.tanggal_bayar || stagedSalesMeta?.tgl || todayJakarta()).slice(0, 10);
       document.getElementById('payJamBayar').value = formatTime24(editPayRow?.jam_bayar) !== '-' ? formatTime24(editPayRow?.jam_bayar) : nowTimeJakarta();
-      syncMethodSelects(editPayRow?.metode_pembayaran || defaultMethod || ''); document.getElementById('payMetode').value = editPayRow?.metode_pembayaran || defaultMethod || ''; isiRekening('payRekening', editPayRow?.rekening_tujuan || '');
+      syncMethodSelects(editPayRow?.metode_pembayaran || defaultMethod || ''); document.getElementById('payMetode').value = editPayRow?.metode_pembayaran || defaultMethod || ''; isiRekening('payRekening', editPayRow?.rekening_tujuan || 'Mandiri');
       payNomEl.value = editPayRow ? (formatRibuan(editPayRow.nominal) || '0') : '';
       document.getElementById('payUseDpCheck').checked = lockedDp > 0; payDpNomEl.value = lockedDp > 0 ? formatRibuan(lockedDp) : '';
       const ketInput = document.getElementById('payKeterangan');
@@ -3440,13 +3446,13 @@
           <div><label>Email Plataran</label><input id="gf_email" type="email" value="${escapeHtml(row?.email_plataran || '')}" /></div>
           <div><label>Kota / Kabupaten Domisili (Bisa ketik / pilih)</label><input id="gf_kota" list="indonesiaKabKotaList" value="${escapeHtml(curKota)}" placeholder="Contoh: Jakarta / Jaksel / Malang" /></div>
           <div><label>Asal Instansi</label><input id="gf_inst" value="${escapeHtml(row?.asal_instansi || '')}" /></div>
-          <div><div class="label-inline"><label for="gf_prof">Profesi</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddProfBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManProfBtn">Kelola</button></span></div><select id="gf_prof">${profOpts.map(o => `<option value="${escapeHtml(o)}" ${curProf === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></div>
-          <div><div class="label-inline"><label for="gf_spec">Spesialis</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddSpecBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManSpecBtn">Kelola</button></span></div><select id="gf_spec"><option value="">-- Pilih Spesialis --</option>${specOpts.map(o => `<option value="${escapeHtml(o)}" ${row?.spesialis === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></div>`;
+          <div><div class="label-inline"><label for="gf_prof">Profesi</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddProfBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManProfBtn">Kelola</button></span></div><input id="gf_prof" list="gf_prof_list" value="${escapeHtml(curProf)}" placeholder="Ketik untuk mencari profesi" /><datalist id="gf_prof_list">${profOpts.map(o => `<option value="${escapeHtml(o)}"></option>`).join('')}</datalist></div>
+          <div><div class="label-inline"><label for="gf_spec">Spesialis</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddSpecBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManSpecBtn">Kelola</button></span></div><input id="gf_spec" list="gf_spec_list" value="${escapeHtml(row?.spesialis || '')}" placeholder="Ketik untuk mencari spesialis" /><datalist id="gf_spec_list">${specOpts.map(o => `<option value="${escapeHtml(o)}"></option>`).join('')}</datalist></div>`;
         const nikEl = document.getElementById('gf_nik'), jkEl = document.getElementById('gf_jk'), usiaEl = document.getElementById('gf_usia'), profEl = document.getElementById('gf_prof'), specEl = document.getElementById('gf_spec');
-        const refreshSpecSelect = (keepVal = '') => { const opts = getSpesialisOptions(profEl.value); const cur = keepVal || specEl.value; specEl.innerHTML = `<option value="">-- Pilih Spesialis --</option>` + opts.map(o => `<option value="${escapeHtml(o)}" ${cur === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join(''); };
+        const refreshSpecSelect = (keepVal = '') => { const opts = getSpesialisOptions(profEl.value); const cur = keepVal || specEl.value; const dl = document.getElementById('gf_spec_list'); dl.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}"></option>`).join(''); specEl.value = cur; };
         nikEl.addEventListener('input', () => { const info = parseNikInfo(nikEl.value); if (info) { jkEl.value = info.jk; usiaEl.value = info.usia; } });
         profEl.addEventListener('change', () => refreshSpecSelect(''));
-        document.getElementById('gfAddProfBtn').onclick = () => { const v = addProfesiOption(prompt('Profesi baru:')); if (v) { profEl.innerHTML = getProfesiOptions().map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); profEl.value = v; refreshSpecSelect(''); } };
+        document.getElementById('gfAddProfBtn').onclick = () => { const v = addProfesiOption(prompt('Profesi baru:')); if (v) { document.getElementById('gf_prof_list').innerHTML = getProfesiOptions().map(o => `<option value="${escapeHtml(o)}"></option>`).join(''); profEl.value = v; refreshSpecSelect(''); } };
         document.getElementById('gfManProfBtn').onclick = () => openOptionManager('profesi', v => { profEl.innerHTML = getProfesiOptions().map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); if (v) profEl.value = v; refreshSpecSelect(''); });
         document.getElementById('gfAddSpecBtn').onclick = () => { const v = addSpesialisOption(prompt('Spesialis baru:')); if (v) refreshSpecSelect(v); };
         document.getElementById('gfManSpecBtn').onclick = () => openOptionManager('spesialis', v => refreshSpecSelect(v));
