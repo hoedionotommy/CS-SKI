@@ -2403,6 +2403,7 @@
       else openGenericModal(currentNav, null);
     });
 
+    function namaBulan(tgl) { const d = new Date(String(tgl || '').slice(0, 10) + 'T00:00:00'); return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); }
     function colVal(r, k) {
       if (k === '_pelanggan') return pelangganMapByWa.get(normalizeWa(r.nomor_wa))?.nama_lengkap_gelar || r.nama_lengkap_gelar || r.nomor_wa || '';
       if (k === 'kota_domisili') return normalizeKotaDomisili(r.kota_domisili || '');
@@ -2542,7 +2543,7 @@
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? getActivePembayaranList() : [...refundList];
       if ((currentNav === 'record_penjualan' || currentNav === 'pembayaran') && !tampilArsip) rows = rows.filter(r => !terarsip(currentNav === 'pembayaran' ? indeks().trx.get(r.transaksi_id)?.webinar_id : (r.items?.[0]?.webinar_id ?? r.webinar_id)));
-      if (currentNav === 'webinar') rows = rows.map(w => { const x = ringkasKegiatan(w.id); return { ...w, total_peserta: x.peserta, total_bayar: x.bayar, status_arsip: w.diarsip ? 'Arsip' : (perluRekon(w) ? 'Selesai - rekon' : 'Aktif') }; });
+      if (currentNav === 'webinar') rows = rows.map(w => { const x = ringkasKegiatan(w.id); return { ...w, bulan: namaBulan(w.tanggal_mulai), total_peserta: x.peserta, total_bayar: x.bayar, status_arsip: w.diarsip ? 'Arsip' : (perluRekon(w) ? 'Selesai - rekon' : 'Aktif') }; });
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1, dicatat_oleh: r.dicatat_oleh || r.items?.[0]?.dicatat_oleh || '' }));
       if (currentNav === 'pembayaran') {
         const perTrx = new Map(); buildGroupedSalesRows().forEach(g => g.items.forEach(t => perTrx.set(t.id, g)));
@@ -2551,7 +2552,7 @@
       rows = applyManualOrder(rows, currentNav);
       Object.keys(colState.filters).forEach(k => { if (colState.filters[k]?.length) rows = rows.filter(r => colState.filters[k].includes(colVal(r, k))); });
       if (colState.sortKey) {
-        const d = colState.sortDir === 'desc' ? -1 : 1, k = colState.sortKey;
+        const d = colState.sortDir === 'desc' ? -1 : 1, k = colState.sortKey === 'bulan' ? 'tanggal_mulai' : colState.sortKey;
         rows.sort((a, b) => isNumericSortKey(k) ? (Number(a[k] || 0) - Number(b[k] || 0)) * d : colVal(a, k).localeCompare(colVal(b, k), 'id', { numeric: true }) * d);
       }
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1 }));
@@ -2686,8 +2687,8 @@
         body.querySelectorAll('[data-ref-edit]').forEach(b => b.addEventListener('click', () => { const r = rows[Number(b.dataset.refEdit)]; openRefundModal(dpRowOrTrxId(r), r); }));
         body.querySelectorAll('[data-ref-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('refund', rows[Number(b.dataset.refDel)])));
       } else if (currentNav === 'webinar') {
-        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 260)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Tanggal Mulai', 'tanggal_mulai', 135)}${thFilter('Total Peserta', 'total_peserta', 130, 'num-cell')}${thFilter('Total Pembayaran', 'total_bayar', 165, 'num-cell')}${thFilter('Status', 'status_arsip', 150)}</tr>`;
-        body.innerHTML = rows.map((w, i) => `<tr><td class="no-cell">${w._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button><button class="btn-sm btn-del" data-w-del="${i}">Hapus</button><button class="btn-sm secondary" data-w-peserta="${w.id}">Lihat peserta</button><button class="btn-sm secondary" data-w-arsip="${w.id}">${w.diarsip ? 'Buka arsip' : 'Arsipkan'}</button></div></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td><td class="num-cell">${w.total_peserta}</td><td class="num-cell">Rp ${formatRibuan(w.total_bayar) || '0'}</td><td>${w.status_arsip}</td></tr>`).join('');
+        head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${thFilter('Brand', 'brand', 180)}${thFilter('Nama Kegiatan', 'nama_webinar', 260)}${thFilter('Jenis', 'jenis_kegiatan', 120)}${thFilter('Tanggal Mulai', 'tanggal_mulai', 135)}${thFilter('Bulan', 'bulan', 140)}${thFilter('Total Peserta', 'total_peserta', 130, 'num-cell')}${thFilter('Total Pembayaran', 'total_bayar', 165, 'num-cell')}${thFilter('Status', 'status_arsip', 150)}</tr>`;
+        body.innerHTML = rows.map((w, i) => `<tr><td class="no-cell">${w._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-w-edit="${i}">Edit</button><button class="btn-sm btn-del" data-w-del="${i}">Hapus</button><button class="btn-sm secondary" data-w-peserta="${w.id}">Lihat peserta</button><button class="btn-sm secondary" data-w-arsip="${w.id}">${w.diarsip ? 'Buka arsip' : 'Arsipkan'}</button></div></td><td>${escapeHtml(w.brand || '-')}</td><td>${escapeHtml(w.nama_webinar)}</td><td>${escapeHtml(w.jenis_kegiatan || '-')}</td><td>${escapeHtml(formatDateId(w.tanggal_mulai))}</td><td>${escapeHtml(w.bulan)}</td><td class="num-cell">${w.total_peserta}</td><td class="num-cell">Rp ${formatRibuan(w.total_bayar) || '0'}</td><td>${w.status_arsip}</td></tr>`).join('');
         body.querySelectorAll('[data-w-edit]').forEach(b => b.addEventListener('click', () => openGenericModal('webinar', rows[Number(b.dataset.wEdit)])));
         body.querySelectorAll('[data-w-del]').forEach(b => b.addEventListener('click', () => deleteRowByMenu('webinar', rows[Number(b.dataset.wDel)])));
       }
@@ -2815,7 +2816,7 @@
       if (currentNav === 'pembayaran') return { title: 'Riwayat Pembayaran', numCols: ['Nominal'], rows: getActivePembayaranList().filter(p => inDateRange(p.tanggal_bayar, start, end)).map((p, i) => ({ No: i + 1, Tanggal: String(p.tanggal_bayar || '').slice(0, 10), Jam: formatTime24(p.jam_bayar), Pelanggan: pelangganMapByWa.get(normalizeWa(p.nomor_wa))?.nama_lengkap_gelar || p.nomor_wa, Nominal: Number(p.nominal || 0), Metode: p.metode_pembayaran || '' , 'Ke Rekening': p.rekening_tujuan || ''})) };
       if (currentNav === 'dp_penjualan') return { title: 'DP / Uang Muka', numCols: ['Nominal', 'Sisa Saldo'], rows: dpList.filter(d => inDateRange(d.tanggal_dp, start, end)).map((d, i) => ({ No: i + 1, Tanggal: String(d.tanggal_dp || '').slice(0, 10), Jam: formatTime24(d.jam_bayar), Pelanggan: pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa, 'No. WA': d.nomor_wa, Nominal: Number(d.nominal || 0), 'Sisa Saldo': Number(d.sisa_saldo ?? d.nominal ?? 0), Metode: d.metode || '', Status: d.status || 'Aktif' })) };
       if (currentNav === 'refund_penjualan') return { title: 'Refund Penjualan', numCols: ['Nominal Refund'], rows: refundList.filter(r => inDateRange(r.tanggal_refund, start, end)).map((r, i) => ({ No: i + 1, Tanggal: String(r.tanggal_refund || '').slice(0, 10), 'ID Transaksi': r.transaksi_id, 'ID DP': r.dp_pelanggan_id || '', 'Nominal Refund': Number(r.nominal || 0), Keterangan: r.keterangan || '' })) };
-      return { title: 'Daftar Kegiatan', numCols: [], rows: webinarList.filter(w => inDateRange(w.tanggal_mulai, start, end)).map((w, i) => ({ No: i + 1, Kode: w.kode_webinar || '', Brand: w.brand || '', 'Nama Kegiatan': w.nama_webinar, Panggilan: w.judul_panggilan || '', Jenis: w.jenis_kegiatan || '', 'Tanggal Mulai': String(w.tanggal_mulai || '').slice(0, 10) })) };
+      return { title: 'Daftar Kegiatan', numCols: [], rows: webinarList.filter(w => inDateRange(w.tanggal_mulai, start, end)).map((w, i) => ({ No: i + 1, Kode: w.kode_webinar || '', Brand: w.brand || '', 'Nama Kegiatan': w.nama_webinar, Panggilan: w.judul_panggilan || '', Jenis: w.jenis_kegiatan || '', 'Tanggal Mulai': String(w.tanggal_mulai || '').slice(0, 10), Bulan: namaBulan(w.tanggal_mulai) })) };
     }
     function getTemplateSpec() {
       if (currentNav === 'webinar') return { title: 'Template Impor Kegiatan', numCols: [], rows: [{ No: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Kegiatan Contoh', judul_panggilan: 'KC-2026', jenis_kegiatan: 'Webinar', tanggal_mulai: '2026-12-25' }] };
