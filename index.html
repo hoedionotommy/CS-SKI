@@ -3866,7 +3866,8 @@
           <input type="checkbox" id="deptBelum" style="width:auto;">Hanya yang belum
         </label>
         <input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;">
-        <button type="button" class="primary btn-sm" id="deptCsvBtn">Ekspor CSV</button>
+        <button type="button" class="primary btn-sm" id="deptCsvBtn">Ekspor Database</button>
+        <button type="button" class="secondary btn-sm hidden" id="deptUiVisionBtn">Ekspor UI Vision</button>
         <button type="button" class="secondary btn-sm" id="deptResetUrutanBtn">Reset urutan</button>
       </div>
       <div style="font-size:12px;color:var(--muted);margin:0 0 8px;">
@@ -3920,17 +3921,24 @@
         const judul = webinar?.judul_panggilan || '';
         // Kolom Kegiatan hanya menampilkan nama kegiatan; Brand dan Judul Panggilan sudah punya kolom sendiri.
         const labelKegiatan = namaKegiatan || '-';
+        const namaLengkap = customer?.nama_lengkap_gelar || p.nomor_wa || '-';
+        const namaTanpaGelar = String(namaLengkap).replace(/^\s*(?:(?:prof(?:esor)?|drg?|drs?|dra|apt|ir)\.?\s*)+/i, '').trim() || namaLengkap;
         return {
-          p,
+          p, trx, webinar, customer,
           id: String(p.id),
           tanggal: formatDateId(p.tanggal_bayar),
+          tanggalTransaksi: trx?.tanggal_penjualan || '',
+          tanggalKegiatan: webinar?.tanggal_mulai || '',
           jam: formatTime24(p.jam_bayar),
           brand: brand || '-',
-          nama: customer?.nama_lengkap_gelar || p.nomor_wa || '-',
+          nama: namaLengkap,
+          namaPelanggan: namaTanpaGelar,
           judul: judul || '-',
           wa: p.nomor_wa || '-',
           kegiatan: labelKegiatan,
           nominal: Number(p.nominal || 0),
+          alamat: customer?.kota_domisili || '',
+          metode: p.metode_pembayaran || '',
           rekening: p.rekening_tujuan || '-',
           dicatat: nama(p.dicatat_oleh),
           ditandai: p[kol] ? nama(p[kol + '_oleh']) : '-'
@@ -4116,6 +4124,30 @@
     const s = String(value ?? '');
     return '"' + s.replace(/"/g, '""') + '"';
   }
+  function downloadDeptCsv(filename, headers, rows) {
+    const csv = '\uFEFFsep=;\r\n' + [headers, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+  function tanggalSlash(v) {
+    if (!v) return '';
+    const m = String(v).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v);
+  }
+  function kodeBulanKegiatan(v) {
+    if (!v) return '';
+    const m = String(v).slice(0, 10).match(/^\d{4}-(\d{2})-/);
+    if (!m) return '';
+    const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][Number(m[1]) - 1];
+    return bulan ? `${bulan}${String(v).slice(2, 4)}` : '';
+  }
   $('deptCsvBtn').addEventListener('click', () => {
     if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
     const headers = [
@@ -4127,18 +4159,41 @@
       x.no, x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa,
       x.kegiatan, x.nominal, x.rekening, x.dicatat, x.ditandai
     ]);
-    const csv = '\uFEFFsep=;\r\n' + [headers, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
     const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : 'cs';
-    a.download = `departemen_${bagian}_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast('success', `CSV berhasil diekspor (${rows.length} baris).`, 3000);
+    downloadDeptCsv(`departemen_${bagian}_database_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    showToast('success', `Format database berhasil diekspor (${rows.length} baris).`, 3000);
+  });
+
+  $('deptUiVisionBtn').addEventListener('click', () => {
+    if ($('deptPilih').value !== 'sudah_accurate') return showToast('warn', 'Format UI Vision hanya tersedia untuk Finance.', 3000);
+    if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
+    const headers = [
+      'No Pelanggan', 'Pelanggan', 'Gelar', 'Tanggal', 'Jasa', 'Harga', 'Alamat',
+      'Keterangan', 'Tanggal', 'Pembayaran', 'Keterangan', 'Metode',
+      '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+    ];
+    const rows = tampil.map(x => {
+      const namaKeterangan = `${x.nama || ''} - ${x.judul && x.judul !== '-' ? x.judul : x.kegiatan || ''}`.trim();
+      const kodeBulan = kodeBulanKegiatan(x.tanggalKegiatan);
+      const jasa = [kodeBulan, x.kegiatan && x.kegiatan !== '-' ? x.kegiatan : ''].filter(Boolean).join(' - ');
+      return [
+        '',                                      // No Pelanggan dikosongkan sesuai permintaan
+        x.namaPelanggan || x.nama || '',         // Pelanggan tanpa awalan gelar
+        x.nama || '',                            // Gelar/nama lengkap beserta gelar
+        tanggalSlash(x.tanggalTransaksi),        // Tanggal transaksi
+        jasa,                                    // Kode bulan kegiatan + nama kegiatan
+        Number(x.nominal || 0),                  // Harga
+        x.alamat || '',                          // Alamat/kota domisili yang tersimpan
+        namaKeterangan,                          // Keterangan transaksi
+        tanggalSlash(x.p.tanggal_bayar),         // Tanggal pembayaran
+        Number(x.p.nominal || 0),                // Pembayaran
+        namaKeterangan,                          // Keterangan pembayaran
+        x.metode || '',                          // Metode pembayaran
+        '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+      ];
+    });
+    downloadDeptCsv(`departemen_finance_ui_vision_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    showToast('success', `Format UI Vision berhasil diekspor (${rows.length} baris).`, 3000);
   });
 
   loadOrder();
@@ -4150,6 +4205,8 @@
       ? '<option value="sudah_accurate">Finance: sudah diinput Accurate</option>'
       : '<option value="masuk_grup">CS: sudah dimasukkan grup WA</option>' ;
     pilih.value = dept;
+    $('deptUiVisionBtn').classList.toggle('hidden', dept !== 'sudah_accurate');
+    $('deptCsvBtn').textContent = dept === 'sudah_accurate' ? 'Ekspor Database' : 'Ekspor CSV';
     $('deptUkuran').value = 'all';
     $('deptBelum').checked = false;
     baruDicentang.clear();
