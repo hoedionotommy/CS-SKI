@@ -1194,7 +1194,7 @@
 
     const BRAND_OPTIONS = ['Dokter Spesial (DS)', 'Dokter Dentist (DD)', 'Global Pain Academy (GPA)', 'KI (Klinik Ilmiah)'];
     const DEFAULT_LEAD_SOURCES = ['Iklan IG', 'Iklan FB', 'Organik Konten', 'Organik Lainnya', 'Blast', 'WhatsApp', 'Instagram', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'];
-    const DEFAULT_PROFESI = ['Dokter Umum', 'Dokter Spesialis', 'Dokter Gigi', 'Bidan', 'Perawat', 'Tenaga Medis Lainnya', 'Mahasiswa / Non-Nakes'];
+    const DEFAULT_PROFESI = ['Dokter Umum', 'Dokter Spesialis', 'Dokter Gigi', 'Dokter Gigi Spesialis', 'Bidan', 'Perawat', 'Tenaga Medis Lainnya', 'Mahasiswa / Non-Nakes'];
     const SPESIALIS_MEDIS = [
       'Sp.A (Anak)', 'Sp.An (Anestesiologi)', 'Sp.B (Bedah)', 'Sp.BA (Bedah Anak)', 'Sp.BP-RE (Bedah Plastik)',
       'Sp.BTKV (Bedah Toraks Kardiak Vaskular)', 'Sp.DVE / Sp.KK (Kulit & Kelamin)', 'Sp.EM (Emergency Medicine)',
@@ -3075,7 +3075,7 @@
       const savedExact = getProfesiOptions().find(x => x.toLocaleLowerCase('id') === rawText.toLocaleLowerCase('id'));
       if (savedExact) return savedExact;
       const s = rawText.toLowerCase();
-      if (s.includes('dokter gigi') && s.includes('spesial')) return 'Dokter Gigi';
+      if ((s.includes('dokter gigi') || /\bdrg\b/.test(s)) && s.includes('spesial')) return 'Dokter Gigi Spesialis';
       if (s.includes('dokter gigi') || /^drg\.?$/.test(s) || s.includes('dokter gigi')) return 'Dokter Gigi';
       if (s.includes('spesialis') || /^sp\.?\s*[a-z]/i.test(s)) return 'Dokter Spesialis';
       if (s.includes('dokter umum') || /^dr\.?$/.test(s) || s === 'dokter') return 'Dokter Umum';
@@ -3128,7 +3128,9 @@
       const gelarSp = extractSpecialtyFromNameAuto(nama);
       if (!spesialis && gelarSp) spesialis = gelarSp;
       const punyaGelarSp = Boolean(gelarSp || /\bsp\s*\./i.test(spesialis));
-      if (punyaGelarSp && !/gigi|drg/i.test(`${nama} ${spesialis}`)) profesi = 'Dokter Spesialis';
+      const gigiSpesialis = /\bdrg\b/i.test(nama) && (punyaGelarSp || /\bsp\.?\s*(?:kga|kg|ort|perio|pros|bmm|bm|pm|rkg|of)\b/i.test(`${nama} ${spesialis}`));
+      if (gigiSpesialis) profesi = 'Dokter Gigi Spesialis';
+      else if (punyaGelarSp && !/gigi|drg/i.test(`${nama} ${spesialis}`)) profesi = 'Dokter Spesialis';
       else if (!profesi && /\bdrg\.?\b/i.test(nama)) profesi = 'Dokter Gigi';
       else if (!profesi && /\bdr\.?\b/i.test(nama)) profesi = 'Dokter Umum';
       if (isNumericAgeAuto(kota) || isInstitutionAuto(kota)) kota = '';
