@@ -348,6 +348,7 @@
     .grid-excel th { position:sticky; top:0; background:#1f3f8f; color:#fff; }
     #appView .table-wrap:has(> #mainDataTable) { overflow:auto; max-height:calc(100vh - 190px); }
     #mainDataTable thead th { position:sticky; top:0; z-index:3; }
+    #mainDataTable { table-layout:fixed !important; width:100% !important; min-width:100%; }\n    #mainDataTable th, #mainDataTable td { min-width:0 !important; max-width:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     @media (min-width:901px) { body.menu-sembunyi { --sidebar-w:0px; } body.menu-sembunyi #sidebar { display:none !important; } body.menu-sembunyi #appView, body.menu-sembunyi .app-shell, body.menu-sembunyi .layout { grid-template-columns:minmax(0,1fr) !important; } body.menu-sembunyi main { margin-left:0 !important; } }
     #menuToggleBtn { position:fixed; left:var(--sidebar-w, 260px); top:50%; z-index:30; width:20px; height:56px; padding:0; border:0; border-radius:0 10px 10px 0; background:#1f3f8f; color:#fff; font-size:18px; cursor:pointer; }
     body.menu-sembunyi #menuToggleBtn { left:0; }
@@ -1465,7 +1466,7 @@
 
     function bindAutoEditableField(inputEl, builderFn, isEdit = false) { if (!inputEl) return; inputEl.dataset.manualEdited = isEdit ? '1' : '0'; inputEl.addEventListener('input', () => { inputEl.dataset.manualEdited = '1'; }); inputEl.syncAuto = (force = false) => { if (!force && inputEl.dataset.manualEdited === '1') return; inputEl.value = builderFn(); }; inputEl.resetAuto = () => { inputEl.dataset.manualEdited = '0'; inputEl.value = builderFn(); }; }
     function showToast(type, msg, durationMs = 3000) { const stack = document.getElementById('toastStack'); if (!stack) return; const t = (type === 'error' || type === 'warn' || type === 'success') ? type : 'info'; const el = document.createElement('div'); el.className = `toast-popup ${t}`; el.innerHTML = `<div>${escapeHtml(msg)}</div><div class="toast-bar" style="animation-duration:${durationMs}ms"></div>`; stack.appendChild(el); setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s ease'; setTimeout(() => el.remove(), 220); }, durationMs); }
-    function formatWebinarLabel(w) { if (!w) return '-'; const base = String(w.nama_webinar || w.judul_panggilan || '-').trim(); return w.brand ? `${w.brand} - ${base}` : base; }
+    function formatWebinarLabel(w) { if (!w) return '-'; const base = String(w.judul_panggilan || w.nama_webinar || '-').trim(); return w.brand ? `${w.brand} - ${base}` : base; }
     function normalizeInvoiceKode(kode) { return String(kode || '').replace(/(-W\d+)+$/i, '').replace(/-ITEM\d+$/i, '').replace(/-R\d+$/i, '').trim(); }
     function extractGroupMarker(ket) { const m = String(ket || '').match(/\[GRP:([^\]]+)\]/); return m ? m[1].trim() : ''; }
     function extractTaggedDpIds(ket, row = null) { const ids = [...String(ket || '').matchAll(/\[DP_ID:(\d+)\]/g)].map(m => Number(m[1])).filter(Boolean); if (row && row.dp_pelanggan_id) ids.push(Number(row.dp_pelanggan_id)); return Array.from(new Set(ids)); }
@@ -2406,7 +2407,7 @@
           handle.classList.add('resizing');
           document.body.classList.add('col-resizing-active');
           const onMove = me => {
-            const nextW = Math.max(44, Math.min(700, startW + (me.clientX - startX)));
+            const nextW = Math.max(36, Math.min(700, startW + (me.clientX - startX)));
             th.style.width = `${nextW}px`;
           };
           const onUp = () => {
@@ -2426,22 +2427,21 @@
           const table = document.getElementById('mainDataTable');
           const colIndex = Array.from(th.parentElement.children).indexOf(th);
           const cells = Array.from(table.querySelectorAll('tr')).map(row => row.children[colIndex]).filter(Boolean);
-          let best = 60;
+          let best = 52;
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
           cells.forEach(cell => {
-            let contentWidth = Math.max(cell.scrollWidth || 0, cell.getBoundingClientRect().width);
+            const style = getComputedStyle(cell);
             const text = (cell.innerText || cell.textContent || '').trim();
-            if (text) {
-              const range = document.createRange();
-              range.selectNodeContents(cell);
-              const rect = range.getBoundingClientRect();
-              contentWidth = Math.max(contentWidth, rect.width + 26);
+            if (text && ctx) {
+              ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+              best = Math.max(best, ctx.measureText(text).width + 28);
             }
             cell.querySelectorAll('input,select,textarea,button').forEach(el => {
-              contentWidth = Math.max(contentWidth, el.scrollWidth + 24);
+              best = Math.max(best, el.getBoundingClientRect().width + 20);
             });
-            best = Math.max(best, contentWidth + 8);
           });
-          const fitted = Math.max(60, Math.min(520, Math.ceil(best)));
+          const fitted = Math.max(52, Math.min(520, Math.ceil(best)));
           th.style.width = `${fitted}px`;
           saveColWidth(currentNav, key, fitted);
         });
