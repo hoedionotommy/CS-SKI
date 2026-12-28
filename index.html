@@ -372,8 +372,8 @@
     #deptModal #deptIsi { flex:1 1 0; min-height:160px !important; max-height:none !important; overflow:auto; overscroll-behavior:contain; }
     #deptIsi thead th { position:sticky; top:0; z-index:3; }
     #deptIsi td { max-width:none; overflow:visible; vertical-align:top; }
-    #deptIsi td:nth-child(6), #deptIsi td:nth-child(7) { white-space:normal; min-width:180px; }
-    #deptIsi td:nth-child(9) { white-space:normal; min-width:340px; }
+    #deptIsi td:nth-child(7), #deptIsi td:nth-child(8) { white-space:normal; min-width:180px; }
+    #deptIsi td:nth-child(10) { white-space:normal; min-width:340px; }
 
     @media print {
       @page { size:A4; margin:0; }
@@ -864,10 +864,10 @@
               <thead>
                 <tr class="val-group-hdr">
                   <th colspan="2" class="val-grp-meta">Kontrol</th>
-                  <th colspan="3" class="val-grp-pel">Pelanggan</th>
-                  <th colspan="5" class="val-grp-trx">Transaksi</th>
-                  <th colspan="3" class="val-grp-pay">Pembayaran</th>
-                  <th class="val-grp-meta">Info</th>
+                  <th colspan="10" class="val-grp-pel">Pelanggan</th>
+                  <th colspan="6" class="val-grp-trx">Transaksi</th>
+                  <th colspan="4" class="val-grp-pay">Pembayaran</th>
+                  <th colspan="2" class="val-grp-meta">Info</th>
                 </tr>
                 <tr>
                   <th class="val-grp-meta">Pakai</th>
@@ -892,6 +892,7 @@
                   <th class="val-grp-pay">Ke</th>
                   <th class="val-grp-pay num-cell">Tagihan (Edit)</th>
                   <th class="val-grp-pay num-cell">Bayar (Edit)</th>
+                  <th class="val-grp-meta">Keterangan</th>
                   <th class="val-grp-meta">Catatan</th>
                 </tr>
               </thead>
@@ -3135,6 +3136,10 @@
       });
     }
 
+    function ketAuto(r) {
+      const w = webinarMapById.get(String(r.webId || document.getElementById('autoWebinarSelect').value));
+      return [r.nama, w?.nama_webinar, w?.judul_panggilan].filter(Boolean).join(' - ');
+    }
     function renderAutoPreviewTable() {
       const wrap = document.getElementById('autoPreviewWrap'), legend = document.getElementById('autoPreviewLegend'), tbody = document.getElementById('autoPreviewBody');
       if (!autoValidatedRows.length) { wrap.classList.add('hidden'); legend.classList.add('hidden'); document.getElementById('autoSaveOnlyBtn').disabled = true; return; }
@@ -3171,6 +3176,7 @@
           <td class="val-col-pay"><select class="mini-sel" data-ap-f="rekening" data-i="${i}">${['', ...new Set([...daftarRekening(), r.rekening].filter(Boolean))].map(o => `<option value="${escapeHtml(o)}" ${(r.rekening || '') === o ? 'selected' : ''}>${escapeHtml(o || '-- Pilih --')}</option>`).join('')}</select></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="tagihan" data-i="${i}" value="${formatRibuan(isFreePackageMode(r.pkgMode) ? 0 : r.tagihan) || '0'}" ${isFreePackageMode(r.pkgMode) ? 'disabled' : ''} /></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="payAmount" data-i="${i}" value="${formatRibuan(isFreePackageMode(r.pkgMode) ? 0 : r.payAmount) || '0'}" ${isFreePackageMode(r.pkgMode) ? 'disabled' : ''} /></td>
+          <td><input class="mini-inp" data-ap-f="ket" data-i="${i}" value="${escapeHtml(r.ket || ketAuto(r))}" title="${escapeHtml(r.ket || ketAuto(r))}" style="min-width:320px;" /></td>
           <td>${escapeHtml(r.notesText)}</td>
         </tr>`;
       }).join('');
@@ -3362,12 +3368,12 @@
           const rowFree = isFreePackageMode(r.pkgMode);
           const tagihan = rowFree ? 0 : Number(r.tagihan || 0), bayar = rowFree ? 0 : Math.min(tagihan || Number(r.payAmount || 0), Number(r.payAmount || 0));
           const status = (rowFree || (tagihan > 0 && bayar >= tagihan)) ? 'Lunas' : 'Belum Lunas';
-          const kode = await ambilKodeFaktur(), ket = `[PKG:${r.pkgMode}] Auto-paste${r.jenisKegiatan ? ' · ' + r.jenisKegiatan : ''}${r.invoice ? ' · Invoice PG: ' + r.invoice : ''}`.trim();
+          const kode = await ambilKodeFaktur(), teksKet = r.ket || ketAuto(r), ket = `[PKG:${r.pkgMode}] ${teksKet}${r.invoice ? ' · Invoice PG: ' + r.invoice : ''}`.trim();
           const { data: trxIns, error: tErr } = await db.from('transaksi').insert([{ kode_transaksi: kode, nomor_wa: waKey, webinar_id: Number(r.webId || webId), tanggal_penjualan: r.tanggal || todayJakarta(), lead_source: r.leadSource || 'Organik Konten', total_tagihan: tagihan, terbayar: bayar, sisa: Math.max(0, tagihan - bayar), status, keterangan: ket, dicatat_oleh: currentUserEmail }]).select('*').single();
           if (tErr && String(tErr.message).includes('DOUBLE')) continue;
           if (tErr) throw tErr;
           if (!firstTrxId) firstTrxId = trxIns.id;
-          if (!rowFree && bayar > 0) { const { error: pErr } = await insertPembayaranSafe([{ transaksi_id: trxIns.id, nomor_wa: waKey, tanggal_bayar: r.tanggal || todayJakarta(), jam_bayar: formatTime24(r.jam) || nowTimeJakarta(), nominal: bayar, nominal_dp: 0, metode_pembayaran: r.metode, rekening_tujuan: r.rekening, jenis: 'Pelunasan', status: 'Aktif', keterangan: 'Auto-paste', dicatat_oleh: currentUserEmail }]); if (pErr) throw pErr; }
+          if (!rowFree && bayar > 0) { const { error: pErr } = await insertPembayaranSafe([{ transaksi_id: trxIns.id, nomor_wa: waKey, tanggal_bayar: r.tanggal || todayJakarta(), jam_bayar: formatTime24(r.jam) || nowTimeJakarta(), nominal: bayar, nominal_dp: 0, metode_pembayaran: r.metode, rekening_tujuan: r.rekening, jenis: 'Pelunasan', status: 'Aktif', keterangan: teksKet, dicatat_oleh: currentUserEmail }]); if (pErr) throw pErr; }
           savedCount++;
         }
         autoSavedBatchSig = sig; autoSavedFirstTrxId = firstTrxId;
@@ -3908,9 +3914,9 @@
       table.innerHTML = `
         <table class="grid-excel">
           <thead id="deptHead"><tr>
+            <th style="width:48px;">Status</th>
             <th style="width:38px;">Geser</th><th style="width:42px;">No</th>
             ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}
-            <th style="width:48px;">Status</th>
           </tr></thead>
           <tbody id="deptBaris"></tbody>
         </table>
@@ -3924,13 +3930,13 @@
 
     $('deptBaris').innerHTML = tampil.map(x => `
       <tr class="${x.p[kol] ? 'sudah' : ''}" draggable="true" data-dept-row="${esc(x.id)}">
+        <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
         <td style="text-align:center;cursor:grab;" title="Tarik untuk mengurutkan">⠿</td>
         <td><b>${x.no}</b></td>
         ${[
           x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
           'Rp ' + formatRibuan(x.nominal), x.rekening, x.dicatat, x.ditandai
         ].map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}
-        <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
       </tr>`).join('');
 
     $('deptJumlah').textContent =
