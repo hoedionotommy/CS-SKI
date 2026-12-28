@@ -881,8 +881,9 @@
           <div class="form-grid">
             <div>
               <label>Kegiatan (Wajib Dipilih Manual) <span class="req">*</span></label>
-              <div class="actions" style="gap:6px;">
-                <select id="autoWebinarSelect" style="flex:1;"></select>
+              <div class="actions" style="gap:6px;flex-wrap:wrap;">
+                <input id="autoWebinarSearch" type="search" placeholder="Cari nama kegiatan..." autocomplete="off" style="flex:1 1 100%;min-width:180px;" />
+                <select id="autoWebinarSelect" style="flex:1;min-width:180px;"></select>
                 <button type="button" id="autoAddWebinarBtn" class="secondary btn-sm">+ Baru</button>
               </div>
             </div>
@@ -3023,7 +3024,14 @@
     document.getElementById('salesPackageMode').addEventListener('change', () => { lastSavedSalesSignature = ''; applySalesPackageModeUI(); });
     document.getElementById('autoPackageMode').addEventListener('change', () => { const mode = document.getElementById('autoPackageMode').value || 'dapat_skp'; const isFree = isFreePackageMode(mode); if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { if (isFree) { r.tagihan = 0; r.payAmount = 0; } }); renderAutoPreviewTable(); } });
 
-    function refreshAutoWebinarSelect(forceReset = false) { const sel = document.getElementById('autoWebinarSelect'); const prev = forceReset ? '' : sel.value; sel.innerHTML = `<option value="">-- Pilih Kegiatan (Wajib) --</option>` + webinarList.map(w => `<option value="${w.id}">${escapeHtml(formatWebinarLabel(w))}</option>`).join(''); if (!forceReset && prev && webinarList.some(w => String(w.id) === String(prev))) sel.value = String(prev); else sel.value = ''; }
+    function refreshAutoWebinarSelect(forceReset = false) {
+      const sel = document.getElementById('autoWebinarSelect'), search = document.getElementById('autoWebinarSearch');
+      const prev = forceReset ? '' : sel.value, q = String(search?.value || '').trim().toLocaleLowerCase('id');
+      const daftar = webinarList.filter(w => !q || formatWebinarLabel(w).toLocaleLowerCase('id').includes(q));
+      sel.innerHTML = `<option value="">-- Pilih Kegiatan (Wajib) --</option>` + daftar.map(w => `<option value="${w.id}">${escapeHtml(formatWebinarLabel(w))}</option>`).join('');
+      if (!forceReset && prev && daftar.some(w => String(w.id) === String(prev))) sel.value = String(prev); else sel.value = '';
+    }
+    document.getElementById('autoWebinarSearch').addEventListener('input', () => refreshAutoWebinarSelect(false));
     document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } });
     function setSalesMode(mode) { const isAuto = mode === 'auto'; document.getElementById('salesModeManualBtn').classList.toggle('active', !isAuto); document.getElementById('salesModeAutoBtn').classList.toggle('active', isAuto); document.getElementById('salesForm').classList.toggle('hidden', isAuto); document.getElementById('salesAutoPanel').classList.toggle('hidden', !isAuto); if (isAuto && !document.getElementById('autoWebinarSelect').options.length) refreshAutoWebinarSelect(false); }
     document.getElementById('salesModeManualBtn').addEventListener('click', () => setSalesMode('manual'));
@@ -3041,7 +3049,7 @@
     function openSalesModal(prefillCust, editGroup, fromModalId = null) {
       editingSalesGroup = editGroup || null; lastSavedSalesSignature = ''; lastSavedSalesFirstId = null; lastSavedSalesMeta = null; autoSavedBatchSig = ''; autoSavedFirstTrxId = null; setSalesSavingState(false); returnToSalesAutoAfterPay = false;
       syncLeadSourceSelects(editGroup?.lead_source || ''); setSalesMode('manual'); document.getElementById('salesModeSwitch').classList.toggle('hidden', Boolean(editGroup));
-      document.getElementById('autoPasteInput').value = ''; gambarGrid([]); pilihSumber(false); document.getElementById('autoPackageMode').value = 'dapat_skp';
+      document.getElementById('autoPasteInput').value = ''; document.getElementById('autoWebinarSearch').value = ''; gambarGrid([]); pilihSumber(false); document.getElementById('autoPackageMode').value = 'dapat_skp';
       document.getElementById('autoPreviewWrap').classList.add('hidden'); document.getElementById('autoPreviewLegend').classList.add('hidden'); document.getElementById('autoValidationSummary').classList.add('hidden');
       document.getElementById('autoSaveOnlyBtn').disabled = true; autoValidatedRows = []; refreshAutoWebinarSelect(true);
       document.getElementById('salesModalAlert').classList.add('hidden'); document.getElementById('salesModalTitle').textContent = editGroup ? `Edit Penjualan ${editGroup.kode_transaksi}` : 'Record Penjualan Baru';
@@ -3443,7 +3451,25 @@
       } catch (err) { showToast('error', err?.message || 'Gagal menyimpan auto-paste.', 3000); return null; }
       finally { btn.disabled = false; }
     }
-    document.getElementById('autoSaveOnlyBtn').addEventListener('click', async () => { const res = await sekaliSaja(saveAutoValidatedBatch); if (res) { clearDraftDirty(); returnToSalesAutoAfterPay = false; showToast('success', `${res.savedCount} data tersimpan. Jendela tetap terbuka; klik Tutup jika sudah selesai.`, 4000); } });
+    document.getElementById('autoSaveOnlyBtn').addEventListener('click', async () => {
+      const res = await sekaliSaja(saveAutoValidatedBatch);
+      if (res) {
+        // Setelah penyimpanan berhasil, kosongkan batch input agar tidak tersimpan ulang.
+        document.getElementById('autoPasteInput').value = '';
+        document.getElementById('autoWebinarSelect').value = '';
+        document.getElementById('autoWebinarSearch').value = '';
+        gambarGrid([]);
+        autoValidatedRows = [];
+        document.getElementById('autoPreviewWrap').classList.add('hidden');
+        document.getElementById('autoPreviewLegend').classList.add('hidden');
+        document.getElementById('autoValidationSummary').classList.add('hidden');
+        document.getElementById('autoSaveOnlyBtn').disabled = true;
+        renderAutoPreviewTable();
+        autoSavedBatchSig = ''; autoSavedFirstTrxId = null;
+        clearDraftDirty(); returnToSalesAutoAfterPay = false;
+        showToast('success', `${res.savedCount} data tersimpan dan input berhasil dikosongkan.`, 4000);
+      }
+    });
 
     async function saveSalesRecord(openPayAfter) {
       if (isSavingSales) return;
@@ -3866,8 +3892,11 @@
           <input type="checkbox" id="deptBelum" style="width:auto;">Hanya yang belum
         </label>
         <input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;">
-        <button type="button" class="primary btn-sm" id="deptCsvBtn">Ekspor Database</button>
-        <button type="button" class="secondary btn-sm hidden" id="deptUiVisionBtn">Ekspor UI Vision</button>
+        <select id="deptExportFormat" style="width:auto;min-width:190px;" aria-label="Pilih format ekspor">
+          <option value="database">Ekspor Database (CSV)</option>
+          <option value="table">Ekspor Tabel (bisa copas)</option>
+        </select>
+        <button type="button" class="primary btn-sm" id="deptExportBtn">Ekspor</button>
         <button type="button" class="secondary btn-sm" id="deptResetUrutanBtn">Reset urutan</button>
       </div>
       <div style="font-size:12px;color:var(--muted);margin:0 0 8px;">
@@ -3878,6 +3907,19 @@
         <div class="actions"><span>Tampil</span><select id="deptUkuran" style="width:auto;"><option value="all" selected>Semua data</option></select><span id="deptJumlah"></span></div>
         <div class="actions" aria-hidden="true" style="display:none;"><button type="button" class="secondary btn-sm" id="deptPrev">Prev</button><button type="button" class="secondary btn-sm" id="deptNext">Next</button></div>
       </div>
+    </div>
+  </div>
+  <div id="deptExportTableModal" class="modal-backdrop hidden" style="z-index:60;">
+    <div class="modal-card" style="width:min(96vw,1500px);max-height:92vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <h3 id="deptExportTableTitle">Preview Ekspor Tabel</h3>
+        <div class="actions">
+          <button type="button" class="primary btn-sm" id="deptCopyExportTableBtn">Salin Tabel</button>
+          <button type="button" class="secondary btn-sm" data-tutup="deptExportTableModal">Tutup</button>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Klik “Salin Tabel”, lalu tempel langsung ke aplikasi tujuan atau spreadsheet. Tidak ada file yang diunduh.</p>
+      <div id="deptExportTableContent" class="table-wrap" style="overflow:auto;max-height:75vh;"></div>
     </div>
   </div>`);
 
@@ -4148,52 +4190,63 @@
     const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][Number(m[1]) - 1];
     return bulan ? `${bulan}${String(v).slice(2, 4)}` : '';
   }
-  $('deptCsvBtn').addEventListener('click', () => {
-    if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
-    const headers = [
-      'No', 'Tanggal', 'Jam', 'Brand', 'Nama', 'Judul Panggilan',
-      'No. WA', 'Kegiatan', 'Nominal', 'Ke Rekening',
-      'Dicatat Oleh', 'Ditandai Oleh'
-    ];
-    const rows = tampil.map(x => [
-      x.no, x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa,
-      x.kegiatan, x.nominal, x.rekening, x.dicatat, x.ditandai
-    ]);
-    const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : 'cs';
-    downloadDeptCsv(`departemen_${bagian}_database_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-    showToast('success', `Format database berhasil diekspor (${rows.length} baris).`, 3000);
-  });
-
-  $('deptUiVisionBtn').addEventListener('click', () => {
-    if ($('deptPilih').value !== 'sudah_accurate') return showToast('warn', 'Format UI Vision hanya tersedia untuk Finance.', 3000);
-    if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
-    const headers = [
-      'No Pelanggan', 'Pelanggan', 'Gelar', 'Tanggal', 'Jasa', 'Harga', 'Alamat',
-      'Keterangan', 'Tanggal', 'Pembayaran', 'Keterangan', 'Metode',
-      '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
-    ];
-    const rows = tampil.map(x => {
-      const namaKeterangan = `${x.nama || ''} - ${x.judul && x.judul !== '-' ? x.judul : x.kegiatan || ''}`.trim();
-      const kodeBulan = kodeBulanKegiatan(x.tanggalKegiatan);
-      const jasa = [kodeBulan, x.kegiatan && x.kegiatan !== '-' ? x.kegiatan : ''].filter(Boolean).join(' - ');
-      return [
-        '',                                      // No Pelanggan dikosongkan sesuai permintaan
-        x.namaPelanggan || x.nama || '',         // Pelanggan tanpa awalan gelar
-        x.nama || '',                            // Gelar/nama lengkap beserta gelar
-        tanggalSlash(x.tanggalTransaksi),        // Tanggal transaksi
-        jasa,                                    // Kode bulan kegiatan + nama kegiatan
-        Number(x.nominal || 0),                  // Harga
-        x.alamat || '',                          // Alamat/kota domisili yang tersimpan
-        namaKeterangan,                          // Keterangan transaksi
-        tanggalSlash(x.p.tanggal_bayar),         // Tanggal pembayaran
-        Number(x.p.nominal || 0),                // Pembayaran
-        namaKeterangan,                          // Keterangan pembayaran
-        x.rekening || '',                        // Kanal pembayaran tujuan: Mandiri atau Payment Gateway
+  function getDeptExportData(format) {
+    if (format === 'ui_vision') {
+      const headers = [
+        'No Pelanggan', 'Pelanggan', 'Gelar', 'Tanggal', 'Jasa', 'Harga', 'Alamat',
+        'Keterangan', 'Tanggal', 'Pembayaran', 'Keterangan', 'Metode',
         '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
       ];
+      const rows = tampil.map(x => {
+        const namaKeterangan = `${x.nama || ''} - ${x.judul && x.judul !== '-' ? x.judul : x.kegiatan || ''}`.trim();
+        const kodeBulan = kodeBulanKegiatan(x.tanggalKegiatan);
+        const jasa = [kodeBulan, x.kegiatan && x.kegiatan !== '-' ? x.kegiatan : ''].filter(Boolean).join(' - ');
+        return [
+          '', x.namaPelanggan || x.nama || '', x.nama || '', tanggalSlash(x.tanggalTransaksi), jasa,
+          Number(x.nominal || 0), x.alamat || '', namaKeterangan,
+          tanggalSlash(x.p.tanggal_bayar), Number(x.p.nominal || 0), namaKeterangan,
+          x.rekening || '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+        ];
+      });
+      return { headers, rows, title: 'UI Vision' };
+    }
+    const headers = ['No', 'Tanggal', 'Jam', 'Brand', 'Nama', 'Judul Panggilan', 'No. WA', 'Kegiatan', 'Nominal', 'Ke Rekening', 'Dicatat Oleh', 'Ditandai Oleh'];
+    const rows = tampil.map(x => [x.no, x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan, x.nominal, x.rekening, x.dicatat, x.ditandai]);
+    return { headers, rows, title: 'Database' };
+  }
+  function openDeptExportTable(data) {
+    $('deptExportTableTitle').textContent = `Preview Ekspor Tabel — ${data.title} (${data.rows.length} baris)`;
+    const table = document.createElement('table');
+    table.innerHTML = `<thead><tr>${data.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>`;
+    const tbody = document.createElement('tbody');
+    data.rows.forEach(row => {
+      const tr = document.createElement('tr');
+      row.forEach(value => { const td = document.createElement('td'); td.textContent = String(value ?? ''); tr.appendChild(td); });
+      tbody.appendChild(tr);
     });
-    downloadDeptCsv(`departemen_finance_ui_vision_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-    showToast('success', `Format UI Vision berhasil diekspor (${rows.length} baris).`, 3000);
+    table.appendChild(tbody);
+    $('deptExportTableContent').replaceChildren(table);
+    $('deptExportTableModal').classList.remove('hidden');
+    $('deptCopyExportTableBtn').onclick = async () => {
+      const tsv = [data.headers, ...data.rows].map(row => row.map(v => String(v ?? '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ')).join('\t')).join('\n');
+      try { await navigator.clipboard.writeText(tsv); showToast('success', `Tabel berhasil disalin (${data.rows.length} baris).`, 3000); }
+      catch (e) {
+        const area = document.createElement('textarea'); area.value = tsv; area.style.position = 'fixed'; area.style.opacity = '0'; document.body.appendChild(area); area.select();
+        const ok = document.execCommand('copy'); area.remove();
+        showToast(ok ? 'success' : 'warn', ok ? `Tabel berhasil disalin (${data.rows.length} baris).` : 'Gagal menyalin otomatis. Pilih tabel lalu salin manual.', 3000);
+      }
+    };
+  }
+  $('deptExportBtn').addEventListener('click', () => {
+    if (!tampil.length) return showToast('warn', 'Tidak ada data untuk diekspor.', 3000);
+    const format = $('deptExportFormat').value;
+    if (format === 'ui_vision' && $('deptPilih').value !== 'sudah_accurate') return showToast('warn', 'Format UI Vision hanya tersedia untuk Finance.', 3000);
+    const data = getDeptExportData(format);
+    if (format === 'table') return openDeptExportTable(data);
+    const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : 'cs';
+    const suffix = format === 'ui_vision' ? 'ui_vision' : 'database';
+    downloadDeptCsv(`departemen_${bagian}_${suffix}_${new Date().toISOString().slice(0, 10)}.csv`, data.headers, data.rows);
+    showToast('success', `Format ${data.title} berhasil diekspor (${data.rows.length} baris).`, 3000);
   });
 
   loadOrder();
@@ -4205,8 +4258,10 @@
       ? '<option value="sudah_accurate">Finance: sudah diinput Accurate</option>'
       : '<option value="masuk_grup">CS: sudah dimasukkan grup WA</option>' ;
     pilih.value = dept;
-    $('deptUiVisionBtn').classList.toggle('hidden', dept !== 'sudah_accurate');
-    $('deptCsvBtn').textContent = dept === 'sudah_accurate' ? 'Ekspor Database' : 'Ekspor CSV';
+    $('deptExportFormat').innerHTML = dept === 'sudah_accurate'
+      ? '<option value="database">Ekspor Database (CSV)</option><option value="ui_vision">Ekspor UI Vision (CSV)</option><option value="table">Ekspor Tabel (bisa copas)</option>'
+      : '<option value="database">Ekspor Database (CSV)</option><option value="table">Ekspor Tabel (bisa copas)</option>';
+    $('deptExportFormat').value = 'database';
     $('deptUkuran').value = 'all';
     $('deptBelum').checked = false;
     baruDicentang.clear();
