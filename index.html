@@ -3861,10 +3861,7 @@
       </div>
       <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
       <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;">
-        <select id="deptPilih" style="width:auto;">
-          <option value="sudah_accurate">Finance: sudah diinput Accurate</option>
-          <option value="masuk_grup">CS: sudah dimasukkan grup WA</option>
-        </select>
+        <select id="deptPilih" style="width:auto;" aria-label="Departemen"></select>
         <label style="display:flex;gap:6px;align-items:center;">
           <input type="checkbox" id="deptBelum" style="width:auto;">Hanya yang belum
         </label>
@@ -3877,8 +3874,8 @@
       </div>
       <div id="deptIsi" class="table-wrap" style="max-height:65vh;overflow:auto;min-height:0;"></div>
       <div class="pager">
-        <div class="actions"><span>Tampil</span><select id="deptUkuran" style="width:auto;"><option>10</option><option>20</option><option>50</option><option>100</option></select><span id="deptJumlah"></span></div>
-        <div class="actions"><button type="button" class="secondary btn-sm" id="deptPrev">Prev</button><button type="button" class="secondary btn-sm" id="deptNext">Next</button></div>
+        <div class="actions"><span>Tampil</span><select id="deptUkuran" style="width:auto;"><option value="all" selected>Semua data</option></select><span id="deptJumlah"></span></div>
+        <div class="actions" aria-hidden="true" style="display:none;"><button type="button" class="secondary btn-sm" id="deptPrev">Prev</button><button type="button" class="secondary btn-sm" id="deptNext">Next</button></div>
       </div>
     </div>
   </div>`);
@@ -3921,7 +3918,8 @@
         const brand = webinar?.brand || '';
         const namaKegiatan = webinar?.nama_webinar || '';
         const judul = webinar?.judul_panggilan || '';
-        const labelKegiatan = [brand, namaKegiatan, judul].filter(Boolean).join(' - ') || g?.kegiatanText || '-';
+        // Kolom Kegiatan hanya menampilkan nama kegiatan; Brand dan Judul Panggilan sudah punya kolom sendiri.
+        const labelKegiatan = namaKegiatan || '-';
         return {
           p,
           id: String(p.id),
@@ -3994,7 +3992,7 @@
     );
 
     // kembali ke halaman 1 bila filter, urutan, atau ukuran berubah
-    const ukuran = Number($('deptUkuran').value);
+    const ukuran = $('deptUkuran').value === 'all' ? Math.max(tampil.length, 1) : Number($('deptUkuran').value);
     const kunci = JSON.stringify([kol, cari, $('deptBelum').checked, stateDept.filters, stateDept.sortKey, stateDept.sortDir, ukuran]);
     if (kunci !== kunciHal) { kunciHal = kunci; hal = 1; }
     const jmlHal = Math.max(1, Math.ceil(tampil.length / ukuran));
@@ -4145,7 +4143,14 @@
 
   loadOrder();
   document.querySelectorAll('[data-dept]').forEach(b => b.addEventListener('click', async () => {
-    $('deptPilih').value = b.dataset.dept;
+    const dept = b.dataset.dept;
+    const pilih = $('deptPilih');
+    // Setiap menu hanya menampilkan pilihan milik departemennya sendiri.
+    pilih.innerHTML = dept === 'sudah_accurate'
+      ? '<option value="sudah_accurate">Finance: sudah diinput Accurate</option>'
+      : '<option value="masuk_grup">CS: sudah dimasukkan grup WA</option>' ;
+    pilih.value = dept;
+    $('deptUkuran').value = 'all';
     $('deptBelum').checked = false;
     baruDicentang.clear();
     $('deptCari').value = '';
