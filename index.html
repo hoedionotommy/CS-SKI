@@ -1889,7 +1889,7 @@
     document.getElementById('closeTodayEventsBtn').addEventListener('click', () => document.getElementById('todayEventsModal').classList.add('hidden'));
 
     // CACHE PER TABEL: hanya tabel yang berubah yang diunduh ulang
-    const TABEL = ['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'];
+    const TABEL = ['pelanggan', 'kegiatan', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'];
     const cacheData = {}, kotor = new Set(TABEL), sedangAmbil = new Set();
     let penuhTerakhir = 0;
     tandaiKotor = t => {
@@ -1954,7 +1954,7 @@
     }
     async function muatSemuaData() {
       const mulai = Date.now();
-      const [p, w, t, pay, dp, ref] = await Promise.all(['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'].map(ambilSemua));
+      const [p, w, t, pay, dp, ref] = await Promise.all(['pelanggan', 'kegiatan', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'].map(ambilSemua));
       muatTerakhir = mulai;
       terapkanData([p, w, t, pay, dp, ref].map(x => x.data || []));
     }
@@ -2626,7 +2626,7 @@
       if (!ok) return;
       let res = { error: null };
       if (kind === 'pelanggan') res = await db.from('pelanggan').delete().eq('id', row.id);
-      else if (kind === 'webinar') res = await db.from('webinar').delete().eq('id', row.id);
+      else if (kind === 'webinar') res = await db.from('kegiatan').delete().eq('id', row.id);
       else if (kind === 'sales_group') { const ids = (row.items || []).map(t => t.id).filter(Boolean); if (ids.length) res = await db.from('transaksi').delete().in('id', ids); }
       else if (kind === 'pembayaran') { const dpRestore = (String(row.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(row)) ? extractDpUsedAmount(row) : 0; res = await db.from('pembayaran').delete().eq('id', row.id); if (!res.error) { pembayaranList = pembayaranList.filter(p => p.id !== row.id); if (dpRestore > 0) await restoreDpSaldoForWa(row.nomor_wa, dpRestore); else await recalculateDpSaldoForWa(row.nomor_wa); if (row.transaksi_id) { const seed = transaksiList.find(t => t.id === row.transaksi_id); if (seed) { const ids = getGroupSiblingTrxIds(seed.id); await recalculateInvoiceGroup(transaksiList.filter(t => ids.includes(Number(t.id)))); } } } }
       else if (kind === 'dp') res = await db.from('dp_pelanggan').delete().eq('id', row.id);
@@ -2931,7 +2931,7 @@
           if (total > baru.length) showToast('warn', `${total - baru.length} data ganda dilewati otomatis.`, 4000);
           if (!rows.length) return;
         }
-        const { error } = await db.from(target).insert(rows); if (error) return showToast('error', 'Impor gagal: ' + error.message, 8000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); return true; } catch (err) { showToast('error', err?.message || 'Gagal memproses data impor.', 3000); }
+        const { error } = await db.from(target === 'webinar' ? 'kegiatan' : target).insert(rows); if (error) return showToast('error', 'Impor gagal: ' + error.message, 8000); showToast('success', `Impor ${rows.length} baris berhasil.`, 3000); navigateTo(currentNav); return true; } catch (err) { showToast('error', err?.message || 'Gagal memproses data impor.', 3000); }
     }
     document.getElementById('importFileInput').addEventListener('change', async e => {
       const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -3831,7 +3831,7 @@
           if (res.error) throw res.error;
         } else {
           const payload = { brand: document.getElementById('gf_brand').value, nama_webinar: document.getElementById('gf_nama').value.trim(), judul_panggilan: document.getElementById('gf_panggil').value.trim() || null, jenis_kegiatan: document.getElementById('gf_jenis').value || null, tanggal_mulai: document.getElementById('gf_tgl').value };
-          const res = editingGenericRow?.id ? await db.from('webinar').update(payload).eq('id', editingGenericRow.id) : await db.from('webinar').insert([payload]);
+          const res = editingGenericRow?.id ? await db.from('kegiatan').update(payload).eq('id', editingGenericRow.id) : await db.from('kegiatan').insert([payload]);
           if (res.error) throw res.error;
         }
         await refreshAllCaches(); clearDraftDirty(); showToast('success', 'Data tersimpan.', 3000);
@@ -4354,7 +4354,7 @@ function ringkasKegiatan(id) {
       const w = webinarMapById.get(wArsip), x = ringkasKegiatan(w.id), belum = x.bayarList.filter(p => !p.sudah_accurate).length;
       const pesan = w.diarsip ? 'Data kegiatan ini akan muncul lagi di Penjualan dan Pembayaran.' : `Transaksi dan pembayaran "${w.nama_webinar}" akan disembunyikan.${belum ? ` Perhatian: ${belum} pembayaran belum ditandai masuk Accurate.` : ''}`;
       if (!await askConfirm(w.diarsip ? 'Buka Arsip' : 'Arsipkan Kegiatan', pesan, 'Lanjutkan')) return;
-      const { error } = await db.from('webinar').update({ diarsip: !w.diarsip }).eq('id', w.id); if (error) throw error;
+      const { error } = await db.from('kegiatan').update({ diarsip: !w.diarsip }).eq('id', w.id); if (error) throw error;
       await refreshAllCaches(); await navigateTo('webinar', true);
     });
   }, true);
