@@ -375,6 +375,67 @@
     #deptIsi td:nth-child(7), #deptIsi td:nth-child(8) { white-space:normal; min-width:180px; }
     #deptIsi td:nth-child(10) { white-space:normal; min-width:340px; }
 
+    /* MODAL DEPARTEMEN: diperluas agar tabel memakai hampir seluruh layar */
+    #deptModal {
+      padding: 12px !important;
+      align-items: center;
+      justify-content: center;
+    }
+    #deptModal .modal-card {
+      width: 98vw !important;
+      max-width: 1900px !important;
+      height: calc(100vh - 24px);
+      max-height: calc(100vh - 24px);
+      min-height: 0;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #deptModal .modal-card > * {
+      flex-shrink: 0;
+    }
+    #deptModal #deptIsi {
+      flex: 1 1 auto;
+      min-height: 0 !important;
+      max-height: none !important;
+      width: 100%;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    #deptModal .pager {
+      flex-shrink: 0;
+      margin-top: 10px;
+    }
+    #deptModal .modal-header h3 {
+      font-size: 20px;
+    }
+    #deptModal #deptIsi table {
+      min-width: 100%;
+    }
+    @media (max-width: 860px) {
+      #deptModal {
+        padding: 8px !important;
+      }
+      #deptModal .modal-card {
+        width: 100vw !important;
+        max-width: none !important;
+        height: calc(100vh - 16px);
+        max-height: calc(100vh - 16px);
+        padding: 14px;
+      }
+      #deptModal .actions {
+        align-items: stretch;
+      }
+      #deptModal .actions > input[type="search"] {
+        flex: 1 1 180px;
+        min-width: 0;
+      }
+      #deptModal #deptIsi {
+        -webkit-overflow-scrolling: touch;
+      }
+    }
+
     @media print {
       @page { size:A4; margin:0; }
       html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; min-height:0 !important; }
@@ -3793,7 +3854,7 @@
 
   document.body.insertAdjacentHTML('beforeend', `
   <div id="deptModal" class="modal-backdrop hidden" style="z-index:50;">
-    <div class="modal-card" style="max-width:1200px;width:98%;">
+    <div class="modal-card dept-modal-card">
       <div class="modal-header">
         <h3>Departemen</h3>
         <button type="button" class="secondary btn-sm" data-tutup="deptModal">Tutup</button>
@@ -3919,8 +3980,8 @@
       table.innerHTML = `
         <table class="grid-excel">
           <thead id="deptHead"><tr>
-            <th style="width:48px;">Status</th>
-            <th style="width:38px;">Geser</th><th style="width:42px;">No</th>
+            <th style="width:38px;">Geser</th>
+            <th style="width:48px;">Status</th><th style="width:42px;">No</th>
             ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}
           </tr></thead>
           <tbody id="deptBaris"></tbody>
@@ -3944,8 +4005,8 @@
 
     $('deptBaris').innerHTML = tampil.slice(awal, awal + ukuran).map(x => `
       <tr class="${x.p[kol] ? 'sudah' : ''}" draggable="true" data-dept-row="${esc(x.id)}">
-        <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
         <td style="text-align:center;cursor:grab;" title="Tarik untuk mengurutkan">⠿</td>
+        <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
         <td><b>${x.no}</b></td>
         ${[
           x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
