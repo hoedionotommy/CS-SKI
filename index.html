@@ -14,10 +14,8 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root {
       --bg: #eef2f6; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0;
@@ -1610,6 +1608,12 @@
 
     async function muatAwal(menu) {
       document.getElementById('gagalMuat')?.remove();
+      if (!muatTerakhir && await pakaiSimpanan()) {
+        await navigateTo(menu);
+        refreshAllCaches().then(() => { if (booted && !sedangSimpan && !document.querySelector('.modal-backdrop:not(.hidden)')) return navigateTo(currentNav, true); }).catch(e => { muatTerakhir = 0; console.error(e); showToast('warn', 'Data terbaru belum termuat. Periksa internet.', 4000); });
+        return;
+      }
+      if (!muatTerakhir) showToast('info', 'Mengunduh data pertama kali, mohon tunggu...', 4000);
       for (let coba = 1; coba <= 3 && booted; coba++) {
         try { await navigateTo(menu); return; }
         catch (e) { console.error('Gagal memuat data', e); muatTerakhir = 0; if (coba < 3) await new Promise(ok => setTimeout(ok, coba * 1500)); }
@@ -1830,8 +1834,10 @@
         try {
           // mundur 2 menit supaya simpanan yang bersamaan tidak terlewat
           const dari = new Date(Date.parse(lama.sejak) - 120000).toISOString();
-          const hapus = await ambilBertahap(() => db.from('hapus_log').select('*').eq('tabel', tabel).gte('waktu', dari).order('id'));
-          const ubah = await ambilBertahap(() => db.from(tabel).select('*').gte('diubah_pada', dari).order('id'));
+          const [hapus, ubah] = await Promise.all([
+            ambilBertahap(() => db.from('hapus_log').select('*').eq('tabel', tabel).gte('waktu', dari).order('id')),
+            ambilBertahap(() => db.from(tabel).select('*').gte('diubah_pada', dari).order('id'))
+          ]);
           const peta = new Map((cacheData[tabel] || lama.data).map(x => [x.id, x]));
           hapus.forEach(x => peta.delete(x.baris_id)); ubah.forEach(x => peta.set(x.id, x));
           const data = [...peta.values()].sort((a, b) => b.id - a.id);
@@ -1869,10 +1875,19 @@
       const mulai = Date.now();
       const [p, w, t, pay, dp, ref] = await Promise.all(['pelanggan', 'webinar', 'transaksi', 'pembayaran', 'dp_pelanggan', 'refund_penjualan'].map(ambilSemua));
       muatTerakhir = mulai;
-      pelangganList = p.data || []; pelangganMapByWa = new Map(pelangganList.map(x => [normalizeWa(x.nomor_wa), x]));
-      webinarList = w.data || []; webinarMapById = new Map(webinarList.map(x => [String(x.id), x]));
-      transaksiList = t.data || []; pembayaranList = pay.data || []; dpList = dp.data || []; refundList = ref.data || [];
+      terapkanData([p, w, t, pay, dp, ref].map(x => x.data || []));
+    }
+    function terapkanData([p, w, t, pay, dp, ref]) {
+      pelangganList = p; pelangganMapByWa = new Map(pelangganList.map(x => [normalizeWa(x.nomor_wa), x]));
+      webinarList = w; webinarMapById = new Map(webinarList.map(x => [String(x.id), x]));
+      transaksiList = t; pembayaranList = pay; dpList = dp; refundList = ref;
       populateKotaDatalist(); syncMethodSelects(); syncLeadSourceSelects(); updateTodayBell();
+    }
+    async function pakaiSimpanan() {
+      const isi = await Promise.all(TABEL.map(n => simpanan('readonly', s => s.get(n))));
+      if (!isi.every(x => Array.isArray(x?.data))) return false;
+      terapkanData(isi.map(x => x.data.slice())); muatTerakhir = Date.now();
+      return true;
     }
 
     function getDpSaldoByWa(wa) { const k = normalizeWa(wa); return dpList.filter(d => (!k || normalizeWa(d.nomor_wa) === k) && String(d.status || 'Aktif') !== 'Batal').reduce((a, d) => a + Number(d.sisa_saldo ?? d.nominal ?? 0), 0); }
@@ -1881,13 +1896,22 @@
     function getRefundsForDp(dpRow) { if (!dpRow) return []; const wa = normalizeWa(dpRow.nomor_wa), tag = `[DP_ID:${dpRow.id}]`, prefix = `Refund DP #${dpRow.id}`; return refundList.filter(r => { if (r.dp_pelanggan_id && Number(r.dp_pelanggan_id) === Number(dpRow.id)) return true; const ket = String(r.keterangan || ''); if (ket.includes(tag) || ket.startsWith(prefix)) return true; if (!r.transaksi_id && !r.dp_pelanggan_id && ket.toLowerCase().includes('refund dp')) { const matchedDp = dpList.find(d => ket.includes(`Refund DP #${d.id}`)); if (matchedDp) return Number(matchedDp.id) === Number(dpRow.id); return normalizeWa(dpRow.nomor_wa) === wa; } return false; }); }
     function getDpRefundedTotal(dpRow) { return getRefundsForDp(dpRow).reduce((a, r) => a + Number(r.nominal || 0), 0); }
     function getGroupSiblingTrxIds(trxId) { const seed = transaksiList.find(t => Number(t.id) === Number(trxId)); if (!seed) return [Number(trxId)]; const grp = extractGroupMarker(seed.keterangan), kode = normalizeInvoiceKode(seed.kode_transaksi), wa = normalizeWa(seed.nomor_wa); return transaksiList.filter(t => { const tGrp = extractGroupMarker(t.keterangan); if (grp && tGrp) return grp === tGrp; return normalizeInvoiceKode(t.kode_transaksi) === kode && normalizeWa(t.nomor_wa) === wa; }).map(t => Number(t.id)); }
-    function hasRefundForPayment(payRow) { if (!payRow?.transaksi_id) return false; const ids = new Set(getGroupSiblingTrxIds(payRow.transaksi_id)); return refundList.some(r => ids.has(Number(r.transaksi_id)) && Number(r.nominal || 0) > 0); }
+    let memoIndeks = null;
+    function indeks() {
+      const m = memoIndeks;
+      if (m && m.t === transaksiList && m.p === pembayaranList && m.r === refundList) return m;
+      const bayar = new Map(), direfund = new Set(), trx = new Map(transaksiList.map(t => [t.id, t]));
+      pembayaranList.forEach(p => { const k = Number(p.transaksi_id); if (!bayar.has(k)) bayar.set(k, []); bayar.get(k).push(p); });
+      refundList.forEach(r => { if (r.transaksi_id && Number(r.nominal || 0) > 0 && !direfund.has(Number(r.transaksi_id))) getGroupSiblingTrxIds(r.transaksi_id).forEach(i => direfund.add(i)); });
+      return (memoIndeks = { t: transaksiList, p: pembayaranList, r: refundList, bayar, direfund, trx });
+    }
+    function hasRefundForPayment(payRow) { return Boolean(payRow?.transaksi_id) && indeks().direfund.has(Number(payRow.transaksi_id)); }
     function getActivePembayaranList() { return pembayaranList.filter(p => String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)); }
 
     async function recalculateDpSaldoForWa(wa) { const k = normalizeWa(wa); if (!k) return; const custDps = dpList.filter(d => normalizeWa(d.nomor_wa) === k && String(d.status || 'Aktif') !== 'Batal').sort((a, b) => Number(a.id) - Number(b.id)); if (!custDps.length) return; const activeDpPays = pembayaranList.filter(p => normalizeWa(p.nomor_wa) === k && String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p) && isDpPaymentRow(p)); const usedByDpId = new Map(); let untaggedUsed = 0; for (const p of activeDpPays) { const amt = extractDpUsedAmount(p); if (amt <= 0) continue; const taggedIds = extractTaggedDpIds(p.keterangan, p); if (taggedIds.length) { const share = Math.floor(amt / taggedIds.length); let rem = amt; taggedIds.forEach((id, idx) => { const part = idx === taggedIds.length - 1 ? rem : share; usedByDpId.set(id, (usedByDpId.get(id) || 0) + part); rem -= part; }); } else untaggedUsed += amt; } const calc = custDps.map(d => ({ dp: d, sisa: Math.max(0, Number(d.nominal || 0) - getDpRefundedTotal(d) - (usedByDpId.get(Number(d.id)) || 0)) })); for (const item of calc) { if (untaggedUsed <= 0) break; const cut = Math.min(item.sisa, untaggedUsed); item.sisa -= cut; untaggedUsed -= cut; } for (const { dp, sisa } of calc) { if (Number(dp.sisa_saldo ?? dp.nominal ?? 0) !== sisa) { const { error } = await updateDpSafe(dp.id, { sisa_saldo: sisa, status: 'Aktif' }); if (!error) dp.sisa_saldo = sisa; } } }
     async function syncDpPaymentsWithDpRow(dpRow, oldNom = 0) { if (!dpRow) return; const newNom = Number(dpRow.nominal || 0), tag = `[DP_ID:${dpRow.id}]`; const linkedPays = pembayaranList.filter(p => String(p.status || 'Aktif') !== 'Batal' && isDpPaymentRow(p) && String(p.keterangan || '').includes(tag)); for (const p of linkedPays) { const oldUsed = extractDpUsedAmount(p), cashPart = Math.max(0, Number(p.nominal || 0) - oldUsed); const nextUsed = oldNom > 0 && newNom !== oldNom ? Math.min(newNom, Math.round((oldUsed / oldNom) * newNom)) : Math.min(oldUsed, newNom); const nextKet = String(p.keterangan || '').replace(/\[DP:\d+\]/, `[DP:${nextUsed}]`); await db.from('pembayaran').update({ tanggal_bayar: dpRow.tanggal_dp, jam_bayar: formatTime24(dpRow.jam_bayar) !== '-' ? formatTime24(dpRow.jam_bayar) : nowTimeJakarta(), nominal: nextUsed + cashPart, nominal_dp: nextUsed, keterangan: nextKet }).eq('id', p.id); if (p.transaksi_id) { const ids = getGroupSiblingTrxIds(p.transaksi_id); await recalculateInvoiceGroup(transaksiList.filter(t => ids.includes(Number(t.id)))); } } await refreshAllCaches(); await recalculateDpSaldoForWa(dpRow.nomor_wa); }
     function isDpUsed(dpRow) { if (!dpRow) return false; const nom = Number(dpRow.nominal || 0), sisa = Number(dpRow.sisa_saldo ?? nom), refDp = getDpRefundedTotal(dpRow), tag = `[DP_ID:${dpRow.id}]`; if (refDp > 0) return true; if (pembayaranList.some(p => String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p) && isDpPaymentRow(p) && String(p.keterangan || '').includes(tag))) return true; return sisa < Math.max(0, nom - refDp); }
-    function getTrxPaidTotal(trxId) { return pembayaranList.filter(p => Number(p.transaksi_id) === Number(trxId) && String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)).reduce((a, p) => a + Number(p.nominal || 0), 0); }
+    function getTrxPaidTotal(trxId) { return (indeks().bayar.get(Number(trxId)) || []).filter(p => String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)).reduce((a, p) => a + Number(p.nominal || 0), 0); }
     async function updateDpSafe(id, payload) { const clean = { ...payload }; if (clean.status && !['Aktif', 'Batal'].includes(clean.status)) { clean.keterangan = `${clean.keterangan ? clean.keterangan + ' ' : ''}[Status:${clean.status}]`.trim(); clean.status = 'Aktif'; } let res = await db.from('dp_pelanggan').update(clean).eq('id', id); if (res.error && String(res.error.message || '').includes('dp_pelanggan_status_check')) { delete clean.status; res = await db.from('dp_pelanggan').update(clean).eq('id', id); } return res; }
     async function restoreDpSaldoForWa(wa, amountToRestore) { let rem = Number(amountToRestore || 0); if (rem <= 0) return; const k = normalizeWa(wa), rows = dpList.filter(d => (!k || normalizeWa(d.nomor_wa) === k) && String(d.status || 'Aktif') !== 'Batal').sort((a, b) => Number(a.id) - Number(b.id)); for (const d of rows) { if (rem <= 0) break; const nom = Number(d.nominal || 0), sisa = Number(d.sisa_saldo ?? nom), cap = Math.max(0, nom - sisa); if (cap <= 0) continue; const add = Math.min(cap, rem), nextSisa = sisa + add; await updateDpSafe(d.id, { sisa_saldo: nextSisa, status: 'Aktif' }); d.sisa_saldo = nextSisa; rem -= add; } await recalculateDpSaldoForWa(wa); }
     async function syncPaymentRefundStatus(trxId) { if (!trxId) return; const ids = getGroupSiblingTrxIds(trxId), pays = pembayaranList.filter(p => ids.includes(Number(p.transaksi_id)) && String(p.status || 'Aktif') !== 'Batal'); const refundedTotal = refundList.filter(r => ids.includes(Number(r.transaksi_id)) && Number(r.nominal || 0) > 0).reduce((a, r) => a + Number(r.nominal || 0), 0); const nextStatus = refundedTotal > 0 ? 'Refund' : 'Aktif'; for (const p of pays) { if (p.status !== nextStatus) { await db.from('pembayaran').update({ status: nextStatus }).eq('id', p.id); p.status = nextStatus; } } await recalculateInvoiceGroup(transaksiList.filter(t => ids.includes(Number(t.id)))); }
@@ -1928,7 +1952,7 @@
         g.items.sort((a, b) => Number(a.id) - Number(b.id));
         const ids = new Set(g.items.map(t => t.id));
         const refunded = refundList.filter(r => ids.has(r.transaksi_id)).reduce((a, r) => a + Number(r.nominal || 0), 0);
-        const activePaid = pembayaranList.filter(p => ids.has(p.transaksi_id) && String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)).reduce((a, p) => a + Number(p.nominal || 0), 0);
+        const activePaid = [...ids].flatMap(i => indeks().bayar.get(Number(i)) || []).filter(p => String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)).reduce((a, p) => a + Number(p.nominal || 0), 0);
         const terbayarEfektif = refunded > 0 ? activePaid : g.terbayar;
         const sisa = Math.max(g.total_tagihan - terbayarEfektif, 0);
         const isFree = isFreePackageMode(g.package_mode);
@@ -2354,7 +2378,7 @@
     document.addEventListener('click', tutupAksi); document.addEventListener('scroll', tutupAksi, true);
     function renderTable() {
       let rows = currentNav === 'pelanggan' ? [...pelangganList] : currentNav === 'webinar' ? [...webinarList] : currentNav === 'record_penjualan' ? buildGroupedSalesRows() : currentNav === 'dp_penjualan' ? [...dpList] : currentNav === 'pembayaran' ? getActivePembayaranList() : [...refundList];
-      if ((currentNav === 'record_penjualan' || currentNav === 'pembayaran') && !tampilArsip) rows = rows.filter(r => !terarsip(currentNav === 'pembayaran' ? transaksiList.find(t => t.id === r.transaksi_id)?.webinar_id : (r.items?.[0]?.webinar_id ?? r.webinar_id)));
+      if ((currentNav === 'record_penjualan' || currentNav === 'pembayaran') && !tampilArsip) rows = rows.filter(r => !terarsip(currentNav === 'pembayaran' ? indeks().trx.get(r.transaksi_id)?.webinar_id : (r.items?.[0]?.webinar_id ?? r.webinar_id)));
       if (currentNav === 'webinar') rows = rows.map(w => { const x = ringkasKegiatan(w.id); return { ...w, total_peserta: x.peserta, total_bayar: x.bayar, status_arsip: w.diarsip ? 'Arsip' : (perluRekon(w) ? 'Selesai - rekon' : 'Aktif') }; });
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1, dicatat_oleh: r.dicatat_oleh || r.items?.[0]?.dicatat_oleh || '' }));
       if (currentNav === 'pembayaran') {
