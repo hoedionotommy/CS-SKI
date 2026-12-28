@@ -2,6 +2,92 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
+<script>
+// ===== FORM CLOSING PUBLIK (index.html?form), tanpa login =====
+if (new URLSearchParams(location.search).has('form')) (() => {
+  window.stop(); // aplikasi utama tidak ikut dimuat
+  document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Form Closing</title><style>
+body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:16px}
+form{max-width:460px;margin:auto;background:#fff;padding:20px;border-radius:12px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;font-size:16px;border:1px solid #cbd5e1;border-radius:8px}
+.jenis{display:flex;gap:16px}.jenis input{display:inline;width:auto;margin:0 4px 0 0}
+button{width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#2563eb;color:#fff}
+#pesan{font-weight:600;text-align:center}
+[hidden]{display:none}</style></head><body>
+<form id="f">
+<h2>Form Closing</h2>
+<div class="jenis"><label><input type="radio" name="jenis_pelanggan" value="Baru" checked>Pelanggan baru</label><label><input type="radio" name="jenis_pelanggan" value="Lama">Pelanggan lama</label></div>
+<label>Nomor WhatsApp *<input name="nomor_wa" type="tel" required></label>
+<label>Nama lengkap + gelar *<input name="nama" type="text" required minlength="2" maxlength="150"></label>
+<div id="baru">
+<label>Email<input name="email" type="email" maxlength="150"></label>
+<label>NIK (16 angka)<input name="nik" type="text" inputmode="numeric" pattern="[0-9]{16}"></label>
+<label>Profesi *<select name="profesi" required><option value="">Pilih</option><option>Dokter Umum</option><option>Dokter Spesialis</option><option>Dokter Gigi</option><option>Dokter Gigi Spesialis</option><option>Bidan</option><option>Perawat</option><option>Tenaga Medis Lainnya</option><option>Mahasiswa / Non-Nakes</option><option>Umum</option></select></label>
+<label>Kota domisili *<input name="kota" type="text" required maxlength="100"></label>
+<label>Asal instansi *<input name="instansi" type="text" required maxlength="150"></label>
+</div>
+<label>Kegiatan *<select name="webinar_id" required><option value="">Memuat…</option></select></label>
+<label>Nominal dibayar (Rp) *<input name="nominal" type="number" required min="0" max="1000000000" inputmode="numeric"></label>
+<label>Metode<select name="metode"><option>Transfer</option><option>QRIS</option><option>Tunai</option><option>Lainnya</option></select></label>
+<label>Tanggal bayar<input name="tanggal_bayar" type="date" ></label>
+<label>Nama CS<input name="nama_cs" type="text" maxlength="60"></label>
+<label>Keterangan<textarea name="keterangan" maxlength="500" rows="2"></textarea></label>
+<button id="kirim">Kirim</button>
+<p id="pesan" role="status"></p>
+</form>
+</body>`;
+
+const URL_DB = 'https://mlxzlzrahnsdubortigo.supabase.co', KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1seHpsenJhaG5zZHVib3J0aWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNjAyMzksImV4cCI6MjExMjczNjIzOX0.ua0KBbx3EBMN7_2oZV84Otds2bivnK6N7AVRJa3ex_0';
+const headers = { apikey: KEY, 'Content-Type': 'application/json' };
+if (KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + KEY;
+const f = document.getElementById('f'), pesan = document.getElementById('pesan'), tombol = document.getElementById('kirim');
+const baru = document.getElementById('baru');
+
+f.addEventListener('change', e => {
+  if (e.target.name !== 'jenis_pelanggan') return;
+  const lama = e.target.value === 'Lama';
+  baru.hidden = lama;
+  baru.querySelectorAll('input,select').forEach(x => { x.disabled = lama; });
+});
+
+fetch(URL_DB + '/rest/v1/rpc/kegiatan_publik', { method: 'POST', headers, body: '{}' })
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(list => {
+    const s = f.elements.webinar_id;
+    s.innerHTML = '';
+    s.add(new Option(list.length ? 'Pilih kegiatan' : 'Belum ada kegiatan', ''));
+    list.forEach(k => s.add(new Option(k.nama_webinar + ' (' + k.tanggal_mulai + ')', k.id)));
+  })
+  .catch(() => { pesan.textContent = 'Daftar kegiatan gagal dimuat. Muat ulang halaman.'; });
+
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const data = {};
+  new FormData(f).forEach((v, k) => { v = String(v).trim(); if (v) data[k] = v; });
+  let wa = (data.nomor_wa || '').replace(/\D/g, '');
+  if (wa.startsWith('620')) wa = '62' + wa.slice(3);
+  else if (wa.startsWith('0')) wa = '62' + wa.slice(1);
+  else if (wa.startsWith('8')) wa = '62' + wa;
+  if (!/^62\d{7,15}$/.test(wa)) { pesan.textContent = 'Nomor WhatsApp tidak valid.'; return; }
+  data.nomor_wa = wa;
+  tombol.disabled = true;
+  pesan.textContent = 'Mengirim…';
+  try {
+    const r = await fetch(URL_DB + '/rest/v1/form_closing', { method: 'POST', headers: { ...headers, Prefer: 'return=minimal' }, body: JSON.stringify(data) });
+    if (!r.ok) throw new Error();
+    f.reset();
+    baru.hidden = false;
+    baru.querySelectorAll('input,select').forEach(x => { x.disabled = false; });
+    pesan.textContent = 'Terkirim. Terima kasih!';
+  } catch (_) {
+    pesan.textContent = 'Gagal mengirim. Periksa isian dan koneksi, lalu coba lagi.';
+  }
+  tombol.disabled = false;
+});
+})();
+</script>
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Database CS SKI - SONOKLUB</title>
   <script>
