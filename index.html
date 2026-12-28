@@ -324,6 +324,13 @@
     .doc-paper .doc-totals td { border:0; }
     .doc-paper .doc-totals tr.grand td { background:#1f3f8f; color:#fff; font-size:15px; padding:10px 14px; }
     .doc-paper .doc-sign { margin-top:36px; break-inside:avoid; }
+    .doc-paper, .doc-paper * { box-sizing:border-box; }
+    .doc-paper { width:100%; max-width:100%; overflow-wrap:anywhere; word-break:normal; }
+    .doc-paper .table-wrap { width:100%; max-width:100%; min-width:0; overflow:visible !important; }
+    .doc-paper table.detail-table { width:100% !important; max-width:100%; min-width:0 !important; table-layout:fixed; }
+    .doc-paper table.detail-table th, .doc-paper table.detail-table td { white-space:normal !important; overflow-wrap:anywhere; word-break:break-word; vertical-align:top; }
+    .doc-paper .doc-totals { width:100%; max-width:360px; table-layout:fixed; }
+    .doc-paper .doc-totals td { overflow-wrap:anywhere; word-break:break-word; }
     .doc-paper .doc-kop { display:flex; align-items:center; gap:14px; flex:1 1 380px; text-align:left; }
     .doc-kop-logo { width:150px; flex-shrink:0; } .doc-kop-logo img { max-width:100%; height:auto; }
     .doc-kop-teks { flex:1; min-width:0; }
@@ -360,7 +367,10 @@
       #docPrintModal { position:static !important; display:block !important; inset:auto; background:#fff !important; padding:0 !important; overflow:visible !important; }
       #docPrintModal .modal-card.doc { display:block; width:100% !important; max-width:100% !important; max-height:none !important; margin:0 !important; border:0; box-shadow:none; padding:0 !important; overflow:visible !important; background:#fff !important; }
       .no-print { display:none !important; }
-      .doc-paper { border-width:8px 0 0 !important; border-radius:0 !important; margin:0; padding:14mm 14mm !important; }
+      #docPrintBody, #docPrintBody .doc-paper { width:100% !important; max-width:100% !important; min-width:0 !important; }
+      #docPrintBody .doc-paper { border-width:8px 0 0 !important; border-radius:0 !important; margin:0; padding:10mm 10mm !important; overflow:visible !important; }
+      #docPrintBody .doc-paper table { max-width:100% !important; }
+      #docPrintBody .doc-paper th, #docPrintBody .doc-paper td { overflow-wrap:anywhere !important; word-break:break-word !important; white-space:normal !important; }
     }
 
     [data-theme="dark"] { --bg: #0f141a; --card: #161c24; --ink: #e5e9f0; --muted: #9aa5b5; --line: #2a323d; --brand: #10b981; --brand-dark: #34d399; --brand-soft: #0f2e25; color-scheme: dark; }
@@ -481,10 +491,10 @@
 
   <div id="colDropdownMenu" class="col-dropdown-menu">
     <input type="text" id="colMenuFilterInput" placeholder="Cari nilai..." autocomplete="off" />
-    <div class="actions" style="margin-top:6px;justify-content:space-between;">
+    <div class="actions" style="margin-top:6px;justify-content:space-between;align-items:center;">
       <button type="button" class="mini-link-btn" id="colOptSelAll">Pilih semua</button>
       <button type="button" class="mini-link-btn" id="colOptClear">Kosongkan</button>
-      <button type="button" class="primary btn-sm" id="colMenuApplyBtn">Terapkan</button>
+      <button type="button" class="secondary btn-sm" id="colMenuCopyBtn">Copy 1 Kolom</button>
     </div>
     <div class="col-opt-list" id="colOptList"></div>
     <div class="actions" style="justify-content:space-between;margin-bottom:6px;">
@@ -492,7 +502,7 @@
       <button type="button" class="secondary btn-sm" id="colMenuSortDesc">↓ Z-A</button>
       <button type="button" class="secondary btn-sm" id="colMenuClearBtn">Reset</button>
     </div>
-    <button type="button" class="primary btn-sm" style="width:100%;" id="colMenuCopyBtn">Copy 1 Kolom</button>
+    <button type="button" class="primary btn-sm" style="width:100%;" id="colMenuApplyBtn">Terapkan</button>
   </div>
 
   <!-- LOGIN -->
