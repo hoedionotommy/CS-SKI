@@ -3815,6 +3815,10 @@
         Urutan awal mengikuti data yang pertama kali diinput. Untuk mengurutkan per kegiatan, gunakan filter kolom Kegiatan lalu geser baris dengan drag &amp; drop.
       </div>
       <div id="deptIsi" class="table-wrap" style="max-height:65vh;overflow:auto;min-height:0;"></div>
+      <div class="pager">
+        <div class="actions"><span>Tampil</span><select id="deptUkuran" style="width:auto;"><option>10</option><option>20</option><option>50</option><option>100</option></select><span id="deptJumlah"></span></div>
+        <div class="actions"><button type="button" class="secondary btn-sm" id="deptPrev">Prev</button><button type="button" class="secondary btn-sm" id="deptNext">Next</button></div>
+      </div>
     </div>
   </div>`);
 
@@ -3831,6 +3835,7 @@
   let tampil = [];
   let dragId = null;
   const baruDicentang = new Set();
+  let hal = 1, kunciHal = '';
 
   function loadOrder() {
     try {
@@ -3919,8 +3924,7 @@
             ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}
           </tr></thead>
           <tbody id="deptBaris"></tbody>
-        </table>
-        <small id="deptJumlah"></small>`;
+        </table>`;
     }
 
     document.querySelectorAll('#deptHead [data-saring]').forEach(th =>
@@ -3928,7 +3932,17 @@
         stateDept.sortKey === th.dataset.saring)
     );
 
-    $('deptBaris').innerHTML = tampil.map(x => `
+    // kembali ke halaman 1 bila filter, urutan, atau ukuran berubah
+    const ukuran = Number($('deptUkuran').value);
+    const kunci = JSON.stringify([kol, cari, $('deptBelum').checked, stateDept.filters, stateDept.sortKey, stateDept.sortDir, ukuran]);
+    if (kunci !== kunciHal) { kunciHal = kunci; hal = 1; }
+    const jmlHal = Math.max(1, Math.ceil(tampil.length / ukuran));
+    hal = Math.min(hal, jmlHal);
+    const awal = (hal - 1) * ukuran;
+    $('deptPrev').disabled = hal <= 1;
+    $('deptNext').disabled = hal >= jmlHal;
+
+    $('deptBaris').innerHTML = tampil.slice(awal, awal + ukuran).map(x => `
       <tr class="${x.p[kol] ? 'sudah' : ''}" draggable="true" data-dept-row="${esc(x.id)}">
         <td><input type="checkbox" data-tandai="${esc(x.id)}" ${x.p[kol] ? 'checked' : ''} style="width:auto;"></td>
         <td style="text-align:center;cursor:grab;" title="Tarik untuk mengurutkan">⠿</td>
@@ -3939,8 +3953,7 @@
         ].map(v => `<td title="${esc(v)}">${esc(v)}</td>`).join('')}
       </tr>`).join('');
 
-    $('deptJumlah').textContent =
-      `Total: ${tampil.length} data${tampil.length > 300 ? '' : ''}. Nomor mengikuti urutan input / urutan drag & drop.`;
+    $('deptJumlah').textContent = `${tampil.length ? awal + 1 : 0}–${Math.min(awal + ukuran, tampil.length)} / ${tampil.length} data`;
   }
 
   function deptFilterValue(x, idx) {
@@ -4019,6 +4032,10 @@
     // Baris tetap ditampilkan agar status bisa langsung dicentang / dilepas kembali.
     gambarDept();
   });
+
+  $('deptUkuran').addEventListener('change', gambarDept);
+  $('deptPrev').addEventListener('click', () => { hal--; gambarDept(); });
+  $('deptNext').addEventListener('click', () => { hal++; gambarDept(); });
 
   $('deptPilih').addEventListener('change', () => {
     stateDept.filters = {};
