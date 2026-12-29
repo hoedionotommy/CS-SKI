@@ -3694,6 +3694,8 @@
         const nik = getVal([/\bNIK(?:\s*\([^\n:]*\))?\s*[:=-][ \t]*([^\n]+)/i]).replace(/\D/g, ''), nikInfo = parseNikInfo(nik);
         const header = blk.split('\n').find(l => HEADER_AUTO.test(l)) || '';
         let nama = getVal([/Nama\s*Lengkap[^\n:]*:[ \t]*([^\n]+)/i, /Nama\s*Lengkap[^\n:]*:[ \t]*\n\s*([^\n:]+)(?=\n|$)/i, /\bNama\s*[:=-][ \t]*([^\n]+)/i, /Nama\s*(?:Di\s*)?LMS\s*:[ \t]*([^\n]+)/i]);
+        // Buang keterangan tambahan dalam tanda kurung di belakang nama, misalnya '(web semaglutide 2)'.
+        nama = nama.replace(/\s*\([^)]*\)\s*$/, '').trim();
         const waRaw = getVal([/(?:No\.?\s*(?:WA|WhatsApp|HP|Telp)|WhatsApp|WA)\s*[:=-][ \t]*([^\n]+)/i]);
         let wa = normalizeWa(waRaw || (blk.match(/\b(?:08|628|\+628)\d{7,13}\b/) || [''])[0]);
         let email = getVal([/(?:Email\s*(?:Plataran|Aktif|LMS)?|E-?mail)\s*[:=-][ \t]*([^\s\n,;]+)/i]);
