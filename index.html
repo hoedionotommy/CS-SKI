@@ -1193,6 +1193,7 @@
               Jenis kegiatan mengikuti Kegiatan terpilih (kosong jika tidak dipilih).
             </div>
           </div>
+          <div id="autoInfoNomor" class="alert info hidden" style="margin-bottom:10px;font-weight:700;"></div>
           <div style="margin-bottom:10px;"><label for="srcSelect">Jenis data yang ditempel</label><select id="srcSelect"><option value="wa">Chat WA</option><option value="kolom">Tabel / kolom (Grist, rekap closing)</option></select></div>
           <div class="mode-switch hidden">
             <button type="button" id="srcWaBtn" class="active">Mandiri (copas WA)</button>
@@ -1220,13 +1221,14 @@
             <table class="detail-table">
               <thead>
                 <tr class="val-group-hdr">
-                  <th colspan="2" class="val-grp-meta">Kontrol</th>
+                  <th colspan="3" class="val-grp-meta">Kontrol</th>
                   <th colspan="10" class="val-grp-pel">Pelanggan</th>
                   <th colspan="6" class="val-grp-trx">Transaksi</th>
                   <th colspan="4" class="val-grp-pay">Pembayaran</th>
                   <th colspan="2" class="val-grp-meta">Info</th>
                 </tr>
                 <tr>
+                  <th class="val-grp-meta">No Peserta</th>
                   <th class="val-grp-meta">Pakai</th>
                   <th class="val-grp-meta">Status</th>
                   <th class="val-grp-pel">Pelanggan</th>
@@ -3460,8 +3462,8 @@
       menu.addEventListener('mousedown', e => { e.preventDefault(); const item = e.target.closest('[data-id]'); if (item) pilih(item.dataset.id); });
       sel.addEventListener('change', () => { if (sel.value) input.value = labelKegiatanAuto(sel.value); });
     })();
-    document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } });
-    function setSalesMode(mode) { const isAuto = mode === 'auto'; document.getElementById('salesModeManualBtn').classList.toggle('active', !isAuto); document.getElementById('salesModeAutoBtn').classList.toggle('active', isAuto); document.getElementById('salesForm').classList.toggle('hidden', isAuto); document.getElementById('salesAutoPanel').classList.toggle('hidden', !isAuto); if (isAuto && !document.getElementById('autoWebinarSelect').options.length) refreshAutoWebinarSelect(false); }
+    document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } isiNomorPeserta(); });
+    function setSalesMode(mode) { const isAuto = mode === 'auto'; if (isAuto) setTimeout(isiNomorPeserta, 0); document.getElementById('salesModeManualBtn').classList.toggle('active', !isAuto); document.getElementById('salesModeAutoBtn').classList.toggle('active', isAuto); document.getElementById('salesForm').classList.toggle('hidden', isAuto); document.getElementById('salesAutoPanel').classList.toggle('hidden', !isAuto); if (isAuto && !document.getElementById('autoWebinarSelect').options.length) refreshAutoWebinarSelect(false); }
     document.getElementById('salesModeManualBtn').addEventListener('click', () => setSalesMode('manual'));
     document.getElementById('salesModeAutoBtn').addEventListener('click', () => { refreshAutoWebinarSelect(false); setSalesMode('auto'); });
     document.getElementById('autoAddWebinarBtn').addEventListener('click', () => { openGenericModal('webinar', null, async () => { await refreshAllCaches(); refreshAutoWebinarSelect(false); if (webinarList[0]) { document.getElementById('autoWebinarSelect').value = String(webinarList[0].id); document.getElementById('autoWebinarSelect').dispatchEvent(new Event('change')); } showToast('success', 'Kegiatan baru ditambahkan.', 3000); }, 'salesModal'); });
@@ -3665,6 +3667,7 @@
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
+          <td class="val-col-pel" data-ap-no="${i}" style="font-weight:700;white-space:nowrap;text-align:center;"></td>
           <td class="val-col-pel"><input type="checkbox" data-ap-use="${i}" ${r.selected ? 'checked' : ''} style="width:auto;" /> <button type="button" class="btn-sm btn-del" data-ap-hapus="${i}" title="Hapus baris ini">✕</button></td>
           <td class="val-col-pel"><span class="preview-tag ${tagCls}">${tagLbl}</span></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="nama" data-i="${i}" value="${escapeHtml(r.nama)}" placeholder="Nama" /></td>
@@ -3734,7 +3737,33 @@
       });
       renderAutoPreviewTable();
     }
+    // NOMOR PESERTA: melanjutkan jumlah yang sudah terdaftar di kegiatan tersebut
+    function pesertaTerdaftar(webId) {
+      const nomor = new Map();
+      transaksiList.filter(t => Number(t.webinar_id) === webId && t.status !== 'Batal')
+        .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || a.id - b.id)
+        .forEach(t => { const wa = normalizeWa(t.nomor_wa); if (!nomor.has(wa)) nomor.set(wa, nomor.size + 1); });
+      return nomor;
+    }
+    function isiNomorPeserta() {
+      const pilihan = Number(document.getElementById('autoWebinarSelect').value || 0), info = document.getElementById('autoInfoNomor');
+      info.classList.toggle('hidden', !pilihan);
+      if (pilihan) { const n = pesertaTerdaftar(pilihan).size; info.textContent = `Sudah terdaftar: ${n} peserta · Berikutnya mulai No. ${n + 1}`; }
+      const daftar = new Map();
+      autoValidatedRows.forEach((r, i) => {
+        const sel = document.querySelector(`[data-ap-no="${i}"]`); if (!sel) return;
+        const webId = Number(r.webId || pilihan);
+        if (!webId || !r.selected || !r.nama || !(r.wa || r.email)) { sel.textContent = '-'; return; }
+        if (!daftar.has(webId)) daftar.set(webId, pesertaTerdaftar(webId));
+        const nomor = daftar.get(webId), email = String(r.email || '').toLowerCase();
+        const lama = !r.wa && email ? pelangganList.find(p => String(p.email_plataran || '').toLowerCase() === email) : null;
+        const kunci = normalizeWa(r.wa || lama?.nomor_wa || '') || `email:${email}`;
+        if (nomor.has(kunci)) { sel.textContent = `${nomor.get(kunci)} (sudah ada)`; return; }
+        nomor.set(kunci, nomor.size + 1); sel.textContent = String(nomor.size);
+      });
+    }
     function updateAutoSaveButtons() {
+      isiNomorPeserta();
       const usable = autoValidatedRows.filter(r => r.selected && r.nama && (r.wa || r.email));
       document.getElementById('autoSaveOnlyBtn').disabled = usable.length === 0;
       const sum = document.getElementById('autoValidationSummary'); sum.classList.remove('hidden');
@@ -3906,6 +3935,7 @@
         autoValidatedRows = [];
         document.getElementById('autoPreviewWrap').classList.add('hidden');
         document.getElementById('autoPreviewLegend').classList.add('hidden');
+        isiNomorPeserta();
         document.getElementById('autoValidationSummary').classList.add('hidden');
         document.getElementById('autoSaveOnlyBtn').disabled = true;
         renderAutoPreviewTable();
@@ -4768,7 +4798,7 @@ var tampilArsip = false;
 function terarsip(id) { return Boolean(webinarMapById.get(String(id))?.diarsip); }
 function perluRekon(w) { return !w.diarsip && String(w.tanggal_selesai || w.tanggal_mulai || '9999').slice(0, 10) < todayJakarta() && transaksiList.some(t => t.webinar_id === w.id && t.status !== 'Batal'); }
 function ringkasKegiatan(id) {
-  const trx = transaksiList.filter(t => t.webinar_id === id && t.status !== 'Batal'), ids = new Set(trx.map(t => t.id));
+  const trx = transaksiList.filter(t => t.webinar_id === id && t.status !== 'Batal').sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || a.id - b.id), ids = new Set(trx.map(t => t.id));
   const bayar = getActivePembayaranList().filter(p => ids.has(p.transaksi_id));
   return { trx, bayarList: bayar, peserta: new Set(trx.map(t => normalizeWa(t.nomor_wa))).size, bayar: bayar.reduce((s, p) => s + Number(p.nominal || 0), 0) };
 }
