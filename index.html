@@ -4293,9 +4293,7 @@
       <div id="onlineList" style="font-size:12.5px;margin-bottom:8px;"></div>
       <div class="actions" style="margin-bottom:8px;flex-wrap:wrap;">
         <select id="deptPilih" style="width:auto;" aria-label="Departemen"></select>
-        <label style="display:flex;gap:6px;align-items:center;">
-          <input type="checkbox" id="deptBelum" style="width:auto;">Hanya yang belum
-        </label>
+        <button type="button" class="secondary btn-sm" id="deptToggleArsip">Arsip</button>
         <input id="deptCari" type="search" placeholder="Cari nama / kegiatan" style="width:auto;">
         <select id="deptExportFormat" style="width:auto;min-width:190px;" aria-label="Pilih format ekspor">
           <option value="database">Ekspor Database (CSV)</option>
@@ -4340,7 +4338,7 @@
   let dasar = [];
   let tampil = [];
   let dragId = null;
-  const baruDicentang = new Set();
+  let tampilArsipDept = false;
   let hal = 1, kunciHal = '';
 
   function loadOrder() {
@@ -4408,7 +4406,8 @@
     const kol = $('deptPilih').value;
     const cari = $('deptCari').value.trim().toLocaleLowerCase('id');
     const allOrdered = applySavedOrder(getDeptRecords());
-    dasar = allOrdered.filter(x => (!$('deptBelum').checked || !x.p[kol] || baruDicentang.has(kol + x.id)) &&
+    // Daftar aktif hanya memuat data yang belum dicentang; data yang dicentang pindah ke Arsip.
+    dasar = allOrdered.filter(x => Boolean(x.p[kol]) === tampilArsipDept &&
       (!cari || [
         x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
         x.nominal, x.rekening, x.dicatat, x.ditandai
@@ -4448,7 +4447,7 @@
 
     // kembali ke halaman 1 bila filter, urutan, atau ukuran berubah
     const ukuran = $('deptUkuran').value === 'all' ? Math.max(tampil.length, 1) : Number($('deptUkuran').value);
-    const kunci = JSON.stringify([kol, cari, $('deptBelum').checked, stateDept.filters, stateDept.sortKey, stateDept.sortDir, ukuran]);
+    const kunci = JSON.stringify([kol, cari, tampilArsipDept, stateDept.filters, stateDept.sortKey, stateDept.sortDir, ukuran]);
     if (kunci !== kunciHal) { kunciHal = kunci; hal = 1; }
     const jmlHal = Math.max(1, Math.ceil(tampil.length / ukuran));
     hal = Math.min(hal, jmlHal);
@@ -4471,8 +4470,12 @@
     semua.checked = tampil.length > 0 && sudah === tampil.length;
     semua.indeterminate = sudah > 0 && sudah < tampil.length;
     semua.disabled = !tampil.length;
+    const jumlahArsip = allOrdered.filter(x => Boolean(x.p[kol])).length;
+    const tombolArsip = $('deptToggleArsip');
+    tombolArsip.textContent = tampilArsipDept ? `Kembali ke Aktif (${allOrdered.length - jumlahArsip})` : `Arsip (${jumlahArsip})`;
+    tombolArsip.classList.toggle('primary', tampilArsipDept);
 
-    $('deptJumlah').textContent = `${tampil.length ? awal + 1 : 0}–${Math.min(awal + ukuran, tampil.length)} / ${tampil.length} data`;
+    $('deptJumlah').textContent = `${tampil.length ? awal + 1 : 0}–${Math.min(awal + ukuran, tampil.length)} / ${tampil.length} data ${tampilArsipDept ? 'diarsip' : 'aktif'}`;
   }
 
   function deptFilterValue(x, idx) {
@@ -4538,7 +4541,7 @@
     const kol = $('deptPilih').value, ya = kotak.checked;
     const ubah = tampil.filter(x => Boolean(x.p[kol]) !== ya);
     if (!ubah.length) return;
-    if (!confirm(`${ya ? 'Centang' : 'Lepas centang'} ${ubah.length} data yang tampil?`)) return gambarDept();
+    if (!confirm(`${ya ? 'Arsipkan' : 'Keluarkan dari arsip'} ${ubah.length} data yang tampil?`)) return gambarDept();
     kotak.disabled = true;
     let galat = null;
     for (let i = 0; i < ubah.length && !galat; i += 200) {
@@ -4547,12 +4550,12 @@
         .update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null })
         .in('id', bagian.map(x => Number(x.id)));
       if (error) galat = error;
-      else bagian.forEach(x => baruDicentang.add(kol + x.id));
+      // Data berpindah otomatis antara daftar aktif dan arsip setelah cache dimuat ulang.
     }
     await refreshAllCaches();
     gambarDept();
     if (galat) return showToast('error', 'Sebagian gagal disimpan: ' + galat.message, 6000);
-    showToast('success', `${ubah.length} data ${ya ? 'dicentang' : 'dilepas'}.`, 3000);
+    showToast('success', `${ubah.length} data ${ya ? 'dipindahkan ke arsip' : 'dikembalikan ke aktif'}.`, 3000);
   }
 
   $('deptIsi').addEventListener('change', async e => {
@@ -4561,7 +4564,6 @@
     if (!id) return;
     const kol = $('deptPilih').value, ya = e.target.checked;
     e.target.disabled = true;
-    baruDicentang.add(kol + id);
     const { error } = await db.from('pembayaran')
       .update({ [kol]: ya, [kol + '_oleh']: ya ? currentUserEmail : null })
       .eq('id', id);
@@ -4571,7 +4573,7 @@
       return showToast('error', error.message, 5000);
     }
     await refreshAllCaches();
-    // Baris tetap ditampilkan agar status bisa langsung dicentang / dilepas kembali.
+    // Baris langsung berpindah ke daftar Arsip atau kembali ke daftar Aktif.
     gambarDept();
   });
 
@@ -4584,8 +4586,8 @@
     stateDept.sortKey = null;
     gambarDept();
   });
-  $('deptBelum').addEventListener('input', () => baruDicentang.clear());
-  ['deptBelum', 'deptCari'].forEach(id => $(id).addEventListener('input', gambarDept));
+  $('deptCari').addEventListener('input', gambarDept);
+  $('deptToggleArsip').addEventListener('click', () => { tampilArsipDept = !tampilArsipDept; stateDept.filters = {}; stateDept.sortKey = null; gambarDept(); });
 
   $('deptResetUrutanBtn').addEventListener('click', () => {
     stateDept.order = getDeptRecords().map(x => x.id);
@@ -4696,8 +4698,7 @@
       : '<option value="database">Ekspor Database (CSV)</option><option value="table">Ekspor Tabel (bisa copas)</option>';
     $('deptExportFormat').value = 'database';
     $('deptUkuran').value = 'all';
-    $('deptBelum').checked = false;
-    baruDicentang.clear();
+    tampilArsipDept = false;
     $('deptCari').value = '';
     $('sidebar').classList.remove('open');
     $('sidebarOverlay').classList.remove('show');
