@@ -634,6 +634,35 @@
     #todayEventsModal table.detail-table { width:100%; min-width:760px; }
     #todayEventsModal .alert { line-height:1.5; }
 
+
+    /* Informasi rekening pada invoice */
+    .dk-paper .dk-payment-instruction {
+      margin:0 0 16px; padding:11px 13px 13px;
+      border:1px solid #dbe3f0; border-radius:5px; background:#f7f9fd;
+      break-inside:avoid;
+    }
+    .dk-paper .dk-payment-instruction .dk-section-label { margin:0 0 8px; }
+    .dk-paper .dk-bank-row {
+      display:flex; align-items:center; gap:14px;
+      padding:10px 12px; background:#fff; border:1px solid #e1e7f0; border-radius:4px;
+    }
+    .dk-paper .dk-bank-name {
+      flex:0 0 92px; padding:9px 8px; border-radius:3px;
+      background:#1f3f8f; color:#fff; text-align:center;
+      font-weight:800; font-size:13px; letter-spacing:.06em;
+    }
+    .dk-paper .dk-bank-detail { display:flex; flex-direction:column; gap:2px; }
+    .dk-paper .dk-bank-detail b {
+      color:#172033; font-size:14px; letter-spacing:.045em;
+      font-variant-numeric:tabular-nums;
+    }
+    .dk-paper .dk-bank-detail span {
+      color:#64748b; font-size:10px; font-weight:700; letter-spacing:.045em;
+    }
+    @media(max-width:640px) {
+      .dk-paper .dk-bank-row { align-items:flex-start; }
+    }
+
   </style>
 </head>
 <body>
@@ -2422,13 +2451,11 @@
         ? total('Total tagihan', tagihan) +
           total('Pembayaran diterima', dibayar, 'dk-grand') +
           total('Sisa tagihan', sisa)
-        : total('Subtotal', tagihan) +
-          total('Pembayaran diterima', dibayar) +
-          total('Sisa tagihan', sisa, 'dk-grand');
+        : total('Total tagihan', tagihan, 'dk-grand');
       const terbilang = isKw ? dibayar : tagihan;
       const catatan = isKw
         ? ['Kwitansi ini merupakan bukti pembayaran atas transaksi yang tercantum.', 'Simpan dokumen ini sebagai arsip pembayaran.']
-        : ['Mohon cantumkan nomor invoice saat melakukan konfirmasi pembayaran.', 'Invoice ini bukan bukti pelunasan; bukti pembayaran diterbitkan melalui kwitansi.'];
+        : ['Mohon cantumkan nomor invoice saat melakukan konfirmasi pembayaran.', 'Pembayaran dilakukan melalui rekening Mandiri yang tercantum pada bagian informasi pembayaran.'];
 
       return `<div class="doc-paper dk-paper ${isKw ? 'dk-kwitansi' : 'dk-invoice'}" id="docPaperExport">
         <div class="dk-kop">
@@ -2449,6 +2476,16 @@
           </div>
         </div>
         ${infoHtml}
+        ${!isKw ? `<section class="dk-payment-instruction">
+          <div class="dk-section-label">Informasi pembayaran</div>
+          <div class="dk-bank-row">
+            <div class="dk-bank-name">MANDIRI</div>
+            <div class="dk-bank-detail">
+              <b>1780 0046 3733 2</b>
+              <span>SONO KLUB INDONESIA</span>
+            </div>
+          </div>
+        </section>` : ''}
         ${tabel}
         <div class="dk-bawah">
           <div class="dk-terbilang">
