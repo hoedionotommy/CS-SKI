@@ -2327,7 +2327,7 @@
       return (memoIndeks = { t: transaksiList, p: pembayaranList, r: refundList, bayar, direfund, trx });
     }
     function getRefundAmountForPayment(payRow, exceptRefundId = '') { if (!payRow) return 0; const tag = `[PAYMENT_ID:${payRow.id}]`; return refundList.filter(r => String(r.id) !== String(exceptRefundId) && String(r.keterangan || '').includes(tag)).reduce((a, r) => a + Number(r.nominal || 0), 0); }
-    function hasRefundForPayment(payRow) { return Boolean(payRow) && (getRefundAmountForPayment(payRow) >= Number(payRow.nominal || 0) || (Boolean(payRow.transaksi_id) && indeks().direfund.has(Number(payRow.transaksi_id)))); }
+    function hasRefundForPayment(payRow) { return Boolean(payRow) && Number(payRow.nominal || 0) > 0 && getRefundAmountForPayment(payRow) >= Number(payRow.nominal || 0); }
     function getActivePembayaranList() { return pembayaranList.filter(p => String(p.status || 'Aktif') !== 'Batal' && !hasRefundForPayment(p)).map(p => { const refunded = getRefundAmountForPayment(p); return refunded > 0 ? { ...p, nominal: Math.max(0, Number(p.nominal || 0) - refunded), nominal_awal: Number(p.nominal || 0), nominal_refund: refunded } : p; }); }
 
     async function recalculateDpSaldoForWa() { await refreshAllCaches(); /* saldo dihitung otomatis oleh database */ }
@@ -3107,7 +3107,8 @@
         body.innerHTML = rows.map((r, i) => {
           const t = transaksiList.find(x => x.id === r.transaksi_id), p = t ? pelangganMapByWa.get(normalizeWa(t.nomor_wa)) : null, w = t ? webinarMapById.get(String(t.webinar_id)) : null;
           const dpIds = extractTaggedDpIds(r.keterangan, r), dpRow = dpIds.length ? dpList.find(d => Number(d.id) === dpIds[0]) : null, dpCust = dpRow ? pelangganMapByWa.get(normalizeWa(dpRow.nomor_wa)) : null;
-          const label = dpRow ? `DP #${dpRow.id} · ${dpCust?.nama_lengkap_gelar || dpRow.nomor_wa}` : (t ? `${normalizeInvoiceKode(t.kode_transaksi) || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa} (${formatWebinarLabel(w)})` : (r.keterangan || 'Refund DP'));
+          const paymentId = Number((String(r.keterangan || '').match(/\[PAYMENT_ID:(\d+)\]/) || [])[1] || 0), linkedPayment = paymentId ? pembayaranList.find(x => Number(x.id) === paymentId) : null;
+          const label = dpRow ? `DP #${dpRow.id} · ${dpCust?.nama_lengkap_gelar || dpRow.nomor_wa}` : (t ? `${normalizeInvoiceKode(t.kode_transaksi) || '#' + t.id} · ${p?.nama_lengkap_gelar || t.nomor_wa} (${formatWebinarLabel(w)})${linkedPayment ? ` · Pembayaran #${linkedPayment.id}` : ''}` : (r.keterangan || 'Refund DP'));
           return `<tr class="clickable-row" data-ref-open="${i}"><td class="no-cell">${r._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-ref-edit="${i}">Edit</button><button class="btn-sm btn-del" data-ref-del="${i}">Hapus</button></div></td><td>${escapeHtml(formatDateId(r.tanggal_refund))}</td><td>${escapeHtml(label)}</td><td class="num-cell"><b>Rp ${formatRibuan(r.nominal) || '0'}</b></td><td>${escapeHtml(r.keterangan || '-')}</td></tr>`;
         }).join('');
         body.querySelectorAll('[data-ref-open]').forEach(tr => tr.addEventListener('click', ev => { if (ev.target.closest('button')) return; openRefundDetailModal(rows[Number(tr.dataset.refOpen)]); }));
