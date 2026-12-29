@@ -663,6 +663,58 @@
       .dk-paper .dk-bank-row { align-items:flex-start; }
     }
 
+
+    /* Invoice: rekening berada di catatan bawah; terbilang dan total sejajar */
+    .dk-paper .dk-bawah {
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) 300px;
+      align-items:start;
+      gap:22px;
+    }
+    .dk-paper .dk-terbilang { grid-column:1; }
+    .doc-paper.dk-paper .dk-total {
+      grid-column:2; grid-row:1;
+      width:100%; min-width:0; flex:none;
+    }
+    .dk-paper .dk-payment-note {
+      margin-top:12px; padding:10px 12px;
+      border:1px solid #dbe3f0; border-left:3px solid #1f3f8f;
+      border-radius:4px; background:#f7f9fd;
+      display:flex; flex-direction:column; gap:3px;
+    }
+    .dk-paper .dk-payment-note span {
+      color:#64748b; font-size:9px; font-weight:800;
+      text-transform:uppercase; letter-spacing:.07em;
+    }
+    .dk-paper .dk-payment-note b {
+      color:#172033; font-size:12px; letter-spacing:.035em;
+    }
+    .dk-paper .dk-payment-note strong {
+      color:#475569; font-size:9px; letter-spacing:.05em;
+    }
+    @media screen and (max-width:640px) {
+      .dk-paper .dk-bawah { grid-template-columns:1fr; }
+      .dk-paper .dk-terbilang, .doc-paper.dk-paper .dk-total {
+        grid-column:1; grid-row:auto;
+      }
+    }
+
+
+    /* Kwitansi: hanya sisa tagihan yang diberi penekanan visual */
+    .dk-paper.dk-kwitansi .dk-balance-highlight {
+      margin-top:12px; padding:10px 12px;
+      display:flex; flex-direction:column; gap:4px;
+      background:#1f3f8f; color:#fff; border-radius:4px;
+    }
+    .dk-paper.dk-kwitansi .dk-balance-highlight span {
+      font-size:9px; text-transform:uppercase; letter-spacing:.07em;
+      font-weight:700; color:#e5ecff;
+    }
+    .dk-paper.dk-kwitansi .dk-balance-highlight strong {
+      font-size:14px; font-weight:800; color:#fff;
+      font-variant-numeric:tabular-nums;
+    }
+
   </style>
 </head>
 <body>
@@ -2297,7 +2349,7 @@
 
     // INVOICE & KWITANSI (KWITANSI ADA RINCIAN PEMBAYARAN + TOTAL TAGIHAN + PEMBAYARAN + SISA)
     function getDocFileBaseName(group, docType) {
-      const prefix = docType === 'kwitansi' ? 'kwitansi' : 'invoice';
+      const prefix = docType === 'kwitansi' ? 'Kwitansi' : 'Invoice';
       const cust = pelangganMapByWa.get(normalizeWa(group?.nomor_wa));
       const nama = sanitizeFileNamePart(cust?.nama_lengkap_gelar || group?.nomor_wa || 'Peserta');
       const kegiatan = sanitizeFileNamePart(group?.kegiatanText || 'Kegiatan');
@@ -2409,8 +2461,7 @@
       ]);
       const dokumenInfo = info([
         ['Tanggal', formatDateId(tglDok)],
-        ['No. Referensi', kode],
-        ['Status', statusText]
+        ...(!isKw ? [] : [['No. Invoice', kode], ['Status', statusText]])
       ]);
       const infoHtml = `<div class="dk-meta">
         <section class="dk-party"><div class="dk-party-label">${isKw ? 'Diterima dari' : 'Ditagihkan kepada'}</div>${pelangganInfo}</section>
@@ -2449,8 +2500,7 @@
         `<tr class="${kelas}"><th>${label}</th><td>Rp ${rp(n)}</td></tr>`;
       const totalHtml = isKw
         ? total('Total tagihan', tagihan) +
-          total('Pembayaran diterima', dibayar, 'dk-grand') +
-          total('Sisa tagihan', sisa)
+          total('Pembayaran diterima', dibayar)
         : total('Total tagihan', tagihan, 'dk-grand');
       const terbilang = isKw ? dibayar : tagihan;
       const catatan = isKw
@@ -2476,27 +2526,28 @@
           </div>
         </div>
         ${infoHtml}
-        ${!isKw ? `<section class="dk-payment-instruction">
-          <div class="dk-section-label">Informasi pembayaran</div>
-          <div class="dk-bank-row">
-            <div class="dk-bank-name">MANDIRI</div>
-            <div class="dk-bank-detail">
-              <b>1780 0046 3733 2</b>
-              <span>SONO KLUB INDONESIA</span>
-            </div>
-          </div>
-        </section>` : ''}
         ${tabel}
         <div class="dk-bawah">
           <div class="dk-terbilang">
             <b>Terbilang</b>
             <i>${escapeHtml(terbilangId(terbilang))}</i>
-            ${isKw ? '<div style="margin-top:8px;"><span class="dk-status">Pembayaran tercatat</span></div>' : `<div style="margin-top:8px;"><span class="dk-status ${sisa > 0 ? 'pending' : ''}">${escapeHtml(statusText)}</span></div>`}
+            ${isKw ? `<div class="dk-balance-highlight">
+              <span>Sisa tagihan</span>
+              <strong>Rp ${rp(sisa)}</strong>
+            </div>` : `<div style="margin-top:8px;"><span class="dk-status ${sisa > 0 ? 'pending' : ''}">${escapeHtml(statusText)}</span></div>`}
           </div>
           <table class="dk-total">${totalHtml}</table>
         </div>
         <div class="dk-kaki">
-          <div class="dk-catatan"><b>Catatan</b><ol>${catatan.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ol></div>
+          <div class="dk-catatan">
+            <b>Catatan</b>
+            <ol>${catatan.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ol>
+            ${!isKw ? `<div class="dk-payment-note">
+              <span>Informasi pembayaran</span>
+              <b>Mandiri · 1780 0046 3733 2</b>
+              <strong>SONO KLUB INDONESIA</strong>
+            </div>` : ''}
+          </div>
           <div class="dk-ttd">
             <div>Surabaya, ${escapeHtml(formatDateId(tglDok))}</div>
             <div>${isKw ? 'Diterima oleh,' : 'Hormat kami,'}</div>
@@ -2516,9 +2567,10 @@
     function saveDocAsPdf() {
       if (!activeDocGroup) return;
       const prevTitle = document.title;
+      // Gunakan nama dokumen sebagai nama default file PDF saat disimpan.
       document.title = getDocFileBaseName(activeDocGroup, activeDocType);
       window.print();
-      setTimeout(() => { document.title = prevTitle; }, 600);
+      setTimeout(() => { document.title = prevTitle; }, 1000);
     }
     document.getElementById('docTabInvoiceBtn').addEventListener('click', () => { activeDocType = 'invoice'; document.getElementById('docTabInvoiceBtn').classList.add('active'); document.getElementById('docTabKwitansiBtn').classList.remove('active'); renderDocPrintBody(); });
     document.getElementById('docTabKwitansiBtn').addEventListener('click', () => { activeDocType = 'kwitansi'; document.getElementById('docTabKwitansiBtn').classList.add('active'); document.getElementById('docTabInvoiceBtn').classList.remove('active'); renderDocPrintBody(); });
