@@ -2382,7 +2382,7 @@
         const terbayarEfektif = refunded > 0 ? activePaid : g.terbayar;
         const sisa = Math.max(g.total_tagihan - terbayarEfektif, 0);
         const isFree = isFreePackageMode(g.package_mode);
-        const status = refunded > 0 ? 'Refund' : (isFree || (g.total_tagihan > 0 && terbayarEfektif >= g.total_tagihan) ? 'Lunas' : 'Belum Lunas');
+        const status = (refunded > 0 && terbayarEfektif <= 0) ? 'Refund' : (isFree || (g.total_tagihan > 0 && terbayarEfektif >= g.total_tagihan) ? 'Lunas' : 'Belum Lunas');
         const kegiatanText = g.items.map(t => formatWebinarLabel(webinarMapById.get(String(t.webinar_id)))).join(' + ');
         return { ...g, terbayar: terbayarEfektif, refunded, sisa, status, kegiatanText };
       });
