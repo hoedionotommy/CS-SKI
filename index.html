@@ -990,6 +990,7 @@
             </div>
           </div>
           <div id="menuActionBar" class="actions" style="margin-bottom:12px;">
+            <input id="pelangganQuickSearch" type="search" placeholder="🔎 Cari nama, No. WA, email, NIK, kota..." autocomplete="off" aria-label="Cari pelanggan" class="hidden" style="flex:1 1 300px;max-width:520px;min-width:220px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;background:var(--card);color:var(--ink);" />
             <button id="openPrimaryActionBtn" class="primary hidden" type="button">+ Tambah Data</button>
             <button id="reloadBtn" class="secondary hidden" type="button">Muat Ulang</button>
           </div>
@@ -2750,12 +2751,18 @@
       document.getElementById('menuActionBar').classList.toggle('hidden', !meta.showCrud);
       document.getElementById('openPrimaryActionBtn').classList.toggle('hidden', !meta.showCrud);
       document.getElementById('reloadBtn').classList.toggle('hidden', !meta.showCrud);
+      document.getElementById('pelangganQuickSearch').classList.toggle('hidden', nav !== 'pelanggan');
       document.getElementById('dashboardSection').classList.toggle('hidden', meta.showCrud);
       document.getElementById('crudSection').classList.toggle('hidden', !meta.showCrud);
       if (!meta.showCrud) renderDashboard(); else renderTable();
     }
     document.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => navigateTo(b.dataset.nav)));
     document.getElementById('reloadBtn').addEventListener('click', () => navigateTo(currentNav));
+    let pelangganQuickSearchTerm = '';
+    document.getElementById('pelangganQuickSearch').addEventListener('input', e => {
+      pelangganQuickSearchTerm = String(e.target.value || '').trim().toLocaleLowerCase('id');
+      if (currentNav === 'pelanggan') renderTable();
+    });
     document.getElementById('mobileMenuBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('show'); });
     document.getElementById('sidebarOverlay').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show'); });
     document.getElementById('openPrimaryActionBtn').addEventListener('click', () => {
@@ -2913,6 +2920,9 @@
         rows = rows.map(r => { const g = perTrx.get(r.transaksi_id); return { ...r, kode_transaksi: g?.kode_transaksi || '-', kegiatanText: g?.kegiatanText || '-', _status: g?.status || '' }; });
       }
       rows = applyManualOrder(rows, currentNav);
+      if (currentNav === 'pelanggan' && pelangganQuickSearchTerm) {
+        rows = rows.filter(p => [p.nama_lengkap_gelar, p.nomor_wa, p.email_plataran, p.nik, p.kota_domisili, p.asal_instansi, p.label_profesi, p.spesialis].some(v => String(v ?? '').toLocaleLowerCase('id').includes(pelangganQuickSearchTerm)));
+      }
       Object.keys(colState.filters).forEach(k => { if (colState.filters[k]?.length) rows = rows.filter(r => colState.filters[k].includes(colVal(r, k))); });
       if (colState.sortKey) {
         const d = colState.sortDir === 'desc' ? -1 : 1, k = colState.sortKey === 'bulan' ? 'tanggal_mulai' : colState.sortKey;
