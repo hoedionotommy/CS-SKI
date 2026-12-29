@@ -3694,8 +3694,6 @@
         const nik = getVal([/\bNIK(?:\s*\([^\n:]*\))?\s*[:=-][ \t]*([^\n]+)/i]).replace(/\D/g, ''), nikInfo = parseNikInfo(nik);
         const header = blk.split('\n').find(l => HEADER_AUTO.test(l)) || '';
         let nama = getVal([/Nama\s*Lengkap[^\n:]*:[ \t]*([^\n]+)/i, /Nama\s*Lengkap[^\n:]*:[ \t]*\n\s*([^\n:]+)(?=\n|$)/i, /\bNama\s*[:=-][ \t]*([^\n]+)/i, /Nama\s*(?:Di\s*)?LMS\s*:[ \t]*([^\n]+)/i]);
-        // Buang keterangan tambahan dalam tanda kurung di belakang nama, misalnya '(web semaglutide 2)'.
-        nama = nama.replace(/\s*\([^)]*\)\s*$/, '').trim();
         const waRaw = getVal([/(?:No\.?\s*(?:WA|WhatsApp|HP|Telp)|WhatsApp|WA)\s*[:=-][ \t]*([^\n]+)/i]);
         let wa = normalizeWa(waRaw || (blk.match(/\b(?:08|628|\+628)\d{7,13}\b/) || [''])[0]);
         let email = getVal([/(?:Email\s*(?:Plataran|Aktif|LMS)?|E-?mail)\s*[:=-][ \t]*([^\s\n,;]+)/i]);
@@ -3717,6 +3715,8 @@
         const rekeningChat = cariDi(x => cariOpsiAuto(x, daftarRekening().filter(r => r !== 'Mandiri'))) || 'Mandiri';
         // Data singkat: baris pertama setelah judul dianggap nama, lalu dicari di database
         if (!nama && header) nama = (blk.split('\n').slice(1).find(l => l.trim() && !/[:=]|formulir|tanpa\s*skp|terima\s*kasih/i.test(l)) || '').trim();
+        // Buang keterangan tambahan dalam tanda kurung di belakang nama, misalnya '(web semaglutide 2)'.
+        nama = nama.replace(/\s*\([^)]*\)\s*$/, '').trim();
         const lama = cariPelangganAuto(wa, email, nama);
         if (lama) {
           if (namaPolos(nama) === namaPolos(lama.nama_lengkap_gelar)) nama = lama.nama_lengkap_gelar;
@@ -3869,7 +3869,7 @@
       }
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
       // Segarkan cache agar pelanggan yang baru ditambahkan langsung terbaca saat copas.
-      try { await refreshAllCaches(); } catch (e) { showToast('warn', 'Gagal memperbarui data pelanggan dari server. Coba lagi.', 3500); return; }
+      try { await muatSemuaData(); } catch (e) { showToast('warn', 'Gagal memperbarui data pelanggan dari server. Coba lagi.', 3500); return; }
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       autoValidatedRows = parseAutoBlocks(raw, web ? String(web.jenis_kegiatan || '').trim() : '');
       // Urutan preview mengikuti urutan pesan yang ditempel, bukan tanggal/jam transaksi.
