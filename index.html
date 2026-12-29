@@ -195,7 +195,10 @@
     td.no-cell, th.no-cell { text-align: center; font-weight: 700; color: var(--muted); background: rgba(248,250,252,0.85); }
     tr.clickable-row { cursor: pointer; }
     tr.clickable-row:hover td { background: #f0fdf4; }
-    .th-inner { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-right: 8px; }
+    .th-inner { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; min-width: 0; padding-right: 8px; box-sizing: border-box; }
+    .th-inner > span:first-child { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .th-inner .col-menu-btn { flex: 0 0 26px; width: 26px; min-width: 26px; height: 24px; padding: 1px 0; display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 2; }
+    #mainDataTable th[data-col-key] { min-width: 82px; }
     .col-resizer { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; z-index: 5; }
     .col-resizer:hover, .col-resizer.resizing { background: var(--brand); }\n    body.col-resizing-active { cursor: col-resize !important; user-select: none !important; }\n    body.col-resizing-active * { cursor: col-resize !important; user-select: none !important; }
     .col-menu-btn { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
@@ -2795,7 +2798,15 @@
       document.getElementById('menuActionBar').classList.toggle('hidden', !meta.showCrud);
       document.getElementById('openPrimaryActionBtn').classList.toggle('hidden', !meta.showCrud);
       document.getElementById('reloadBtn').classList.toggle('hidden', !meta.showCrud);
-      document.getElementById('pelangganQuickSearch').classList.toggle('hidden', nav !== 'pelanggan');
+      const quickSearch = document.getElementById('pelangganQuickSearch');
+      const tampilQuickSearch = ['pelanggan', 'record_penjualan', 'pembayaran'].includes(nav);
+      quickSearch.classList.toggle('hidden', !tampilQuickSearch);
+      quickSearch.placeholder = nav === 'record_penjualan'
+        ? '🔎 Cari penjualan: nama, WA, invoice, paket, kegiatan, status...'
+        : nav === 'pembayaran'
+          ? '🔎 Cari pembayaran: nama, WA, invoice, kwitansi, paket, kegiatan...'
+          : '🔎 Cari nama, No. WA, email, NIK, kota...';
+      quickSearch.setAttribute('aria-label', nav === 'record_penjualan' ? 'Cari record penjualan' : nav === 'pembayaran' ? 'Cari pembayaran' : 'Cari pelanggan');
       document.getElementById('dashboardSection').classList.toggle('hidden', meta.showCrud);
       document.getElementById('crudSection').classList.toggle('hidden', !meta.showCrud);
       if (!meta.showCrud) renderDashboard(); else renderTable();
@@ -2807,7 +2818,7 @@
     document.getElementById('pelangganQuickSearch').addEventListener('input', e => {
       pelangganQuickSearchTerm = String(e.target.value || '').trim().toLocaleLowerCase('id');
       clearTimeout(jedaCariPelanggan);
-      jedaCariPelanggan = setTimeout(() => { if (currentNav === 'pelanggan') renderTable(); }, 200);
+      jedaCariPelanggan = setTimeout(() => { if (['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) renderTable(); }, 200);
     });
     document.getElementById('mobileMenuBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('show'); });
     document.getElementById('sidebarOverlay').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show'); });
@@ -2974,8 +2985,28 @@
         rows = rows.map(r => { const g = perTrx.get(r.transaksi_id); return { ...r, kode_transaksi: g?.kode_transaksi || '-', kegiatanText: g?.kegiatanText || '-', _status: g?.status || '' }; });
       }
       rows = applyManualOrder(rows, currentNav);
-      if (currentNav === 'pelanggan' && pelangganQuickSearchTerm) {
-        rows = rows.filter(p => [p.nama_lengkap_gelar, p.nomor_wa, p.email_plataran, p.nik, p.kota_domisili, p.asal_instansi, p.label_profesi, p.spesialis].some(v => String(v ?? '').toLocaleLowerCase('id').includes(pelangganQuickSearchTerm)));
+      if (pelangganQuickSearchTerm && ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) {
+        const cocok = values => values.some(v => String(v ?? '').toLocaleLowerCase('id').includes(pelangganQuickSearchTerm));
+        rows = rows.filter(r => {
+          if (currentNav === 'pelanggan') return cocok([r.nama_lengkap_gelar, r.nomor_wa, r.email_plataran, r.nik, r.kota_domisili, r.asal_instansi, r.label_profesi, r.spesialis]);
+          const trxId = currentNav === 'pembayaran' ? r.transaksi_id : null;
+          const grp = currentNav === 'pembayaran' ? findGroupByTrxId(trxId) : r;
+          const wa = r.nomor_wa || grp?.nomor_wa || '';
+          const cust = pelangganMapByWa.get(normalizeWa(wa));
+          const trx = currentNav === 'pembayaran' ? transaksiList.find(t => t.id === trxId) : null;
+          const kegiatan = r.kegiatanText || grp?.kegiatanText || '';
+          const itemIds = (grp?.items || []).map(x => x.id);
+          const invoice = normalizeInvoiceKode(grp?.kode_transaksi || trx?.kode_transaksi || '');
+          const kwitansi = currentNav === 'pembayaran' ? r.id : '';
+          return cocok([
+            r.nama_lengkap_gelar, cust?.nama_lengkap_gelar, wa, r.nomor_wa,
+            cust?.email_plataran, cust?.nik, cust?.kota_domisili, cust?.asal_instansi,
+            cust?.label_profesi, cust?.spesialis, grp?.package_mode, formatPackageLabel(grp?.package_mode || r.package_mode || ''),
+            kegiatan, grp?.lead_source, grp?.status, invoice, kwitansi,
+            r.metode, r.status, r.nominal, r.jam_bayar, r.tanggal_bayar,
+            r.total_tagihan, r.sisa, r.keterangan, ...itemIds
+          ]);
+        });
       }
       Object.keys(colState.filters).forEach(k => { if (colState.filters[k]?.length) rows = rows.filter(r => colState.filters[k].includes(colVal(r, k))); });
       if (colState.sortKey) {
@@ -2985,7 +3016,7 @@
       rows = rows.map((r, idx) => ({ ...r, _no_statis: idx + 1 }));
       currentRowsCache = rows; pagerState.items = rows; pagerState.page = 1; renderPagedRows();
     }
-    function thFilter(label, key, defaultW = 150, extraClass = '') { const w = getColWidths(currentNav)[key] || defaultW, f = (colState.filters[key] || []).length > 0, s = colState.sortKey === key; return `<th data-col-key="${escapeHtml(key)}" data-col-label="${escapeHtml(label)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`; }
+    function thFilter(label, key, defaultW = 150, extraClass = '') { const w = Math.max(82, getColWidths(currentNav)[key] || defaultW), f = (colState.filters[key] || []).length > 0, s = colState.sortKey === key; return `<th data-col-key="${escapeHtml(key)}" data-col-label="${escapeHtml(label)}" style="width:${w}px" class="${extraClass} ${f ? 'col-filtered' : ''}"><span class="th-inner"><span>${escapeHtml(label)}</span><button type="button" class="col-menu-btn ${f || s ? 'has-filter' : ''}" data-col="${escapeHtml(key)}" data-label="${escapeHtml(label)}">${s ? (colState.sortDir === 'asc' ? '▲' : '▼') : '▾'}</button></span><span class="col-resizer" data-resize-key="${escapeHtml(key)}"></span></th>`; }
     function thNo() { const w = getColWidths(currentNav)._no || 68; return `<th class="no-cell" style="width:${w}px">No<span class="col-resizer" data-resize-key="_no"></span></th>`; }
     function attachColumnResizers() {
       document.querySelectorAll('#mainDataTable .col-resizer').forEach(handle => {
@@ -2998,7 +3029,8 @@
           handle.classList.add('resizing');
           document.body.classList.add('col-resizing-active');
           const onMove = me => {
-            const nextW = Math.max(36, Math.min(700, startW + (me.clientX - startX)));
+            const minW = th.hasAttribute('data-col-key') ? 82 : 36;
+            const nextW = Math.max(minW, Math.min(700, startW + (me.clientX - startX)));
             th.style.width = `${nextW}px`;
           };
           const onUp = () => {
