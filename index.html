@@ -3857,7 +3857,7 @@
       sum.className = `alert ${errCnt ? 'warn' : 'success'}`;
       sum.textContent = `Total: ${autoValidatedRows.length} baris · Siap disimpan: ${usable.length} · Warning: ${warnCnt} · Error: ${errCnt}`;
     }
-    document.getElementById('autoValidateBtn').addEventListener('click', () => {
+    document.getElementById('autoValidateBtn').addEventListener('click', async () => {
       if (!document.getElementById('autoWebinarSelect').value) return showToast('warn', 'Pilih kegiatan terlebih dahulu sebelum validasi data.', 3000);
       if (modeGrist) {
         const isi = barisGrid().filter(b => b.some(Boolean));
@@ -3866,6 +3866,8 @@
         return revalidateAutoRowsState();
       }
       const raw = document.getElementById('autoPasteInput').value.trim(); if (!raw) return showToast('warn', 'Paste teks formulir terlebih dahulu.', 2500);
+      // Segarkan cache agar pelanggan yang baru ditambahkan langsung terbaca saat copas.
+      try { await refreshAllCaches(); } catch (e) { showToast('warn', 'Gagal memperbarui data pelanggan dari server. Coba lagi.', 3500); return; }
       const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value));
       autoValidatedRows = parseAutoBlocks(raw, web ? String(web.jenis_kegiatan || '').trim() : '');
       // Urutan preview mengikuti urutan pesan yang ditempel, bukan tanggal/jam transaksi.
