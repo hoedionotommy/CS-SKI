@@ -1194,6 +1194,7 @@
             </div>
           </div>
           <div id="autoInfoNomor" class="alert info hidden" style="margin-bottom:10px;font-weight:700;"></div>
+          <div id="autoPasteLockNote" class="alert warn" style="margin-bottom:10px;">Pilih kegiatan terlebih dahulu untuk membuka kolom paste data.</div>
           <div style="margin-bottom:10px;"><label for="srcSelect">Jenis data yang ditempel</label><select id="srcSelect"><option value="wa">Chat WA</option><option value="kolom">Tabel / kolom (Grist, rekap closing)</option></select></div>
           <div class="mode-switch hidden">
             <button type="button" id="srcWaBtn" class="active">Mandiri (copas WA)</button>
@@ -3462,7 +3463,15 @@
       menu.addEventListener('mousedown', e => { e.preventDefault(); const item = e.target.closest('[data-id]'); if (item) pilih(item.dataset.id); });
       sel.addEventListener('change', () => { if (sel.value) input.value = labelKegiatanAuto(sel.value); });
     })();
-    document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } isiNomorPeserta(); });
+    function syncAutoPasteLock() {
+      const terkunci = !document.getElementById('autoWebinarSelect').value;
+      const area = document.getElementById('autoPasteInput');
+      if (area) { area.disabled = terkunci; area.placeholder = terkunci ? 'Pilih kegiatan terlebih dahulu untuk mengaktifkan kolom ini.' : 'Contoh:\n29\n\n15 Des 13:53 140K Gopay - Iklan IG\n\nFORMULIR PENDAFTARAN :\nNIK : ...\nNama Lengkap (dengan Gelar) : dr. ...'; }
+      document.querySelectorAll('#gridBody input').forEach(el => { el.disabled = terkunci; });
+      document.getElementById('autoPasteLockNote').classList.toggle('hidden', !terkunci);
+      document.getElementById('autoValidateBtn').disabled = terkunci;
+    }
+    document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } syncAutoPasteLock(); isiNomorPeserta(); });
     function setSalesMode(mode) { const isAuto = mode === 'auto'; if (isAuto) setTimeout(isiNomorPeserta, 0); document.getElementById('salesModeManualBtn').classList.toggle('active', !isAuto); document.getElementById('salesModeAutoBtn').classList.toggle('active', isAuto); document.getElementById('salesForm').classList.toggle('hidden', isAuto); document.getElementById('salesAutoPanel').classList.toggle('hidden', !isAuto); if (isAuto && !document.getElementById('autoWebinarSelect').options.length) refreshAutoWebinarSelect(false); }
     document.getElementById('salesModeManualBtn').addEventListener('click', () => setSalesMode('manual'));
     document.getElementById('salesModeAutoBtn').addEventListener('click', () => { refreshAutoWebinarSelect(false); setSalesMode('auto'); });
@@ -3773,6 +3782,7 @@
       sum.textContent = `Total: ${autoValidatedRows.length} baris · Siap disimpan: ${usable.length} · Warning: ${warnCnt} · Error: ${errCnt}`;
     }
     document.getElementById('autoValidateBtn').addEventListener('click', () => {
+      if (!document.getElementById('autoWebinarSelect').value) return showToast('warn', 'Pilih kegiatan terlebih dahulu sebelum validasi data.', 3000);
       if (modeGrist) {
         const isi = barisGrid().filter(b => b.some(Boolean));
         if (!isi.length) return showToast('warn', 'Tempel data Grist ke tabel terlebih dahulu.', 2500);
@@ -3833,9 +3843,11 @@
       const bungkus = document.getElementById('gridBody').closest('.table-wrap'), kiri = bungkus.scrollLeft, atas = bungkus.scrollTop;
       queueMicrotask(() => { bungkus.scrollLeft = kiri; bungkus.scrollTop = atas; });
       document.getElementById('gridHead').innerHTML = '<th>No</th>' + judulGrid.map(x => `<th>${escapeHtml(x)}</th>`).join('');
-      document.getElementById('gridBody').innerHTML = baris.map((b, r) => `<tr><td>${r + 1}</td>${judulGrid.map((_, c) => `<td style="padding:0;"><input data-r="${r}" data-c="${c}" value="${escapeHtml(b[c] || '')}" /></td>`).join('')}</tr>`).join('');
+      const terkunci = !document.getElementById('autoWebinarSelect').value;
+      document.getElementById('gridBody').innerHTML = baris.map((b, r) => `<tr><td>${r + 1}</td>${judulGrid.map((_, c) => `<td style="padding:0;"><input data-r="${r}" data-c="${c}" value="${escapeHtml(b[c] || '')}" ${terkunci ? 'disabled' : ''} /></td>`).join('')}</tr>`).join('');
     }
     document.getElementById('gridBody').addEventListener('paste', e => {
+      if (!document.getElementById('autoWebinarSelect').value) { e.preventDefault(); showToast('warn', 'Pilih kegiatan terlebih dahulu sebelum menempel data.', 3000); return; }
       const teks = e.clipboardData.getData('text').replace(/\r/g, '').replace(/\n+$/, '');
       if (!/[\t\n]/.test(teks)) return;
       e.preventDefault();
@@ -3868,6 +3880,7 @@
     document.getElementById('srcWaBtn').addEventListener('click', () => pilihSumber(false));
     document.getElementById('srcGristBtn').addEventListener('click', () => pilihSumber(true));
     gambarGrid([]);
+    syncAutoPasteLock();
 
     async function saveAutoValidatedBatch() {
       const webId = Number(document.getElementById('autoWebinarSelect').value || 0);
