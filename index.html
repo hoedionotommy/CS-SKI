@@ -3758,10 +3758,11 @@
         const nomor = daftar.get(webId), email = String(r.email || '').toLowerCase();
         const lama = !r.wa && email ? pelangganList.find(p => String(p.email_plataran || '').toLowerCase() === email) : null;
         const kunci = normalizeWa(r.wa || lama?.nomor_wa || '') || `email:${email}`;
-        if (nomor.has(kunci)) { sel.textContent = `${nomor.get(kunci)} (sudah ada)`; return; }
+        if (nomor.has(kunci)) { sel.textContent = 'Sudah ada'; return; }
         nomor.set(kunci, nomor.size + 1); sel.textContent = String(nomor.size);
       });
     }
+    document.getElementById('autoPreviewBody').addEventListener('change', e => { if (['wa', 'email', 'nama'].includes(e.target.dataset.apF)) setTimeout(isiNomorPeserta, 0); });
     function updateAutoSaveButtons() {
       isiNomorPeserta();
       const usable = autoValidatedRows.filter(r => r.selected && r.nama && (r.wa || r.email));
