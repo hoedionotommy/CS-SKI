@@ -436,6 +436,37 @@
       }
     }
 
+
+    /* DOKUMEN INVOICE & KWITANSI */
+    .doc-paper.dk-paper { font-size:12.5px; line-height:1.5; }
+    .dk-paper .dk-kop { display:flex; align-items:center; gap:18px; padding-bottom:12px; border-bottom:3px double #1f3f8f; }
+    .dk-paper .dk-logo { width:150px; flex-shrink:0; } .dk-paper .dk-logo img { width:100%; height:auto; }
+    .dk-paper .dk-nama { font-size:19px; font-weight:800; color:#1f3f8f; }
+    .dk-paper .dk-alamat { font-size:11px; color:#475569; white-space:pre-line; }
+    .dk-paper .dk-judul { text-align:center; margin:18px 0; }
+    .dk-paper .dk-judul span { display:inline-block; border:2px solid #1f3f8f; color:#1f3f8f; font-size:16px; font-weight:800; letter-spacing:.12em; padding:5px 26px; }
+    .dk-paper .dk-meta { display:grid; grid-template-columns:1.4fr 1fr; gap:24px; margin-bottom:14px; }
+    .doc-paper.dk-paper table { width:100%; min-width:0; border-collapse:collapse; table-layout:fixed; }
+    .doc-paper.dk-paper th, .doc-paper.dk-paper td { position:static; background:#fff; color:#0f172a; white-space:normal; overflow:visible; vertical-align:top; border:0; padding:8px 10px; text-align:left; }
+    .doc-paper.dk-paper .dk-info th, .doc-paper.dk-paper .dk-info td { padding:2px 0; }
+    .dk-paper .dk-info th { width:96px; font-weight:400; }
+    .doc-paper.dk-paper table.dk th { background:#eef2fb; color:#1f3f8f; border-top:2px solid #1f3f8f; border-bottom:2px solid #1f3f8f; }
+    .doc-paper.dk-paper table.dk td { border-bottom:1px solid #d5ddec; }
+    .dk-paper .dk small { display:block; color:#64748b; font-size:11px; }
+    .doc-paper.dk-paper .dk-no { width:42px; text-align:center; }
+    .doc-paper.dk-paper .dk-qty { width:48px; text-align:center; }
+    .doc-paper.dk-paper .dk-angka { width:112px; text-align:right; font-variant-numeric:tabular-nums; }
+    .dk-paper .dk-bawah { display:flex; justify-content:space-between; gap:24px; margin-top:12px; break-inside:avoid; }
+    .dk-paper .dk-terbilang { flex:1; } .dk-paper .dk-terbilang i { display:block; margin-top:4px; padding:8px 12px; background:#f4f7fd; border-left:4px solid #1f3f8f; }
+    .doc-paper.dk-paper .dk-total { width:280px; flex-shrink:0; }
+    .doc-paper.dk-paper .dk-total th, .doc-paper.dk-paper .dk-total td { padding:5px 10px; border-bottom:1px solid #d5ddec; }
+    .doc-paper.dk-paper .dk-total .dk-grand th, .doc-paper.dk-paper .dk-total .dk-grand td { background:#1f3f8f; color:#fff; font-weight:800; font-size:14px; }
+    .dk-paper .dk-kaki { display:flex; justify-content:space-between; gap:24px; margin-top:28px; break-inside:avoid; }
+    .dk-paper .dk-catatan { flex:1; font-size:11px; color:#475569; } .dk-paper .dk-catatan ol { margin:4px 0; padding-left:16px; }
+    .dk-paper .dk-ttd { width:230px; text-align:center; }
+    .dk-paper .dk-ttd-nama { border-bottom:1px solid #334155; font-weight:700; }
+    @media screen and (max-width:640px) { .dk-paper .dk-meta { grid-template-columns:1fr; gap:6px; } .dk-paper .dk-bawah, .dk-paper .dk-kaki { flex-direction:column; } .doc-paper.dk-paper .dk-total { width:100%; } .doc-paper.dk-paper table.dk { font-size:11px; } .doc-paper.dk-paper .dk-angka { width:80px; } }
+
     @media print {
       @page { size:A4; margin:0; }
       html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; min-height:0 !important; }
@@ -882,8 +913,8 @@
             <div>
               <label>Kegiatan (Wajib Dipilih Manual) <span class="req">*</span></label>
               <div class="actions" style="gap:6px;flex-wrap:wrap;">
-                <input id="autoWebinarSearch" type="search" placeholder="Cari nama kegiatan..." autocomplete="off" style="flex:1 1 100%;min-width:180px;" />
-                <select id="autoWebinarSelect" style="flex:1;min-width:180px;"></select>
+                <div class="wa-suggest-wrap" style="flex:1;min-width:180px;"><input id="autoWebinarSearch" type="text" placeholder="Pilih atau ketik nama kegiatan... ▾" autocomplete="off" /><div id="autoWebinarMenu" class="wa-suggest-menu hidden"></div></div>
+                <select id="autoWebinarSelect" class="hidden"></select>
                 <button type="button" id="autoAddWebinarBtn" class="secondary btn-sm">+ Baru</button>
               </div>
             </div>
@@ -2139,20 +2170,12 @@
       const cust = pelangganMapByWa.get(normalizeWa(group.nomor_wa));
       const ids = new Set(group.items.map(t => t.id));
       const pays = pembayaranList.filter(p => ids.has(p.transaksi_id) && String(p.status || 'Aktif') !== 'Batal');
-      const paidSum = pays.reduce((a, p) => a + Number(p.nominal || 0), 0);
-      const sisaTagihan = Math.max(0, Number(group.total_tagihan || 0) - paidSum);
+      const dibayar = pays.reduce((a, p) => a + Number(p.nominal || 0), 0);
+      const tagihan = Number(group.total_tagihan || 0), sisa = Math.max(0, tagihan - dibayar);
       const isKw = docType === 'kwitansi';
-      const title = isKw ? 'KWITANSI PEMBAYARAN' : 'INVOICE / TAGIHAN';
-      const docNo = isKw ? `KWT-${normalizeInvoiceKode(group.kode_transaksi)}` : normalizeInvoiceKode(group.kode_transaksi);
-      const itemRows = group.items.map((t, i) => {
-        const w = webinarMapById.get(String(t.webinar_id));
-        return `<tr><td class="no-cell">${i + 1}</td><td><b>${escapeHtml(formatWebinarLabel(w))}</b><div style="font-size:11.5px;color:#64748b;">Paket: ${escapeHtml(formatPackageLabel(extractPackageModeFromKet(t.keterangan)))}</div></td><td class="num-cell">Rp ${formatRibuan(t.total_tagihan) || '0'}</td></tr>`;
-      }).join('');
-
-      const payDetailRows = pays.length
-        ? pays.map((p, i) => `<tr><td class="no-cell">${i + 1}</td><td>${escapeHtml(formatDateId(p.tanggal_bayar))} ${escapeHtml(formatTime24(p.jam_bayar))}</td><td>${escapeHtml(p.metode_pembayaran || '-')}${p.rekening_tujuan ? ' → ' + escapeHtml(p.rekening_tujuan) : ''}</td><td>${escapeHtml(p.keterangan || '-')}</td><td class="num-cell">Rp ${formatRibuan(p.nominal) || '0'}</td></tr>`).join('')
-        : '<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada pembayaran tercatat.</td></tr>';
-
+      const kode = normalizeInvoiceKode(group.kode_transaksi);
+      const rp = n => formatRibuan(n) || '0';
+      const tglDok = isKw && pays.length ? pays.map(p => String(p.tanggal_bayar || '')).sort().pop() : group.tanggal_penjualan;
       const logoHtml = document.getElementById('sonoKlubLogoTpl').innerHTML;
       const logoSrc = document.getElementById('sonoKlubLogoTpl').content.querySelector('img')?.src || '';
       const stempelHtml = `<svg class="doc-stempel" viewBox="0 0 120 120" aria-label="Stempel PT Sono Klub Indonesia">
@@ -2161,52 +2184,37 @@
         <g fill="#1f3f8f" font-size="10" font-weight="800" text-anchor="middle"><text><textPath href="#stpAtas" startOffset="50%">PT. SONO KLUB</textPath></text><text><textPath href="#stpBawah" startOffset="50%">★ INDONESIA ★</textPath></text></g>
         <image href="${logoSrc}" x="24" y="37" width="72" height="46" preserveAspectRatio="xMidYMid meet"/></svg>`;
 
-      const totalsHtml = isKw
-        ? `<div class="doc-section-title">Rincian Pembayaran</div>
-           <div class="table-wrap" style="min-height:auto;">
-             <table class="detail-table">
-               <thead><tr><th class="no-cell" style="width:52px;">No</th><th>Tanggal &amp; Jam</th><th>Metode</th><th>Keterangan</th><th class="num-cell" style="width:150px;">Nominal</th></tr></thead>
-               <tbody>${payDetailRows}</tbody>
-             </table>
-           </div>
-           <table class="doc-totals">
-             <tr class="grand"><td>Total Pembayaran Diterima</td><td class="num-cell">Rp ${formatRibuan(paidSum) || '0'}</td></tr>
-           </table>
-           <div style="margin-top:12px;font-size:12.5px;background:#f8fafc;border-left:4px solid #059669;padding:8px 12px;"><b>Terbilang:</b> <i>${escapeHtml(terbilangId(paidSum))}</i></div>`
-        : `<table class="doc-totals"><tr class="grand"><td>Total Tagihan</td><td class="num-cell">Rp ${formatRibuan(group.total_tagihan) || '0'}</td></tr></table>`;
+      const info = baris => `<table class="dk-info">${baris.map(([k, v]) => `<tr><th>${k}</th><td>: ${escapeHtml(v || '-')}</td></tr>`).join('')}</table>`;
+      const infoHtml = `<div class="dk-meta">${info([['Nama', cust?.nama_lengkap_gelar || group.nomor_wa], ['No. WA', group.nomor_wa], ['Email', cust?.email_plataran], ['Instansi', cust?.asal_instansi]])}${info([[isKw ? 'No. Kwitansi' : 'No. Invoice', isKw ? `KWT-${kode}` : kode], ['Tanggal', formatDateId(tglDok)], ['Status', sisa > 0 ? 'Belum Lunas' : 'Lunas']])}</div>`;
 
-      return `<div class="doc-paper" id="docPaperExport">
-        <div class="doc-top">
-          <div class="doc-kop"><div class="doc-kop-logo">${logoHtml}</div><div class="doc-kop-teks"><div class="doc-kop-nama">${escapeHtml(perusahaan.nama)}</div><div class="doc-kop-alamat">${escapeHtml(perusahaan.alamat)}</div></div></div>
-          <div style="text-align:right;">
-            <div style="font-size:20px;font-weight:900;color:#059669;letter-spacing:0.03em;">${title}</div>
-            <div style="font-size:13px;font-weight:700;margin-top:4px;">No: ${escapeHtml(docNo)}</div>
-            <div style="font-size:12px;color:#64748b;">Tanggal: ${escapeHtml(formatDateId(group.tanggal_penjualan))}</div>
-          </div>
+      const namaKegiatan = t => formatWebinarLabel(webinarMapById.get(String(t.webinar_id)));
+      const tabel = isKw
+        ? `<table class="dk"><thead><tr><th class="dk-no">No</th><th>Keterangan Pembayaran</th><th class="dk-angka">Jumlah (Rp)</th></tr></thead><tbody>${pays.map((p, i) => `<tr><td class="dk-no">${i + 1}</td><td><b>${escapeHtml(group.kegiatanText)}</b><small>${escapeHtml(formatDateId(p.tanggal_bayar))} ${escapeHtml(formatTime24(p.jam_bayar))} · ${escapeHtml(p.metode_pembayaran || '-')}${p.rekening_tujuan ? ' ke ' + escapeHtml(p.rekening_tujuan) : ''}</small></td><td class="dk-angka">${rp(p.nominal)}</td></tr>`).join('') || '<tr><td colspan="3">Belum ada pembayaran tercatat.</td></tr>'}</tbody></table>`
+        : `<table class="dk"><thead><tr><th class="dk-no">No</th><th>Deskripsi</th><th class="dk-qty">Qty</th><th class="dk-angka">Harga (Rp)</th><th class="dk-angka">Nilai (Rp)</th></tr></thead><tbody>${group.items.map((t, i) => `<tr><td class="dk-no">${i + 1}</td><td><b>${escapeHtml(namaKegiatan(t))}</b><small>Paket: ${escapeHtml(formatPackageLabel(extractPackageModeFromKet(t.keterangan)))}</small></td><td class="dk-qty">1</td><td class="dk-angka">${rp(t.total_tagihan)}</td><td class="dk-angka">${rp(t.total_tagihan)}</td></tr>`).join('')}</tbody></table>`;
+
+      const total = (label, n, kelas = '') => `<tr class="${kelas}"><th>${label}</th><td class="dk-angka">Rp ${rp(n)}</td></tr>`;
+      const totalHtml = isKw
+        ? total('Total Tagihan', tagihan) + total('Total Dibayar', dibayar, 'dk-grand') + total('Sisa Tagihan', sisa)
+        : total('Total Tagihan', tagihan, 'dk-grand') + total('Sudah Dibayar', dibayar) + total('Sisa Tagihan', sisa);
+      const catatan = isKw
+        ? ['Simpan kwitansi ini sebagai bukti pembayaran yang sah.']
+        : ['Cantumkan nomor invoice saat konfirmasi pembayaran.', 'Simpan bukti transfer sampai pembayaran dikonfirmasi.'];
+
+      return `<div class="doc-paper dk-paper" id="docPaperExport">
+        <div class="dk-kop"><div class="dk-logo">${logoHtml}</div><div><div class="dk-nama">${escapeHtml(perusahaan.nama)}</div><div class="dk-alamat">${escapeHtml(perusahaan.alamat)}</div></div></div>
+        <div class="dk-judul"><span>${isKw ? 'KWITANSI PEMBAYARAN' : 'INVOICE TAGIHAN'}</span></div>
+        ${infoHtml}
+        ${tabel}
+        <div class="dk-bawah">
+          <div class="dk-terbilang"><b>Terbilang</b><i>${escapeHtml(terbilangId(isKw ? dibayar : tagihan))}</i></div>
+          <table class="dk-total">${totalHtml}</table>
         </div>
-        <div class="doc-meta-grid">
-          <div class="doc-box">
-            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Kepada</div>
-            <div style="font-size:14px;font-weight:800;margin-top:2px;">${escapeHtml(cust?.nama_lengkap_gelar || group.nomor_wa)}</div>
-            <div style="font-size:12px;color:#475569;">WA: ${escapeHtml(group.nomor_wa || '-')}</div>
-            <div style="font-size:12px;color:#475569;">Email: ${escapeHtml(cust?.email_plataran || '-')}</div>
-            <div style="font-size:12px;color:#475569;">Instansi: ${escapeHtml(cust?.asal_instansi || '-')}</div>
-          </div>
-        </div>
-        ${isKw ? '' : `        <div class="doc-section-title">Rincian Tagihan Kegiatan</div>
-        <div class="table-wrap" style="min-height:auto;">
-          <table class="detail-table">
-            <thead><tr><th class="no-cell" style="width:52px;">No</th><th>Uraian Kegiatan</th><th class="num-cell" style="width:160px;">Nominal</th></tr></thead>
-            <tbody>${itemRows}</tbody>
-          </table>
-        </div>`}
-        ${totalsHtml}
-        <div class="doc-sign" style="display:flex;justify-content:flex-end;">
-          <div style="text-align:center;">
-            <div>Hormat Kami,</div>
+        <div class="dk-kaki">
+          <div class="dk-catatan"><b>Catatan</b><ol>${catatan.map(c => `<li>${c}</li>`).join('')}</ol></div>
+          <div class="dk-ttd">
+            <div>Surabaya, ${escapeHtml(formatDateId(tglDok))}</div><div>Hormat kami,</div>
             <div class="doc-ttd-area">${stempelHtml}${ttdFinance.gambar.startsWith('data:image/') ? `<img src="${escapeHtml(ttdFinance.gambar)}" alt="Tanda tangan finance">` : ''}</div>
-            <div style="border-top:1px solid #334155;padding-top:4px;font-weight:700;">${escapeHtml(ttdFinance.nama || '(Nama Finance)')}</div>
-            <div style="font-size:12px;">Finance</div>
+            <div class="dk-ttd-nama">${escapeHtml(ttdFinance.nama || '(Nama Finance)')}</div><div>Finance</div>
           </div>
         </div>
       </div>`;
@@ -3025,14 +3033,31 @@
     document.getElementById('salesPackageMode').addEventListener('change', () => { lastSavedSalesSignature = ''; applySalesPackageModeUI(); });
     document.getElementById('autoPackageMode').addEventListener('change', () => { const mode = document.getElementById('autoPackageMode').value || 'dapat_skp'; const isFree = isFreePackageMode(mode); if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { if (isFree) { r.tagihan = 0; r.payAmount = 0; } }); renderAutoPreviewTable(); } });
 
+    const labelKegiatanAuto = id => { const w = webinarMapById.get(String(id)); return w ? formatWebinarLabel(w) : ''; };
     function refreshAutoWebinarSelect(forceReset = false) {
-      const sel = document.getElementById('autoWebinarSelect'), search = document.getElementById('autoWebinarSearch');
-      const prev = forceReset ? '' : sel.value, q = String(search?.value || '').trim().toLocaleLowerCase('id');
-      const daftar = webinarList.filter(w => !q || formatWebinarLabel(w).toLocaleLowerCase('id').includes(q));
-      sel.innerHTML = `<option value="">-- Pilih Kegiatan (Wajib) --</option>` + daftar.map(w => `<option value="${w.id}">${escapeHtml(formatWebinarLabel(w))}</option>`).join('');
-      if (!forceReset && prev && daftar.some(w => String(w.id) === String(prev))) sel.value = String(prev); else sel.value = '';
+      const sel = document.getElementById('autoWebinarSelect'), prev = forceReset ? '' : sel.value;
+      sel.innerHTML = '<option value=""></option>' + webinarList.map(w => `<option value="${w.id}">${escapeHtml(formatWebinarLabel(w))}</option>`).join('');
+      sel.value = webinarList.some(w => String(w.id) === prev) ? prev : '';
+      document.getElementById('autoWebinarSearch').value = labelKegiatanAuto(sel.value);
     }
-    document.getElementById('autoWebinarSearch').addEventListener('input', () => refreshAutoWebinarSelect(false));
+    (() => {
+      const input = document.getElementById('autoWebinarSearch'), menu = document.getElementById('autoWebinarMenu'), sel = document.getElementById('autoWebinarSelect');
+      const cocok = q => webinarList.filter(w => formatWebinarLabel(w).toLocaleLowerCase('id').includes(q.trim().toLocaleLowerCase('id')));
+      const setel = id => { if (sel.value === id) return; sel.value = id; sel.dispatchEvent(new Event('change')); };
+      const pilih = id => { setel(id); input.value = labelKegiatanAuto(id); menu.classList.add('hidden'); };
+      const tampil = q => {
+        menu.innerHTML = cocok(q).map(w => `<div class="wa-suggest-item" data-id="${w.id}">${escapeHtml(formatWebinarLabel(w))}</div>`).join('') || '<div class="wa-suggest-item">Tidak ditemukan</div>';
+        menu.classList.remove('hidden');
+      };
+      const bukaSemua = () => { tampil(''); input.select(); };
+      input.addEventListener('focus', bukaSemua);
+      input.addEventListener('click', bukaSemua);
+      input.addEventListener('input', () => { const w = webinarList.find(x => formatWebinarLabel(x).toLocaleLowerCase('id') === input.value.trim().toLocaleLowerCase('id')); setel(w ? String(w.id) : ''); tampil(input.value); });
+      input.addEventListener('keydown', e => { if (e.key === 'Escape') menu.classList.add('hidden'); if (e.key !== 'Enter') return; e.preventDefault(); const w = cocok(input.value)[0]; if (w && input.value.trim()) pilih(String(w.id)); });
+      input.addEventListener('blur', () => menu.classList.add('hidden'));
+      menu.addEventListener('mousedown', e => { e.preventDefault(); const item = e.target.closest('[data-id]'); if (item) pilih(item.dataset.id); });
+      sel.addEventListener('change', () => { if (sel.value) input.value = labelKegiatanAuto(sel.value); });
+    })();
     document.getElementById('autoWebinarSelect').addEventListener('change', () => { const web = webinarMapById.get(String(document.getElementById('autoWebinarSelect').value)); const jenis = web ? String(web.jenis_kegiatan || '').trim() : ''; if (autoValidatedRows.length) { autoValidatedRows.forEach(r => { r.jenisKegiatan = jenis; }); renderAutoPreviewTable(); } });
     function setSalesMode(mode) { const isAuto = mode === 'auto'; document.getElementById('salesModeManualBtn').classList.toggle('active', !isAuto); document.getElementById('salesModeAutoBtn').classList.toggle('active', isAuto); document.getElementById('salesForm').classList.toggle('hidden', isAuto); document.getElementById('salesAutoPanel').classList.toggle('hidden', !isAuto); if (isAuto && !document.getElementById('autoWebinarSelect').options.length) refreshAutoWebinarSelect(false); }
     document.getElementById('salesModeManualBtn').addEventListener('click', () => setSalesMode('manual'));
@@ -3068,8 +3093,14 @@
     const MONTHS_ID = { januari: '01', jan: '01', februari: '02', feb: '02', maret: '03', mar: '03', april: '04', apr: '04', mei: '05', juni: '06', jun: '06', juli: '07', jul: '07', agustus: '08', agu: '08', ags: '08', september: '09', sep: '09', oktober: '10', okt: '10', november: '11', nov: '11', desember: '12', des: '12' };
     function extractDateFromTextAuto(blk) { const iso = blk.match(/\b(20\d{2}-\d{2}-\d{2})\b/); if (iso) return iso[1]; const m = blk.match(/\b(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|juni|jun|juli|jul|agustus|agu|ags|september|sep|oktober|okt|november|nov|desember|des)(?:\s+(20\d{2}))?\b/i); if (m) return `${m[3] || todayJakarta().slice(0, 4)}-${MONTHS_ID[m[2].toLowerCase()] || '01'}-${String(m[1]).padStart(2, '0')}`; return todayJakarta(); }
     function extractTimeFromTextAuto(blk) { const m = blk.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)(?::([0-5]\d))?\b/); if (!m) return nowTimeJakarta(); return `${String(m[1]).padStart(2, '0')}:${m[2]}`; }
-    function extractLeadSourceAuto(blk) { const t = String(blk || ''); if (/\b(?:iklan\s*ig|ig\s*iklan|instagram\s*ads)\b/i.test(t)) return 'Iklan IG'; if (/\b(?:iklan\s*fb|fb\s*iklan|facebook\s*ads)\b/i.test(t)) return 'Iklan FB'; if (/\borgani[ck]\s*lainnya\b/i.test(t)) return 'Organik Lainnya'; if (/\b(?:organik|organic)\b/i.test(t)) return 'Organik Konten'; if (/\b(?:blast|broadcast)\b/i.test(t)) return 'Blast'; if (/\b(?:whatsapp|wa)\b/i.test(t)) return 'WhatsApp'; if (/\b(?:tiktok|tt)\b/i.test(t)) return 'TikTok'; if (/\binstagram\b/i.test(t)) return 'Instagram'; return 'Organik Konten'; }
-    function extractMethodAuto(blk) { const t = String(blk || '').toLowerCase(); if (/\bbri\b/.test(t)) return 'Transfer BRI'; if (/\bmandiri\b/.test(t)) return 'Transfer Mandiri'; if (/\bbca\b/.test(t)) return 'Transfer BCA'; if (/\bbni\b/.test(t)) return 'Transfer BNI'; if (/\bqris\b/.test(t)) return 'QRIS'; if (/\bva\b|virtual\s*account/.test(t)) return 'Virtual Account'; if (/\b(?:gopay|go-pay|ovo|dana|shopeepay|ewallet|e-wallet)\b/.test(t)) return 'E-Wallet'; if (/\b(?:tunai|cash)\b/.test(t)) return 'Tunai'; return ''; }
+    // Cari pilihan buatan sendiri (dropdown) di teks chat; nama terpanjang menang.
+    function cariOpsiAuto(teks, opsi) {
+      const polos = s => ' ' + String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+      const t = polos(teks);
+      return [...opsi].sort((a, b) => b.length - a.length).find(o => { const n = polos(o), pendek = polos(o.replace(/^transfer\s+/i, '')); return n.trim() && (t.includes(n) || t.includes(pendek)); }) || '';
+    }
+    function extractLeadSourceAuto(blk) { const t = String(blk || ''); const buatan = cariOpsiAuto(t, getLeadSourceOptions().filter(x => !DEFAULT_LEAD_SOURCES.includes(x))); if (buatan) return buatan; if (/\b(?:iklan\s*ig|ig\s*iklan|instagram\s*ads)\b/i.test(t)) return 'Iklan IG'; if (/\b(?:iklan\s*fb|fb\s*iklan|facebook\s*ads)\b/i.test(t)) return 'Iklan FB'; if (/\borgani[ck]\s*lainnya\b/i.test(t)) return 'Organik Lainnya'; if (/\b(?:organik|organic)\b/i.test(t)) return 'Organik Konten'; if (/\b(?:blast|broadcast)\b/i.test(t)) return 'Blast'; if (/\b(?:whatsapp|wa)\b/i.test(t)) return 'WhatsApp'; if (/\b(?:tiktok|tt)\b/i.test(t)) return 'TikTok'; if (/\binstagram\b/i.test(t)) return 'Instagram'; return 'Organik Konten'; }
+    function extractMethodAuto(blk) { const buatan = cariOpsiAuto(blk, getPaymentMethods().filter(x => !DEFAULT_METHODS.includes(x))); if (buatan) return buatan; const t = String(blk || '').toLowerCase(); if (/\bbri\b/.test(t)) return 'Transfer BRI'; if (/\bmandiri\b/.test(t)) return 'Transfer Mandiri'; if (/\bbca\b/.test(t)) return 'Transfer BCA'; if (/\bbni\b/.test(t)) return 'Transfer BNI'; if (/\bqris\b/.test(t)) return 'QRIS'; if (/\bva\b|virtual\s*account/.test(t)) return 'Virtual Account'; if (/\b(?:gopay|go-pay|ovo|dana|shopeepay|ewallet|e-wallet)\b/.test(t)) return 'E-Wallet'; if (/\b(?:tunai|cash)\b/.test(t)) return 'Tunai'; return ''; }
     function mapProfesiAuto(raw) {
       const rawText = String(raw || '').trim();
       if (!rawText) return '';
@@ -3110,7 +3141,7 @@
       const text = String(raw || '').trim();
       if (!text || isInstitutionAuto(text)) return '';
       const p = String(profesi || '').toLowerCase();
-      const pool = p.includes('dokter gigi') ? SPESIALIS_GIGI : (p.includes('dokter spesialis') ? SPESIALIS_MEDIS : []);
+      const pool = p.includes('dokter gigi') || p.includes('dokter spesialis') ? getSpesialisOptions(profesi) : [];
       if (!pool.length) return '';
       const combined = `${text} ${extractSpecialtyFromNameAuto(nama)}`.toLowerCase();
       for (const option of pool) {
@@ -3186,7 +3217,13 @@
         let usia = (!Number.isNaN(usiaRaw) && usiaRaw > 0) ? usiaRaw : (nikInfo?.usia ?? null);
         let tanggal = extractDateFromTextAuto(header || blk);
         if (tanggal > todayJakarta()) tanggal = `${Number(tanggal.slice(0, 4)) - 1}${tanggal.slice(4)}`;
-        const jam = extractTimeFromTextAuto(header || blk), leadSource = extractLeadSourceAuto(header || blk), metode = /\bbsi\b/i.test(header) ? 'Transfer BSI' : extractMethodAuto(header || blk);
+        const jam = extractTimeFromTextAuto(header || blk), bebas = blk.split('\n').filter(l => l !== header && !/[:=]/.test(l.replace(/\d{1,2}:\d{2}/g, '')) && namaPolos(l) !== namaPolos(nama)).join('\n');
+        const cariDi = (ambil) => (header && ambil(header)) || ambil(bebas);
+        const leadBuatan = getLeadSourceOptions().filter(x => !DEFAULT_LEAD_SOURCES.includes(x));
+        const metodeBuatan = getPaymentMethods().filter(x => !DEFAULT_METHODS.includes(x));
+        const leadSource = cariDi(x => cariOpsiAuto(x, leadBuatan)) || extractLeadSourceAuto(header || blk);
+        const metode = cariDi(x => cariOpsiAuto(x, metodeBuatan)) || (/\bbsi\b/i.test(header) ? 'Transfer BSI' : extractMethodAuto(header || blk));
+        const rekeningChat = cariDi(x => cariOpsiAuto(x, daftarRekening().filter(r => r !== 'Mandiri'))) || 'Mandiri';
         // Data singkat: baris pertama setelah judul dianggap nama, lalu dicari di database
         if (!nama && header) nama = (blk.split('\n').slice(1).find(l => l.trim() && !/[:=]|formulir|tanpa\s*skp|terima\s*kasih/i.test(l)) || '').trim();
         const lama = cariPelangganAuto(wa, email, nama);
@@ -3204,7 +3241,7 @@
         const hasContact = Boolean(wa || email), hasName = Boolean(nama);
         const status = (!hasName || !hasContact) ? 'error' : (dup ? 'warning' : 'ok');
         const notes = []; if (!hasName) notes.push('Nama kosong'); if (!hasContact) notes.push('Tidak ditemukan di database, isi WA'); if (lama) notes.push('Sudah ada di database'); if (dup) notes.push('Duplikat');
-        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', pkgMode, leadSource, metode, tagihan: amt, payAmount: amt, rekening: 'Mandiri' };
+        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', pkgMode, leadSource, metode, tagihan: amt, payAmount: amt, rekening: rekeningChat };
       });
     }
 
