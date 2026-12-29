@@ -3749,17 +3749,17 @@
       const pilihan = Number(document.getElementById('autoWebinarSelect').value || 0), info = document.getElementById('autoInfoNomor');
       info.classList.toggle('hidden', !pilihan);
       if (pilihan) { const n = pesertaTerdaftar(pilihan).size; info.textContent = `Sudah terdaftar: ${n} peserta · Berikutnya mulai No. ${n + 1}`; }
+      // Setiap baris yang dipakai mendapat nomor berurutan setelah peserta yang sudah terdaftar.
+      // Status duplikat tetap ditampilkan di kolom Status, bukan menggantikan nomor peserta.
       const daftar = new Map();
       autoValidatedRows.forEach((r, i) => {
         const sel = document.querySelector(`[data-ap-no="${i}"]`); if (!sel) return;
         const webId = Number(r.webId || pilihan);
         if (!webId || !r.selected || !r.nama || !(r.wa || r.email)) { sel.textContent = '-'; return; }
-        if (!daftar.has(webId)) daftar.set(webId, pesertaTerdaftar(webId));
-        const nomor = daftar.get(webId), email = String(r.email || '').toLowerCase();
-        const lama = !r.wa && email ? pelangganList.find(p => String(p.email_plataran || '').toLowerCase() === email) : null;
-        const kunci = normalizeWa(r.wa || lama?.nomor_wa || '') || `email:${email}`;
-        if (nomor.has(kunci)) { sel.textContent = 'Sudah ada'; return; }
-        nomor.set(kunci, nomor.size + 1); sel.textContent = String(nomor.size);
+        if (!daftar.has(webId)) daftar.set(webId, pesertaTerdaftar(webId).size + 1);
+        const nomorBerikutnya = daftar.get(webId);
+        sel.textContent = String(nomorBerikutnya);
+        daftar.set(webId, nomorBerikutnya + 1);
       });
     }
     document.getElementById('autoPreviewBody').addEventListener('change', e => { if (['wa', 'email', 'nama'].includes(e.target.dataset.apF)) setTimeout(isiNomorPeserta, 0); });
