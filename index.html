@@ -668,14 +668,29 @@
     .dk-paper .dk-bawah {
       display:grid !important;
       grid-template-columns:minmax(0,1fr) 300px;
-      align-items:start;
+      align-items:stretch;
       gap:22px;
     }
-    .dk-paper .dk-terbilang { grid-column:1; }
+    .dk-paper .dk-terbilang {
+      grid-column:1; grid-row:1; min-width:0;
+      display:flex; flex-direction:column; align-items:stretch;
+      padding:10px 12px; border:1px solid #dbe3f0; border-radius:4px;
+      background:#f7f9fd; box-sizing:border-box;
+    }
+    .dk-paper .dk-terbilang i {
+      flex:1; display:flex; align-items:center;
+      margin-top:6px; padding:8px 10px; background:#fff;
+      border:1px solid #e2e8f0; border-left:3px solid #1f3f8f;
+      border-radius:3px; box-sizing:border-box;
+    }
     .doc-paper.dk-paper .dk-total {
       grid-column:2; grid-row:1;
-      width:100%; min-width:0; flex:none;
+      width:100%; min-width:0; height:100%; flex:none;
+      border:1px solid #dbe3f0; border-radius:4px;
+      background:#f7f9fd; box-sizing:border-box;
     }
+    .doc-paper.dk-paper .dk-total th,
+    .doc-paper.dk-paper .dk-total td { vertical-align:middle; }
     .dk-paper .dk-payment-note {
       margin-top:12px; padding:10px 12px;
       border:1px solid #dbe3f0; border-left:3px solid #1f3f8f;
@@ -2534,7 +2549,7 @@
             ${isKw ? `<div class="dk-balance-highlight">
               <span>Sisa tagihan</span>
               <strong>Rp ${rp(sisa)}</strong>
-            </div>` : `<div style="margin-top:8px;"><span class="dk-status ${sisa > 0 ? 'pending' : ''}">${escapeHtml(statusText)}</span></div>`}
+            </div>` : ''}
           </div>
           <table class="dk-total">${totalHtml}</table>
         </div>
