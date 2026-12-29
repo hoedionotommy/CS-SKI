@@ -990,6 +990,10 @@
               <div class="chart-hover-box"><div id="cashflowChartMount"></div></div>
             </div>
             <div class="card widget-card">
+              <div class="widget-title-row"><h3>Jumlah Peserta Harian</h3><span class="cashflow-total-pill" id="dailyParticipantsTotal">0 peserta</span></div>
+              <div class="chart-hover-box"><div id="dailyParticipantsChartMount"></div></div>
+            </div>
+            <div class="card widget-card">
               <div class="widget-title-row"><h3>Top Kegiatan</h3><span class="widget-tag">Tagihan</span></div>
               <div id="topWebinarMount"></div>
             </div>
@@ -2746,6 +2750,33 @@
           ${trendPoints ? `<polyline fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-dasharray="6 4" points="${trendPoints}" />` : ''}
         </svg></div>`;
         mount.querySelectorAll('.sales-bar-group').forEach(el => { el.addEventListener('mousemove', ev => showTooltip(ev, el.dataset.tip)); el.addEventListener('mouseleave', hideTooltip); });
+      }
+
+      // Jumlah peserta harian: satu transaksi/record aktif dihitung sebagai satu pendaftaran.
+      const dayParticipantsMap = new Map();
+      const participantTrx = filteredTrx.filter(t => String(t.status) !== 'Batal');
+      participantTrx.forEach(t => {
+        const dt = String(t.tanggal_penjualan || t.created_at || '').slice(0, 10);
+        if (dt) dayParticipantsMap.set(dt, (dayParticipantsMap.get(dt) || 0) + 1);
+      });
+      const participantTotal = Array.from(dayParticipantsMap.values()).reduce((a, b) => a + b, 0);
+      document.getElementById('dailyParticipantsTotal').textContent = `${participantTotal} peserta`;
+      const participantKeys = Array.from(dayParticipantsMap.keys()).sort();
+      const participantMount = document.getElementById('dailyParticipantsChartMount');
+      if (!participantKeys.length) {
+        participantMount.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);">Belum ada data peserta pada rentang tanggal ini.</div>';
+      } else {
+        const participantVals = participantKeys.map(k => dayParticipantsMap.get(k) || 0);
+        const participantMax = Math.max(1, ...participantVals);
+        const stepX = 82, barW = 42, padL = 28, padR = 28, topY = 44, botY = 216, plotH = botY - topY;
+        const svgW = Math.max(440, padL + padR + participantKeys.length * stepX), svgH = 268;
+        const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => `<line x1="${padL - 8}" y1="${botY - r * plotH}" x2="${svgW - padR + 8}" y2="${botY - r * plotH}" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1" />`).join('');
+        const bars = participantKeys.map((k, i) => {
+          const v = participantVals[i], h = Math.max(2, (v / participantMax) * plotH), x = padL + i * stepX + (stepX - barW) / 2, y = botY - h, cx = x + barW / 2;
+          return `<g class="sales-bar-group" data-tip="${escapeHtml(`${formatDateId(k)}: ${v} peserta`)}" tabindex="0"><rect class="sales-bar" x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="url(#participantBarGrad)" /><text x="${cx}" y="${Math.max(16, y - 7)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">${v}</text><text x="${cx}" y="${botY + 20}" text-anchor="middle" font-size="10.5" fill="#64748b">${escapeHtml(k.slice(5))}</text></g>`;
+        }).join('');
+        participantMount.innerHTML = `<div class="chart-scroll-wrap"><svg class="cashflow-svg" style="width:${svgW}px" viewBox="0 0 ${svgW} ${svgH}"><defs><linearGradient id="participantBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa" /><stop offset="100%" stop-color="#2563eb" /></linearGradient></defs>${gridLines}${bars}</svg></div>`;
+        participantMount.querySelectorAll('.sales-bar-group').forEach(el => { el.addEventListener('mousemove', ev => showTooltip(ev, el.dataset.tip)); el.addEventListener('mouseleave', hideTooltip); });
       }
 
       const webAgg = new Map(); filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => { const w = webinarMapById.get(String(t.webinar_id)); const k = String(t.webinar_id); const cur = webAgg.get(k) || { name: formatWebinarLabel(w), total: 0 }; cur.total += Number(t.total_tagihan || 0); webAgg.set(k, cur); });
