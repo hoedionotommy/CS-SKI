@@ -1899,7 +1899,7 @@
     function sudahKedaluwarsa() { const t = bacaAktif(); return t > 0 && Date.now() - t >= IDLE_TIMEOUT_MS; }
     function clearIdleTimer() { if (idleTimerId) { clearInterval(idleTimerId); idleTimerId = null; } }
     async function keluarAplikasi(pesan = '') {
-      clearIdleTimer(); booted = false; currentNav = 'dashboard'; TABEL.forEach(t => kotor.add(t)); muatTerakhir = 0;
+      const pernahMasuk = booted; clearIdleTimer(); booted = false; currentNav = 'dashboard'; TABEL.forEach(t => kotor.add(t)); muatTerakhir = 0;
       try { sessionStorage.removeItem('sk_nav'); } catch (e) {}
       document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
       modalStack = [];
@@ -1910,6 +1910,8 @@
       setAuthMode('login', pesan, 'info');
       if (!pesan) await hapusSimpanan();
       try { await db.auth.signOut(); } catch (e) {}
+      // Muat ulang agar pencarian/filter pengguna sebelumnya tidak tertinggal di layar
+      if (pernahMasuk) { try { sessionStorage.setItem('sk_pesan', pesan); } catch (e) {} location.reload(); }
     }
     function cekIdle() { if (booted && sudahKedaluwarsa()) keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.'); }
     function resetIdleTimer() {
@@ -2166,6 +2168,7 @@
         setAuthMode('reset', 'Masukkan kata sandi baru untuk akun Anda.', 'info');
         return;
       }
+      if (session?.user && booted && session.user.id !== currentFilterUserId) return location.reload(); // akun berganti (mis. login di tab lain)
       if (session?.user) {
         if (!booted && !isRecovery && event === 'SIGNED_IN') setTimeout(() => { if (!booted) enterAppWithSession(session); }, 0);
       } else if (booted) {
@@ -2174,8 +2177,10 @@
         currentNav = 'dashboard';
         document.getElementById('appView').classList.add('hidden');
         document.getElementById('loginView').classList.remove('hidden');
+        location.reload();
       }
     });
+    setTimeout(() => { try { const p = sessionStorage.getItem('sk_pesan'); sessionStorage.removeItem('sk_pesan'); if (p) setLoginAlert(p, 'info'); } catch (e) {} }, 600);
 
     // Tautan email yang kedaluwarsa / tidak valid
     if (window.location.hash.includes('error_description')) {
@@ -2327,7 +2332,7 @@
       terapkanData([p, w, t, pay, dp, ref].map(x => x.data || []));
     }
     function terapkanData([p, w, t, pay, dp, ref]) {
-      pelangganList = p; pelangganMapByWa = new Map(pelangganList.map(x => [normalizeWa(x.nomor_wa), x]));
+      pelangganList = p; pelangganMapByWa = new Map([...pelangganList.flatMap(x => pecahWa(x.nomor_wa_lain).map(w => [w, x])), ...pelangganList.map(x => [normalizeWa(x.nomor_wa), x])]);
       webinarList = w; webinarMapById = new Map(webinarList.map(x => [String(x.id), x]));
       transaksiList = t; pembayaranList = pay; dpList = dp; refundList = ref;
       populateKotaDatalist(); syncMethodSelects(); syncLeadSourceSelects(); updateTodayBell();
@@ -2749,6 +2754,7 @@
           ${barSvg}
           ${trendPoints ? `<polyline fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-dasharray="6 4" points="${trendPoints}" />` : ''}
         </svg></div>`;
+        mount.firstElementChild.scrollLeft = mount.firstElementChild.scrollWidth; // mulai dari tanggal terbaru
         mount.querySelectorAll('.sales-bar-group').forEach(el => { el.addEventListener('mousemove', ev => showTooltip(ev, el.dataset.tip)); el.addEventListener('mouseleave', hideTooltip); });
       }
 
@@ -2776,6 +2782,7 @@
           return `<g class="sales-bar-group" data-tip="${escapeHtml(`${formatDateId(k)}: ${v} peserta`)}" tabindex="0"><rect class="sales-bar" x="${x}" y="${y}" width="${barW}" height="${h}" rx="6" fill="url(#participantBarGrad)" /><text x="${cx}" y="${Math.max(16, y - 7)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">${v}</text><text x="${cx}" y="${botY + 20}" text-anchor="middle" font-size="10.5" fill="#64748b">${escapeHtml(k.slice(5))}</text></g>`;
         }).join('');
         participantMount.innerHTML = `<div class="chart-scroll-wrap"><svg class="cashflow-svg" style="width:${svgW}px" viewBox="0 0 ${svgW} ${svgH}"><defs><linearGradient id="participantBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa" /><stop offset="100%" stop-color="#2563eb" /></linearGradient></defs>${gridLines}${bars}</svg></div>`;
+        participantMount.firstElementChild.scrollLeft = participantMount.firstElementChild.scrollWidth; // mulai dari tanggal terbaru
         participantMount.querySelectorAll('.sales-bar-group').forEach(el => { el.addEventListener('mousemove', ev => showTooltip(ev, el.dataset.tip)); el.addEventListener('mouseleave', hideTooltip); });
       }
 
@@ -2803,14 +2810,14 @@
     }
     function loadColState(nav = currentNav) {
       try {
-        const saved = JSON.parse(localStorage.getItem(colStateStorageKey(nav)) || 'null');
+        const saved = JSON.parse(sessionStorage.getItem(colStateStorageKey(nav)) || 'null');
         return saved && typeof saved === 'object'
           ? { sortKey: saved.sortKey || null, sortDir: saved.sortDir === 'desc' ? 'desc' : 'asc', filters: saved.filters && typeof saved.filters === 'object' ? saved.filters : {} }
           : { sortKey: null, sortDir: 'asc', filters: {} };
       } catch (e) { return { sortKey: null, sortDir: 'asc', filters: {} }; }
     }
     function saveColState(nav = currentNav) {
-      try { localStorage.setItem(colStateStorageKey(nav), JSON.stringify(colState)); } catch (e) {}
+      try { sessionStorage.setItem(colStateStorageKey(nav), JSON.stringify(colState)); } catch (e) {}
     }
     let activeMenuColKey = null, activeMenuColLabel = '';
     function getColWidths(nav) { try { return JSON.parse(localStorage.getItem(`sk_colw_${nav}`) || '{}'); } catch (e) { return {}; } }
@@ -3041,7 +3048,7 @@
       if (pelangganQuickSearchTerm && ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) {
         const cocok = values => values.some(v => String(v ?? '').toLocaleLowerCase('id').includes(pelangganQuickSearchTerm));
         rows = rows.filter(r => {
-          if (currentNav === 'pelanggan') return cocok([r.nama_lengkap_gelar, r.nomor_wa, r.email_plataran, r.nik, r.kota_domisili, r.asal_instansi, r.label_profesi, r.spesialis]);
+          if (currentNav === 'pelanggan') return cocok([r.nama_lengkap_gelar, r.nomor_wa, r.nomor_wa_lain, r.email_plataran, r.nik, r.kota_domisili, r.asal_instansi, r.label_profesi, r.spesialis]);
           const trxId = currentNav === 'pembayaran' ? r.transaksi_id : null;
           const grp = currentNav === 'pembayaran' ? findGroupByTrxId(trxId) : r;
           const wa = r.nomor_wa || grp?.nomor_wa || '';
@@ -3052,7 +3059,7 @@
           const invoice = normalizeInvoiceKode(grp?.kode_transaksi || trx?.kode_transaksi || '');
           const kwitansi = currentNav === 'pembayaran' ? r.id : '';
           return cocok([
-            r.nama_lengkap_gelar, cust?.nama_lengkap_gelar, wa, r.nomor_wa,
+            r.nama_lengkap_gelar, cust?.nama_lengkap_gelar, wa, r.nomor_wa, cust?.nomor_wa_lain,
             cust?.email_plataran, cust?.nik, cust?.kota_domisili, cust?.asal_instansi,
             cust?.label_profesi, cust?.spesialis, grp?.package_mode, formatPackageLabel(grp?.package_mode || r.package_mode || ''),
             kegiatan, grp?.lead_source, grp?.status, invoice, kwitansi,
@@ -3175,6 +3182,7 @@
         head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${fieldPelanggan.map(k => thFilter(labelField[k] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), k, lebarField[k] || 150)).join('')}</tr>`;
         body.innerHTML = rows.map((p, i) => `<tr><td class="no-cell">${p._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm btn-del" data-p-del="${i}">Hapus</button></div></td>${fieldPelanggan.map(k => {
           let v = p[k];
+          if (k === 'nomor_wa') v = [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', ');
           if (k === 'kota_domisili') v = normalizeKotaDomisili(v);
           if (v && typeof v === 'object') v = Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
           if (typeof v === 'boolean') v = v ? 'Ya' : 'Tidak';
@@ -3353,7 +3361,7 @@
     function inDateRange(val, start, end) { if (!val) return true; const d = String(val).slice(0, 10); if (start && d < start) return false; if (end && d > end) return false; return true; }
     function getExportSpec() {
       const start = document.getElementById('expStartDate').value || '', end = document.getElementById('expEndDate').value || '';
-      if (currentNav === 'pelanggan') return { title: 'Data Pelanggan', numCols: [], rows: pelangganList.filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({ No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': p.nomor_wa, NIK: p.nik || '', Email: p.email_plataran || '', Umur: p.usia ?? '', Kota: normalizeKotaDomisili(p.kota_domisili), Instansi: p.asal_instansi, Profesi: p.label_profesi })) };
+      if (currentNav === 'pelanggan') return { title: 'Data Pelanggan', numCols: [], rows: pelangganList.filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({ No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', '), NIK: p.nik || '', Email: p.email_plataran || '', Umur: p.usia ?? '', Kota: normalizeKotaDomisili(p.kota_domisili), Instansi: p.asal_instansi, Profesi: p.label_profesi })) };
       if (currentNav === 'record_penjualan') return { title: 'Record Penjualan', numCols: ['HARGA'], rows: buildGroupedSalesRows().filter(g => inDateRange(g.tanggal_penjualan, start, end)).map((g, i) => { const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa)); return { No: i + 1, NIK: p?.nik || '', 'Email Plataran': p?.email_plataran || '', 'Nama Lengkap (dengan gelar)': p?.nama_lengkap_gelar || g.nomor_wa, Paket: formatPackageLabel(g.package_mode), Kegiatan: g.kegiatanText, 'L/P': p?.jenis_kelamin || '', Usia: p?.usia ?? '', 'Nomor WA': g.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(p?.kota_domisili) || '', 'Asal Instansi': p?.asal_instansi || '', Profesi: p?.label_profesi || '', 'LEAD SOURCE': g.lead_source || '', HARGA: Number(g.total_tagihan || 0), 'ID Invoice': normalizeInvoiceKode(g.kode_transaksi) || '' }; }) };
       if (currentNav === 'pembayaran') return { title: 'Pembayaran', numCols: ['Pembayaran'], rows: getActivePembayaranList().filter(p => inDateRange(p.tanggal_bayar, start, end)).map((r, i) => { const trx = transaksiList.find(t => t.id === r.transaksi_id), g = findGroupByTrxId(r.transaksi_id), c = pelangganMapByWa.get(normalizeWa(r.nomor_wa)); return { No: i + 1, 'Tanggal Closing': String(g?.tanggal_penjualan || trx?.tanggal_penjualan || '').slice(0, 10), Timestamp: formatTime24(r.jam_bayar), NIK: c?.nik || '', 'Email Plataran': c?.email_plataran || '', 'Nama Lengkap (dengan gelar)': c?.nama_lengkap_gelar || r.nomor_wa, Paket: formatPackageLabel(g?.package_mode || ''), Kegiatan: r.kegiatanText || '', 'Nomor WA': r.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(c?.kota_domisili) || '', 'Asal Instansi': c?.asal_instansi || '', Profesi: c?.label_profesi || '', 'LEAD SOURCE': g?.lead_source || '', Pembayaran: Number(r.nominal || 0), 'ID Invoice': normalizeInvoiceKode(g?.kode_transaksi) || '', 'ID Kwitansi': r.id ?? '' }; }) };
       if (currentNav === 'dp_penjualan') return { title: 'DP / Uang Muka', numCols: ['Nominal', 'Sisa Saldo'], rows: dpList.filter(d => inDateRange(d.tanggal_dp, start, end)).map((d, i) => ({ No: i + 1, Tanggal: String(d.tanggal_dp || '').slice(0, 10), Jam: formatTime24(d.jam_bayar), Pelanggan: pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa, 'No. WA': d.nomor_wa, Nominal: Number(d.nominal || 0), 'Sisa Saldo': Number(d.sisa_saldo ?? d.nominal ?? 0), Metode: d.metode || '', Status: d.status || 'Aktif' })) };
@@ -3458,7 +3466,7 @@
             const nik = String(r.nik || '').replace(/\D/g, ''); r.nik = nik.length === 16 ? nik : null;
             if (r.email_plataran && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(r.email_plataran)) r.email_plataran = null;
             r.usia = r.usia > 0 && r.usia <= 120 ? r.usia : null;
-            r.nomor_wa = normalizeWa(r.nomor_wa || '');
+            const d = pecahWa(r.nomor_wa); r.nomor_wa = d[0] || ''; if (d.length > 1) r.nomor_wa_lain = d.slice(1).join(', ');
           });
           const sah = rows.filter(r => r.nama_lengkap_gelar && /^628[0-9]{7,12}$/.test(r.nomor_wa));
           if (sah.length < rows.length) showToast('warn', `${rows.length - sah.length} baris dilewati: nama kosong atau nomor WA tidak valid.`, 5000);
@@ -3467,7 +3475,7 @@
         }
         if (target === 'pelanggan') {
           await refreshAllCaches();
-          const wa = new Set(pelangganList.map(p => normalizeWa(p.nomor_wa))), nik = new Set(pelangganList.map(p => p.nik).filter(Boolean)), total = rows.length;
+          const wa = new Set(pelangganList.flatMap(semuaWa)), nik = new Set(pelangganList.map(p => p.nik).filter(Boolean)), total = rows.length;
           const baru = rows.filter(r => { r.nomor_wa = normalizeWa(r.nomor_wa); if (wa.has(r.nomor_wa) || (r.nik && nik.has(String(r.nik)))) return false; wa.add(r.nomor_wa); if (r.nik) nik.add(String(r.nik)); return true; });
           rows.splice(0, rows.length, ...baru);
           if (total > baru.length) showToast('warn', `${total - baru.length} data ganda dilewati otomatis.`, 4000);
@@ -3492,8 +3500,8 @@
       const iWa = kolomImpor.indexOf('nomor_wa'), iNik = kolomImpor.indexOf('nik'), wa = new Set(), nik = new Set();
       return baris.map(b => {
         if (iWa < 0 || !b.some(Boolean)) return '';
-        const w = normalizeWa(b[iWa] || ''), n = iNik < 0 ? '' : String(b[iNik] || '').replace(/\D/g, '');
-        const lama = pelangganList.find(p => (w && normalizeWa(p.nomor_wa) === w) || (n.length === 16 && p.nik === n));
+        const w = pecahWa(b[iWa])[0] || '', n = iNik < 0 ? '' : String(b[iNik] || '').replace(/\D/g, '');
+        const lama = pelangganList.find(p => (w && semuaWa(p).includes(w)) || (n.length === 16 && p.nik === n));
         if (lama) return `Sudah ada: ${lama.nama_lengkap_gelar}`;
         if ((w && wa.has(w)) || (n.length === 16 && nik.has(n))) return 'Ganda di tabel';
         if (!b[0] || !/^628[0-9]{7,12}$/.test(w)) return 'Nama / WA belum benar';
@@ -3749,15 +3757,63 @@
       lines.forEach(l => { if (HEADER_AUTO.test(l) || !blocks.length) blocks.push([l]); else blocks[blocks.length - 1].push(l); });
       return blocks.map(x => x.join('\n').trim()).filter(Boolean);
     }
-    function namaPolos(s) {
-      return String(s || '').replace(/\(.*?\)/g, ' ').split(',')[0].toLowerCase().replace(/\b(?:dr|drg|drs|prof|sp|an)\b\.?/g, ' ').replace(/[^a-z]+/g, ' ').trim();
+    // ===== NOMOR WA LEBIH DARI SATU =====
+    function pecahWa(v) {
+      const d = String(v || '').split(/[,;\/|&\n]+|\bdan\b|\batau\b/i).map(x => normalizeWa(x)).filter(x => x.length >= 9);
+      return [...new Set(d)];
     }
-    function cariPelangganAuto(wa, email, nama) {
-      const byWa = wa && pelangganMapByWa.get(wa); if (byWa) return byWa;
+    function semuaWa(p) { return p ? [...new Set([normalizeWa(p.nomor_wa), ...pecahWa(p.nomor_wa_lain)].filter(Boolean))] : []; }
+    let kolomWaLainAda = false;
+    async function adaKolomWaLain() {
+      if (!kolomWaLainAda) kolomWaLainAda = !(await db.from('pelanggan').select('nomor_wa_lain').limit(1)).error;
+      return kolomWaLainAda;
+    }
+    // ===== PENCOCOKAN IDENTITAS =====
+    function namaPolos(s) {
+      return String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').split(',')[0]
+        .replace(/\b(?:sub)?sp\s*\.\s*[a-z]+/g, ' ')
+        .replace(/\bsp\s?(?:pd|og|jp|kk|kj|an|rad|pk|pa|ot|tht|kfr|dve|dv|gk|em|bs|a|b|m|p|s|u|n)\b/g, ' ')
+        .replace(/\b[ms]\s*\.\s*(?:kes|ked|km|biomed|gizi|farm|kep|si)\b\.?/g, ' ')
+        .replace(/\b(?:dr|drg|drs|prof|sp|an|apt|ns|hj)\b\.?/g, ' ')
+        .replace(/\b(?:muhammad|muhamad|mohammad|mohamad|moh|muh|mhd|md)\b\.?/g, 'm')
+        .replace(/[^a-z]+/g, ' ').trim();
+    }
+    function miripNama(a, b) {
+      const x = namaPolos(a), y = namaPolos(b); if (!x || !y) return 0; if (x === y) return 1;
+      const u = x.replace(/ /g, ''), v = y.replace(/ /g, ''); if (u === v) return 0.98;
+      let baris = Array.from({ length: v.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= u.length; i++) { let diag = baris[0]; baris[0] = i; for (let j = 1; j <= v.length; j++) { const t = baris[j]; baris[j] = Math.min(t + 1, baris[j - 1] + 1, diag + (u[i - 1] === v[j - 1] ? 0 : 1)); diag = t; } }
+      const nilai = 1 - baris[v.length] / Math.max(u.length, v.length);
+      const [pendek, panjang] = [x.split(' '), y.split(' ')].sort((m, n) => m.length - n.length);
+      return pendek.length >= 2 && pendek.every(k => panjang.includes(k)) ? Math.max(nilai, 0.85) : nilai;
+    }
+    function bedaData(p, wa, email, nik) {
+      return Boolean((wa && !semuaWa(p).includes(wa)) || (email && p.email_plataran && p.email_plataran.toLowerCase() !== email.toLowerCase()) || (nik && p.nik && p.nik !== String(nik)));
+    }
+    function kandidatNama(nama) {
+      if (!namaPolos(nama)) return [];
+      return pelangganList.map(p => ({ p, n: miripNama(nama, p.nama_lengkap_gelar) })).filter(x => x.n >= 0.75).sort((a, b) => b.n - a.n);
+    }
+    function cariPelangganAuto(wa, email, nama, nik) {
+      const byWa = wa && pelangganList.find(p => semuaWa(p).includes(wa)); if (byWa) return byWa;
       const byEmail = email && pelangganList.find(p => String(p.email_plataran || '').toLowerCase() === email.toLowerCase()); if (byEmail) return byEmail;
-      const n = namaPolos(nama); if (!n) return null;
-      const sama = pelangganList.filter(p => namaPolos(p.nama_lengkap_gelar) === n);
-      return sama.length === 1 ? sama[0] : null;
+      const nikB = String(nik || '').replace(/\D/g, ''), byNik = nikB.length === 16 && pelangganList.find(p => p.nik === nikB); if (byNik) return byNik;
+      // Hanya dari nama: otomatis bila sangat mirip, cuma satu, dan tidak ada data yang bertentangan
+      const k = kandidatNama(nama).filter(x => x.n >= 0.92);
+      return k.length === 1 && !bedaData(k[0].p, wa, email, nikB) ? k[0].p : null;
+    }
+    const ISIAN = { email: 'email_plataran', nik: 'nik', jk: 'jenis_kelamin', usia: 'usia', kota: 'kota_domisili', instansi: 'asal_instansi', profesi: 'label_profesi', spesialis: 'spesialis' };
+    function pakaiPelanggan(r, p) {
+      const semua = [...new Set([...semuaWa(p), r.wa, ...pecahWa(r.waLain)].filter(Boolean))];
+      r.idPel = p.id; r.nama = p.nama_lengkap_gelar; r.wa = normalizeWa(p.nomor_wa); r.waLain = semua.filter(x => x !== r.wa).join(', ');
+      Object.entries(ISIAN).forEach(([f, c]) => { if (p[c] && (!r[f] || (f === 'profesi' && r[f] === 'Umum'))) r[f] = p[c]; });
+    }
+    // Dipanggil saat nama/WA/email/NIK di tabel validasi diubah
+    function cocokkanUlang(r, diubah) {
+      const dulu = pelangganList.find(p => p.id === r.idPel);
+      const baru = cariPelangganAuto(r.wa, diubah === 'wa' ? '' : r.email, r.nama, diubah === 'wa' ? '' : r.nik);
+      if (dulu && dulu !== baru) Object.entries(ISIAN).forEach(([f, c]) => { if (f !== diubah && String(r[f] ?? '') === String(dulu[c] ?? '')) r[f] = ''; });
+      r.idPel = null; if (baru) pakaiPelanggan(r, baru);
     }
     function parseAutoBlocks(rawText, defaultJenis) {
       return splitBlocksAuto(rawText).map((asli, idx) => {
@@ -3769,7 +3825,8 @@
         const header = blk.split('\n').find(l => HEADER_AUTO.test(l)) || '';
         let nama = getVal([/Nama\s*Lengkap[^\n:]*:[ \t]*([^\n]+)/i, /Nama\s*Lengkap[^\n:]*:[ \t]*\n\s*([^\n:]+)(?=\n|$)/i, /\bNama\s*[:=-][ \t]*([^\n]+)/i, /Nama\s*(?:Di\s*)?LMS\s*:[ \t]*([^\n]+)/i]);
         const waRaw = getVal([/(?:No\.?\s*(?:WA|WhatsApp|HP|Telp)|WhatsApp|WA)\s*[:=-][ \t]*([^\n]+)/i]);
-        let wa = normalizeWa(waRaw || (blk.match(/\b(?:08|628|\+628)\d{7,13}\b/) || [''])[0]);
+        const daftarWa = pecahWa(waRaw || (blk.match(/(?:\+628|\b628|\b08)\d{7,13}\b/g) || []).join(', '));
+        let wa = daftarWa[0] || '';
         let email = getVal([/(?:Email\s*(?:Plataran|Aktif|LMS)?|E-?mail)\s*[:=-][ \t]*([^\s\n,;]+)/i]);
         let kota = normalizeKotaDomisili(getVal([/(?:Kota\s*Domisili|Kabupaten|Kab\.?|Kota|Domisili)\s*[:=-][ \t]*([^\n]+)/i]));
         let instansi = getVal([/(?:Asal\s*Instansi|Instansi|RS|Klinik)\s*[:=-][ \t]*([^\n]+)/i]);
@@ -3791,7 +3848,8 @@
         if (!nama && header) nama = (blk.split('\n').slice(1).find(l => l.trim() && !/[:=]|formulir|tanpa\s*skp|terima\s*kasih/i.test(l)) || '').trim();
         // Buang keterangan tambahan dalam tanda kurung di belakang nama, misalnya '(web semaglutide 2)'.
         nama = nama.replace(/\s*\([^)]*\)\s*$/, '').trim();
-        const lama = cariPelangganAuto(wa, email, nama);
+        const lama = cariPelangganAuto(wa, email, nama, nik);
+        if (lama && semuaWa(lama).includes(wa)) wa = normalizeWa(lama.nomor_wa);
         if (lama) {
           if (namaPolos(nama) === namaPolos(lama.nama_lengkap_gelar)) nama = lama.nama_lengkap_gelar;
           wa = wa || normalizeWa(lama.nomor_wa); email = email || lama.email_plataran || ''; kota = kota || lama.kota_domisili || '';
@@ -3806,7 +3864,7 @@
         const hasContact = Boolean(wa || email), hasName = Boolean(nama);
         const status = (!hasName || !hasContact) ? 'error' : (dup ? 'warning' : 'ok');
         const notes = []; if (!hasName) notes.push('Nama kosong'); if (!hasContact) notes.push('Tidak ditemukan di database, isi WA'); if (lama) notes.push('Sudah ada di database'); if (dup) notes.push('Duplikat');
-        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', pkgMode, leadSource, metode, tagihan: amt, payAmount: amt, rekening: rekeningChat };
+        return { idx: idx + 1, selected: status !== 'error', status, notesText: notes.join(', ') || 'Siap', idPel: lama?.id || null, waLain: [...new Set([...daftarWa, ...semuaWa(lama)])].filter(x => x !== wa).join(', '), nama, wa, email, nik: nikAkhir, kota, instansi, profesi, spesialis, jk, usia, tanggal, jam, jenisKegiatan: defaultJenis || '', pkgMode, leadSource, metode, tagihan: amt, payAmount: amt, rekening: rekeningChat };
       });
     }
 
@@ -3832,7 +3890,7 @@
           <td class="val-col-pel"><input type="checkbox" data-ap-use="${i}" ${r.selected ? 'checked' : ''} style="width:auto;" /> <button type="button" class="btn-sm btn-del" data-ap-hapus="${i}" title="Hapus baris ini">✕</button></td>
           <td class="val-col-pel"><span class="preview-tag ${tagCls}">${tagLbl}</span></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="nama" data-i="${i}" value="${escapeHtml(r.nama)}" placeholder="Nama" /></td>
-          <td class="val-col-pel"><input class="mini-inp" data-ap-f="wa" data-i="${i}" value="${escapeHtml(r.wa)}" placeholder="628..." /></td>
+          <td class="val-col-pel"><input class="mini-inp" data-ap-f="wa" data-i="${i}" value="${escapeHtml([r.wa, r.waLain].filter(Boolean).join(', '))}" placeholder="628..., 628..." style="min-width:170px;" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="email" data-i="${i}" value="${escapeHtml(r.email)}" placeholder="email@..." /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="nik" data-i="${i}" value="${escapeHtml(String(r.nik ?? ''))}" style="min-width:150px;" /></td>
           <td class="val-col-pel"><input class="mini-inp" data-ap-f="jk" data-i="${i}" value="${escapeHtml(String(r.jk ?? ''))}" style="min-width:60px;" /></td>
@@ -3852,7 +3910,7 @@
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="tagihan" data-i="${i}" value="${formatRibuan(isFreePackageMode(r.pkgMode) ? 0 : r.tagihan) || '0'}" ${isFreePackageMode(r.pkgMode) ? 'disabled' : ''} /></td>
           <td class="val-col-pay num-cell"><input class="mini-inp num-cell" data-ap-f="payAmount" data-i="${i}" value="${formatRibuan(isFreePackageMode(r.pkgMode) ? 0 : r.payAmount) || '0'}" ${isFreePackageMode(r.pkgMode) ? 'disabled' : ''} /></td>
           <td><input class="mini-inp" data-ap-f="ket" data-i="${i}" value="${escapeHtml(r.ket || ketAuto(r))}" title="${escapeHtml(r.ket || ketAuto(r))}" style="min-width:320px;" /></td>
-          <td>${escapeHtml(r.notesText)}</td>
+          <td>${escapeHtml(r.notesText)}${r.idPel ? '' : kandidatNama(r.nama).slice(0, 3).map(k => ` <button type="button" class="btn-sm btn-edit" data-ap-pakai="${i}" data-pel="${k.p.id}">Pakai: ${escapeHtml(k.p.nama_lengkap_gelar)} (${escapeHtml(k.p.nomor_wa)})</button>`).join('')}</td>
         </tr>`;
       }).join('');
       tbody.querySelectorAll('[data-ap-hapus]').forEach(b => b.addEventListener('click', () => {
@@ -3863,14 +3921,15 @@
       tbody.querySelectorAll('[data-ap-use]').forEach(cb => cb.addEventListener('change', () => { autoValidatedRows[Number(cb.dataset.apUse)].selected = cb.checked; updateAutoSaveButtons(); }));
       tbody.querySelectorAll('[data-ap-f]').forEach(inp => inp.addEventListener('change', () => {
         const i = Number(inp.dataset.i), f = inp.dataset.apF, r = autoValidatedRows[i];
-        if (f === 'wa') r.wa = normalizeWa(inp.value);
+        if (f === 'wa') { const d = pecahWa(inp.value); r.wa = d[0] || ''; r.waLain = d.slice(1).join(', '); }
         else if (f === 'pkgMode') { r.pkgMode = inp.value; if (isFreePackageMode(r.pkgMode)) { r.tagihan = 0; r.payAmount = 0; } renderAutoPreviewTable(); updateAutoSaveButtons(); return; }
         else if (f === 'tagihan' || f === 'payAmount') { r[f] = isFreePackageMode(r.pkgMode) ? 0 : parseNum(inp.value); inp.value = formatRibuan(r[f]) || '0'; }
         else if (f === 'kota') { r.kota = normalizeCityFromListAuto(inp.value); inp.value = r.kota; }
         else if (f === 'profesi') { r.profesi = getProfesiOptions().find(x => x.toLocaleLowerCase('id') === inp.value.trim().toLocaleLowerCase('id')) || mapProfesiAuto(inp.value); if (!getProfesiOptions().includes(r.profesi)) r.profesi = ''; if (!getSpesialisOptions(r.profesi).length) r.spesialis = ''; }
         else if (f === 'spesialis') { r.spesialis = normalizeSpecialtyFromListAuto(inp.value, r.profesi, r.nama); inp.value = r.spesialis; }
         else r[f] = inp.value;
-        revalidateAutoRowsState(); if (f === 'profesi') renderAutoPreviewTable();
+        if (['nama', 'wa', 'email'].includes(f)) cocokkanUlang(r, f);
+        revalidateAutoRowsState();
       }));
       tbody.querySelectorAll('[data-ap-add-jenis]').forEach(b => b.addEventListener('click', () => { const v = addJenisKegiatanOption(prompt('Jenis kegiatan baru:')); if (v) { autoValidatedRows[Number(b.dataset.apAddJenis)].jenisKegiatan = v; renderAutoPreviewTable(); } }));
       tbody.querySelectorAll('[data-ap-ren-jenis]').forEach(b => b.addEventListener('click', () => { const r = autoValidatedRows[Number(b.dataset.apRenJenis)]; openOptionManager('jenis', nv => { if (nv) r.jenisKegiatan = nv; renderAutoPreviewTable(); }); }));
@@ -3882,10 +3941,11 @@
       tbody.querySelectorAll('[data-ap-man-spec]').forEach(b => b.addEventListener('click', () => openOptionManager('spesialis', () => renderAutoPreviewTable())));
       tbody.querySelectorAll('[data-ap-add-method]').forEach(b => b.addEventListener('click', () => { const v = addPaymentMethod(prompt('Metode pembayaran baru:')); if (v) { autoValidatedRows[Number(b.dataset.apAddMethod)].metode = v; renderAutoPreviewTable(); } }));
       tbody.querySelectorAll('[data-ap-ren-method]').forEach(b => b.addEventListener('click', () => { const r = autoValidatedRows[Number(b.dataset.apRenMethod)]; openOptionManager('method', nv => { if (nv) r.metode = nv; renderAutoPreviewTable(); }); }));
+      tbody.querySelectorAll('[data-ap-pakai]').forEach(b => b.addEventListener('click', () => { const p = pelangganList.find(x => String(x.id) === b.dataset.pel); if (p) { pakaiPelanggan(autoValidatedRows[Number(b.dataset.apPakai)], p); revalidateAutoRowsState(); } }));
       wrap.classList.remove('hidden'); legend.classList.remove('hidden'); updateAutoSaveButtons();
     }
     function terapkanNik(r) { const i = parseNikInfo(r.nik); if (i) { r.jk = i.jk; r.usia = i.usia; } }
-    document.getElementById('autoPreviewBody').addEventListener('change', e => { if (e.target.dataset.apF !== 'nik') return; const r = autoValidatedRows[Number(e.target.dataset.i)]; if (r) { r.nik = e.target.value; terapkanNik(r); renderAutoPreviewTable(); } });
+    document.getElementById('autoPreviewBody').addEventListener('change', e => { if (e.target.dataset.apF !== 'nik') return; const r = autoValidatedRows[Number(e.target.dataset.i)]; if (r) { r.nik = e.target.value; terapkanNik(r); cocokkanUlang(r, 'nik'); revalidateAutoRowsState(); } });
     function revalidateAutoRowsState() {
       autoValidatedRows.forEach(terapkanNik);
       const dupAct = document.getElementById('autoDupAction').value;
@@ -3977,9 +4037,10 @@
         d.tanggal = d.tanggal || d.waktu.split(' ')[0]; d.jam = d.jam || d.waktu.split(' ')[1] || '';
         d.label_profesi = d.label_profesi ? mapProfesiAuto(d.label_profesi.replace(/-/g, ' ')) : '';
         const tg = d.tanggal.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
-        const wa = d.nomor_wa ? normalizeWa(d.nomor_wa) : '', lama = cariPelangganAuto(wa, d.email_plataran, d.nama_lengkap_gelar);
+        const daftarWa = pecahWa(d.nomor_wa), lama = cariPelangganAuto(daftarWa[0] || '', d.email_plataran, d.nama_lengkap_gelar, d.nik);
+        const wa = lama && (!daftarWa[0] || semuaWa(lama).includes(daftarWa[0])) ? normalizeWa(lama.nomor_wa) : (daftarWa[0] || '');
         const uang = Number(d.nominal.replace(/[.,]\d{2}$/, '').replace(/\D/g, '')) || 0;
-        return { idx: i + 1, selected: true, status: 'ok', notesText: 'Siap', nama: d.nama_lengkap_gelar || lama?.nama_lengkap_gelar || '', wa: wa || (lama ? normalizeWa(lama.nomor_wa) : ''),
+        return { idx: i + 1, selected: true, status: 'ok', notesText: 'Siap', nama: d.nama_lengkap_gelar || lama?.nama_lengkap_gelar || '', wa, idPel: lama?.id || null, waLain: [...new Set([...daftarWa, ...semuaWa(lama)])].filter(x => x !== wa).join(', '),
           email: d.email_plataran || lama?.email_plataran || '', nik: d.nik || lama?.nik || '', jk: mapGenderAuto(d.jenis_kelamin) || lama?.jenis_kelamin || '', usia: parseInt(d.usia, 10) || lama?.usia || null,
           kota: d.kota_domisili || lama?.kota_domisili || '', instansi: d.asal_instansi || lama?.asal_instansi || '', profesi: d.label_profesi || lama?.label_profesi || 'Umum', spesialis: d.spesialis || lama?.spesialis || '',
           tanggal: tg ? `${tg[3]}-${tg[2].padStart(2, '0')}-${tg[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(d.tanggal) ? d.tanggal.slice(0, 10) : extractDateFromTextAuto(d.tanggal)),
@@ -4050,7 +4111,8 @@
       let firstTrxId = null, savedCount = 0;
       try {
         for (const r of rows) {
-          const existing = pelangganList.find(p => (r.wa && normalizeWa(p.nomor_wa) === r.wa) || (r.email && String(p.email_plataran || '').toLowerCase() === r.email.toLowerCase()));
+          const nikR = String(r.nik || '').replace(/\D/g, '');
+          const existing = pelangganList.find(p => p.id === r.idPel) || pelangganList.find(p => (r.wa && semuaWa(p).includes(r.wa)) || (r.email && String(p.email_plataran || '').toLowerCase() === r.email.toLowerCase()) || (nikR.length === 16 && p.nik === nikR));
           // Pelanggan lama tetap memakai nomor yang sudah tersimpan
           let waKey = existing?.nomor_wa || r.wa || `EMAIL:${String(r.email || '').toLowerCase()}`;
           const pPayload = { nomor_wa: waKey, nama_lengkap_gelar: r.nama, email_plataran: r.email || existing?.email_plataran || null, nik: r.nik || existing?.nik || null, kota_domisili: normalizeKotaDomisili(r.kota || existing?.kota_domisili || ''), asal_instansi: r.instansi || existing?.asal_instansi || '', label_profesi: r.profesi || existing?.label_profesi || 'Umum', jenis_kelamin: r.jk || existing?.jenis_kelamin || null, usia: r.usia ?? existing?.usia ?? null, dicatat_oleh: currentUserEmail };
@@ -4067,6 +4129,8 @@
             const d = new Date(Date.UTC(tahun, bulan - 1, hari));
             if (hari && d.getUTCMonth() === bulan - 1) pPayload.tanggal_lahir = d.toISOString().slice(0, 10);
           }
+          const lain = [...new Set([...semuaWa(existing), r.wa, ...pecahWa(r.waLain)].filter(Boolean))].filter(x => x !== normalizeWa(waKey));
+          if (lain.length) { if (await adaKolomWaLain()) pPayload.nomor_wa_lain = lain.join(', '); else showToast('warn', 'Nomor tambahan belum tersimpan. Jalankan SQL kolom nomor_wa_lain dulu.', 6000); }
           const { data: pel, error: cErr } = existing
             ? await db.from('pelanggan').update(pPayload).eq('id', existing.id).select('*').single()
             : await db.from('pelanggan').insert([pPayload]).select('*').single();
@@ -4135,7 +4199,7 @@
         else { clearDraftDirty(); document.getElementById('salesModal').classList.add('hidden'); modalStack = []; navigateTo('record_penjualan'); }
         return;
       }
-      const dupItems = items.filter(it => transaksiList.some(t => normalizeWa(t.nomor_wa) === wa && Number(t.webinar_id) === it.webId && (!editingSalesGroup || !editingSalesGroup.items.some(et => et.id === t.id))));
+      const dupItems = items.filter(it => transaksiList.some(t => normalizeWa(t.nomor_wa) === normalizeWa(waDb) && Number(t.webinar_id) === it.webId && (!editingSalesGroup || !editingSalesGroup.items.some(et => et.id === t.id))));
       if (dupItems.length) return showToast('error', 'Pelanggan ini sudah terdaftar pada kegiatan tersebut. Edit data yang sudah ada.', 5000);
       setSalesSavingState(true);
       try {
@@ -4440,7 +4504,7 @@
         const curKota = normalizeKotaDomisili(row?.kota_domisili || '');
         wrap.innerHTML = `
           <div><label>Nama Lengkap &amp; Gelar <span class="req">*</span></label><input id="gf_nama" value="${escapeHtml(row?.nama_lengkap_gelar || '')}" required /></div>
-          <div><label>No. WA <span class="req">*</span></label><input id="gf_wa" value="${escapeHtml(row?.nomor_wa || '')}" required /></div>
+          <div><label>No. WA <span class="req">*</span> (boleh lebih dari satu, pisahkan koma)</label><input id="gf_wa" value="${escapeHtml([row?.nomor_wa, row?.nomor_wa_lain].filter(Boolean).join(', '))}" placeholder="0812..., 0857..." required /></div>
           <div><label>NIK (16 Digit - Opsional)</label><input id="gf_nik" maxlength="16" value="${escapeHtml(row?.nik || '')}" /></div>
           <div><label>Jenis Kelamin</label><select id="gf_jk"><option value="">-- Pilih --</option><option value="L" ${row?.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki (L)</option><option value="P" ${row?.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan (P)</option></select></div>
           <div><label>Usia</label><input id="gf_usia" type="number" min="0" max="120" value="${escapeHtml(row?.usia ?? '')}" /></div>
@@ -4476,8 +4540,13 @@
         if (editingGenericTable === 'pelanggan') {
           const nikVal = document.getElementById('gf_nik').value.trim(), nikInfo = parseNikInfo(nikVal);
           const kotaNormalized = normalizeKotaDomisili(document.getElementById('gf_kota').value.trim());
-          const payload = { nama_lengkap_gelar: document.getElementById('gf_nama').value.trim(), nomor_wa: normalizeWa(document.getElementById('gf_wa').value), nik: nikVal || null, jenis_kelamin: document.getElementById('gf_jk').value || nikInfo?.jk || null, usia: document.getElementById('gf_usia').value !== '' ? Number(document.getElementById('gf_usia').value) : (nikInfo?.usia ?? null), email_plataran: document.getElementById('gf_email').value.trim() || null, kota_domisili: kotaNormalized || null, asal_instansi: document.getElementById('gf_inst').value.trim() || null, label_profesi: document.getElementById('gf_prof').value || 'Umum', dicatat_oleh: currentUserEmail };
+          const payload = { nama_lengkap_gelar: document.getElementById('gf_nama').value.trim(), nomor_wa: pecahWa(document.getElementById('gf_wa').value)[0] || normalizeWa(document.getElementById('gf_wa').value), nik: nikVal || null, jenis_kelamin: document.getElementById('gf_jk').value || nikInfo?.jk || null, usia: document.getElementById('gf_usia').value !== '' ? Number(document.getElementById('gf_usia').value) : (nikInfo?.usia ?? null), email_plataran: document.getElementById('gf_email').value.trim() || null, kota_domisili: kotaNormalized || null, asal_instansi: document.getElementById('gf_inst').value.trim() || null, label_profesi: document.getElementById('gf_prof').value || 'Umum', dicatat_oleh: currentUserEmail };
           const specVal = document.getElementById('gf_spec')?.value || '';
+          const lain = pecahWa(document.getElementById('gf_wa').value).slice(1);
+          const bentrok = pelangganList.find(p => p.id !== editingGenericRow?.id && semuaWa(p).some(x => x === payload.nomor_wa || lain.includes(x)));
+          if (bentrok) throw new Error(`Salah satu nomor sudah dipakai oleh ${bentrok.nama_lengkap_gelar}.`);
+          if (await adaKolomWaLain()) payload.nomor_wa_lain = lain.join(', ') || null;
+          else if (lain.length) throw new Error('Kolom nomor_wa_lain belum ada. Jalankan SQL: alter table pelanggan add column nomor_wa_lain text;');
           if (editingGenericRow?.id && editingGenericRow.updated_at) {
             const { data: kini } = await db.from('pelanggan').select('updated_at').eq('id', editingGenericRow.id).single();
             if (kini && kini.updated_at !== editingGenericRow.updated_at) { muatTerakhir = 0; throw new Error('Data ini baru saja diubah pengguna lain. Tutup form, lalu buka lagi.'); }
@@ -4512,7 +4581,7 @@
       const renderMenu = () => {
         const q = inputEl.value.replace(/\(.*$/, '').trim().toLowerCase(), angka = inputEl.value.replace(/\D/g, '');
         const cariWa = angka.length >= 3 ? (angka.startsWith('0') ? '62' + angka.slice(1) : angka) : '';
-        const matches = pelangganList.filter(p => !q && !cariWa ? true : (cariWa && normalizeWa(p.nomor_wa).includes(cariWa)) || (q && (String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || String(p.email_plataran || '').toLowerCase().includes(q)))).slice(0, 8);
+        const matches = pelangganList.filter(p => !q && !cariWa ? true : (cariWa && semuaWa(p).some(x => x.includes(cariWa))) || (q && (String(p.nama_lengkap_gelar || '').toLowerCase().includes(q) || String(p.email_plataran || '').toLowerCase().includes(q)))).slice(0, 8);
         currentItems = matches.map(p => ({ type: 'cust', cust: p }));
         if (allowAddNew && !matches.length) { const raw = inputEl.value.trim(), isNum = /^[+\d\s-]+$/.test(raw); currentItems.push({ type: 'add', wa: isNum ? normalizeWa(raw) : '', nama: isNum ? '' : raw }); }
         if (!currentItems.length) { menuEl.classList.add('hidden'); return; }
