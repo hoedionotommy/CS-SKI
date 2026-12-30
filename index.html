@@ -3158,7 +3158,7 @@
       const head = document.getElementById('dataHead'), body = document.getElementById('dataBody');
       const start = (pagerState.page - 1) * pagerState.size, rows = pagerState.items.slice(start, start + pagerState.size);
       if (!rows.length) { head.innerHTML = '<tr><th>Info</th></tr>'; body.innerHTML = '<tr><td style="text-align:center;color:var(--muted);">Kosong.</td></tr>'; document.getElementById('tablePager').innerHTML = ''; return; }
-      const actW = 110;
+      const actW = currentNav === 'pelanggan' ? 185 : 110;
       if (currentNav === 'pelanggan') {
         // Kolom Data Pelanggan dibatasi sampai Profesi sesuai permintaan.
         const fieldPelanggan = [
@@ -3180,7 +3180,7 @@
           keterangan: 240, created_at: 175, updated_at: 175, diubah_pada: 175
         };
         head.innerHTML = `<tr>${thNo()}<th style="width:${actW}px">Aksi<span class="col-resizer" data-resize-key="_aksi"></span></th>${fieldPelanggan.map(k => thFilter(labelField[k] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), k, lebarField[k] || 150)).join('')}</tr>`;
-        body.innerHTML = rows.map((p, i) => `<tr><td class="no-cell">${p._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm btn-del" data-p-del="${i}">Hapus</button></div></td>${fieldPelanggan.map(k => {
+        body.innerHTML = rows.map((p, i) => `<tr><td class="no-cell">${p._no_statis}</td><td><div class="row-actions"><button class="btn-sm btn-edit" data-riwayat="${p.id}">Riwayat</button><button class="btn-sm btn-edit" data-p-edit="${i}">Edit</button><button class="btn-sm btn-del" data-p-del="${i}">Hapus</button></div></td>${fieldPelanggan.map(k => {
           let v = p[k];
           if (k === 'nomor_wa') v = [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', ');
           if (k === 'kota_domisili') v = normalizeKotaDomisili(v);
@@ -5096,33 +5096,88 @@ function ringkasKegiatan(id) {
 (() => {
   const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
   document.body.insertAdjacentHTML('beforeend', `<div id="pesertaModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:96vw;width:96%;">
-    <div class="modal-header"><h3 id="psJudul"></h3><span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="primary btn-sm" id="psXls">Ekspor Excel</button><button type="button" class="primary btn-sm" id="psPdf">Ekspor PDF</button><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></span></div>
+    <div class="modal-header"><h3 id="psJudul"></h3><span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="secondary btn-sm" data-kelola-tipe>Kelola Type</button><button type="button" class="primary btn-sm" id="psXls">Ekspor Excel</button><button type="button" class="primary btn-sm" id="psPdf">Ekspor PDF</button><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></span></div>
     <p id="psRingkas" style="font-weight:700;"></p><div id="psIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
   let psId = null;
   const specPeserta = () => {
     const w = webinarMapById.get(psId), x = ringkasKegiatan(w.id);
     return { title: `Peserta ${w.nama_webinar}`, subtitle: `Total peserta: ${x.peserta}  |  Total baris: ${x.trx.length}`, numCols: ['Tagihan', 'Dibayar'], rows: x.trx.map((t, i) => {
       const c = pelangganMapByWa.get(normalizeWa(t.nomor_wa)) || {}, p = x.bayarList.filter(b => b.transaksi_id === t.id);
-      return { No: i + 1, 'No. Faktur': t.kode_transaksi || '', Nama: c.nama_lengkap_gelar || t.nomor_wa, WA: [t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '), Email: c.email_plataran || '', NIK: c.nik || '', 'L/P': c.jenis_kelamin || '', Usia: c.usia ?? '', Domisili: normalizeKotaDomisili(c.kota_domisili) || '', Instansi: c.asal_instansi || '', Profesi: c.label_profesi || '', Spesialis: c.spesialis || '',
+      return { No: i + 1, 'No. Faktur': t.kode_transaksi || '', Nama: c.nama_lengkap_gelar || t.nomor_wa, WA: [t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '), Email: c.email_plataran || '', NIK: c.nik || '', 'L/P': c.jenis_kelamin || '', Usia: c.usia ?? '', Domisili: normalizeKotaDomisili(c.kota_domisili) || '', Instansi: c.asal_instansi || '', Profesi: c.label_profesi || '', Spesialis: c.spesialis || '', ...(adalahWorkshop(w) ? { Type: t.tipe || '' } : {}),
         Tagihan: Number(t.total_tagihan || 0), Dibayar: p.reduce((a, b) => a + Number(b.nominal || 0), 0), 'Tanggal Bayar': p.map(b => formatDateId(b.tanggal_bayar)).join(', '), Ke: [...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', '), Accurate: p.length && p.every(b => b.sudah_accurate) ? 'Sudah' : '-' };
     }) };
   };
   const namaFile = () => `peserta_${sanitizeFileNamePart(webinarMapById.get(psId)?.nama_webinar)}`;
   $('psXls').addEventListener('click', () => exportStyledExcel(specPeserta(), namaFile()));
   $('psPdf').addEventListener('click', () => exportPdfClean(specPeserta(), namaFile()));
+  // ----- TYPE WORKSHOP & RIWAYAT PEMBELIAN -----
+  let daftarTipe = ['A', 'B', 'C'], riwayatId = null;
+  const adalahWorkshop = w => /workshop/i.test(`${w?.jenis_kegiatan || ''} ${w?.nama_webinar || ''}`);
+  const pilihanTipe = t => `<select data-tipe="${t.id}" style="min-width:90px;"><option value="">-</option>${[...new Set([...daftarTipe, t.tipe].filter(Boolean))].map(x => `<option value="${esc(x)}" ${t.tipe === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__baru">+ Tambah...</option></select>`;
+  async function muatTipe() {
+    const { data } = await db.from('pengaturan').select('nilai').eq('kunci', 'tipe_workshop').maybeSingle();
+    if (Array.isArray(data?.nilai)) daftarTipe = data.nilai;
+  }
+  async function simpanTipe(daftar) {
+    const { error } = await db.from('pengaturan').upsert({ kunci: 'tipe_workshop', nilai: daftar });
+    if (error) { showToast('error', 'Daftar type gagal disimpan: ' + error.message, 6000); return false; }
+    daftarTipe = daftar; return true;
+  }
+  function gambarUlang() {
+    if (!$('riwayatModal').classList.contains('hidden')) gambarRiwayat();
+    if (!$('pesertaModal').classList.contains('hidden')) document.querySelectorAll('#psIsi [data-tipe]').forEach(el => { const t = transaksiList.find(x => String(x.id) === el.dataset.tipe); if (t) el.outerHTML = pilihanTipe(t); });
+  }
+  document.body.insertAdjacentHTML('beforeend', `<div id="riwayatModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:96vw;width:900px;">
+    <div class="modal-header"><h3 id="rwJudul"></h3><span style="display:flex;gap:6px;"><button type="button" class="secondary btn-sm" data-kelola-tipe>Kelola Type</button><button type="button" class="secondary btn-sm" id="rwTutup">Tutup</button></span></div>
+    <p id="rwRingkas" style="font-weight:700;"></p><div id="rwIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
+  $('rwTutup').addEventListener('click', () => $('riwayatModal').classList.add('hidden'));
+  function gambarRiwayat() {
+    const c = pelangganList.find(p => String(p.id) === riwayatId); if (!c) return;
+    const wa = semuaWa(c), trx = transaksiList.filter(t => wa.includes(normalizeWa(t.nomor_wa))).sort((a, b) => String(b.tanggal_penjualan || '').localeCompare(String(a.tanggal_penjualan || '')));
+    const bayar = getActivePembayaranList(), aktif = trx.filter(t => t.status !== 'Batal');
+    $('rwJudul').textContent = `Riwayat Pembelian - ${c.nama_lengkap_gelar}`;
+    $('rwRingkas').textContent = `${aktif.length} kegiatan · Total Rp ${formatRibuan(aktif.reduce((a, t) => a + Number(t.total_tagihan || 0), 0)) || 0}`;
+    $('rwIsi').innerHTML = trx.length ? `<table class="grid-excel"><thead><tr><th>No</th><th>Tanggal</th><th>Kegiatan</th><th>Jenis</th><th>Type</th><th>Tagihan</th><th>Dibayar</th><th>Status</th></tr></thead><tbody>${trx.map((t, i) => { const w = webinarMapById.get(String(t.webinar_id)); return `<tr><td>${i + 1}</td><td>${esc(formatDateId(t.tanggal_penjualan))}</td><td>${esc(formatWebinarLabel(w))}</td><td>${esc(w?.jenis_kegiatan || '-')}</td><td>${adalahWorkshop(w) ? pilihanTipe(t) : '-'}</td><td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(bayar.filter(b => b.transaksi_id === t.id).reduce((a, b) => a + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(t.status || '-')}</td></tr>`; }).join('')}</tbody></table>` : '<p style="padding:16px;">Belum ada pembelian.</p>';
+  }
+  function bukaRiwayat(id) {
+    riwayatId = String(id); gambarRiwayat(); $('riwayatModal').classList.remove('hidden');
+    muatTipe().then(gambarUlang);
+  }
+  document.addEventListener('click', async e => {
+    if (!e.target.closest('[data-kelola-tipe]')) return;
+    await muatTipe();
+    const isi = prompt('Daftar type workshop (pisahkan dengan koma). Bisa ditambah, diubah, atau dihapus:', daftarTipe.join(', '));
+    if (isi === null) return;
+    const baru = [...new Set(isi.split(',').map(x => x.trim()).filter(Boolean))];
+    if (baru.length && await simpanTipe(baru)) gambarUlang();
+  });
+  document.addEventListener('change', async e => {
+    const el = e.target.closest?.('[data-tipe]'); if (!el) return;
+    const t = transaksiList.find(x => String(x.id) === el.dataset.tipe); if (!t) return;
+    let nilai = el.value;
+    if (nilai === '__baru') {
+      nilai = String(prompt('Nama type baru:') || '').trim();
+      if (!nilai || (!daftarTipe.includes(nilai) && !await simpanTipe([...daftarTipe, nilai]))) return gambarUlang();
+    }
+    const { error } = await db.from('transaksi').update({ tipe: nilai || null }).eq('id', t.id);
+    if (error) { showToast('error', 'Type gagal disimpan. Pastikan SQL kolom tipe sudah dijalankan. ' + error.message, 8000); return gambarUlang(); }
+    t.tipe = nilai || null; gambarUlang(); showToast('success', 'Type tersimpan.', 2000);
+  });
   $('psTutup').addEventListener('click', () => $('pesertaModal').classList.add('hidden'));
   const wrap = $('mainDataTable').closest('.table-wrap');
   wrap.insertAdjacentHTML('beforebegin', '<div id="pitaRekon" class="hidden" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-weight:700;"></div><label id="cekArsip" class="hidden" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><input type="checkbox" style="width:auto;">Tampilkan data kegiatan yang diarsip</label>');
   $('cekArsip').querySelector('input').addEventListener('change', e => { tampilArsip = e.target.checked; navigateTo(currentNav, true); });
   $('dataBody').addEventListener('click', e => {
-    const { wPeserta, wArsip } = e.target.dataset;
+    const { wPeserta, wArsip, riwayat } = e.target.dataset;
+    if (riwayat) bukaRiwayat(riwayat);
     if (wPeserta) {
       psId = wPeserta;
       const w = webinarMapById.get(wPeserta), x = ringkasKegiatan(w.id);
       $('psJudul').textContent = w.nama_webinar;
       $('psRingkas').textContent = `Total peserta: ${x.peserta} · Total pembayaran: Rp ${formatRibuan(x.bayar) || 0} · Sudah diinput Accurate: ${x.bayarList.filter(p => p.sudah_accurate).length} dari ${x.bayarList.length}`;
-      $('psIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>No</th><th>No. Faktur</th><th>Nama</th><th>WA</th><th>Email</th><th>NIK</th><th>L/P</th><th>Usia</th><th>Domisili</th><th>Instansi</th><th>Profesi</th><th>Spesialis</th><th>Tagihan</th><th>Dibayar</th><th>Tanggal bayar</th><th>Ke</th><th>Accurate</th></tr></thead><tbody>${x.trx.map((t, i) => { const p = x.bayarList.filter(b => b.transaksi_id === t.id); const c = pelangganMapByWa.get(normalizeWa(t.nomor_wa)) || {}; return `<tr><td>${i + 1}</td><td>${esc(t.kode_transaksi)}</td><td>${esc(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)}</td><td>${esc([t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '))}</td>${[c.email_plataran, c.nik, c.jenis_kelamin, c.usia, normalizeKotaDomisili(c.kota_domisili), c.asal_instansi, c.label_profesi, c.spesialis].map(v => `<td>${esc(v || '-')}</td>`).join('')}<td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(p.reduce((s, b) => s + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(p.map(b => formatDateId(b.tanggal_bayar)).join(', ') || '-')}</td><td>${esc([...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', ') || '-')}</td><td>${p.length && p.every(b => b.sudah_accurate) ? '✅' : '-'}</td></tr>`; }).join('')}</tbody></table>`;
+      $('psIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>No</th><th>No. Faktur</th><th>Nama</th><th>WA</th><th>Email</th><th>NIK</th><th>L/P</th><th>Usia</th><th>Domisili</th><th>Instansi</th><th>Profesi</th><th>Spesialis</th>${adalahWorkshop(w) ? '<th>Type</th>' : ''}<th>Tagihan</th><th>Dibayar</th><th>Tanggal bayar</th><th>Ke</th><th>Accurate</th></tr></thead><tbody>${x.trx.map((t, i) => { const p = x.bayarList.filter(b => b.transaksi_id === t.id); const c = pelangganMapByWa.get(normalizeWa(t.nomor_wa)) || {}; return `<tr><td>${i + 1}</td><td>${esc(t.kode_transaksi)}</td><td>${esc(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)}</td><td>${esc([t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '))}</td>${[c.email_plataran, c.nik, c.jenis_kelamin, c.usia, normalizeKotaDomisili(c.kota_domisili), c.asal_instansi, c.label_profesi, c.spesialis].map(v => `<td>${esc(v || '-')}</td>`).join('')}${adalahWorkshop(w) ? `<td>${pilihanTipe(t)}</td>` : ''}<td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(p.reduce((s, b) => s + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(p.map(b => formatDateId(b.tanggal_bayar)).join(', ') || '-')}</td><td>${esc([...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', ') || '-')}</td><td>${p.length && p.every(b => b.sudah_accurate) ? '✅' : '-'}</td></tr>`; }).join('')}</tbody></table>`;
       $('pesertaModal').classList.remove('hidden');
+      muatTipe().then(gambarUlang);
     }
     if (wArsip) sekaliSaja(async () => {
       const w = webinarMapById.get(wArsip), x = ringkasKegiatan(w.id), belum = x.bayarList.filter(p => !p.sudah_accurate).length;
