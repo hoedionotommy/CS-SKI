@@ -1483,7 +1483,8 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: (url, opt) => {
       const ubah = String(url).includes('/rest/v1/') && opt?.method && !['GET', 'HEAD'].includes(opt.method);
       const batas = String(url).includes('/rest/v1/') && !opt?.signal && AbortSignal.timeout ? { ...opt, signal: AbortSignal.timeout(20000) } : opt;
-      return fetch(url, batas).finally(() => { if (ubah) { muatTerakhir = 0; tulisTerakhir = Date.now(); tandaiKotor(String(url).split('/rest/v1/')[1].split('?')[0]); } });
+      const kirim = String(url).includes('/rest/v1/') && window.latihanAktif?.() ? window.latihanFetch(url, batas) : fetch(url, batas);
+      return kirim.finally(() => { if (ubah) { muatTerakhir = 0; tulisTerakhir = Date.now(); tandaiKotor(String(url).split('/rest/v1/')[1].split('?')[0]); } });
     } } });
 
     function loadScriptFallback(urls) {
@@ -1851,6 +1852,7 @@
       const jadwalkan = () => { clearTimeout(jedaUbah); jedaUbah = setTimeout(() => tampilkan().catch(e => console.error(e)), 3000); };
       kanal = db.channel('perubahan-data').on('postgres_changes', { event: '*', schema: 'public' }, p => {
         if (!TABEL.includes(p.table)) return;
+        if (window.latihanAktif?.()) return;
         terapkanBaris(p); if (Date.now() - tulisTerakhir > 3000) jadwalkan();
       }).subscribe(status => { if (status !== 'SUBSCRIBED') return; if (tersambungSebelumnya) { TABEL.forEach(t => kotor.add(t)); jadwalkan(); } tersambungSebelumnya = true; });
       // cadangan: samakan ulang semua data tiap 5 menit
@@ -2340,6 +2342,8 @@
       return data;
     }
     async function ambilSemua(tabel) {
+      // Mode latihan: perubahan hanya ada di memori, jadi jangan ditimpa data server
+      if (window.latihanAktif?.() && cacheData[tabel]) return { data: cacheData[tabel].slice() };
       if (cacheData[tabel] && !kotor.has(tabel)) return { data: cacheData[tabel].slice() };
       kotor.delete(tabel); sedangAmbil.add(tabel);
       try { cacheData[tabel] = await sinkronTabel(tabel); return { data: cacheData[tabel].slice() }; }
@@ -5212,7 +5216,7 @@
   let kanal = null;
   setInterval(() => {
     $('impBtn')?.closest('.aksi-menu')?.parentElement.classList.toggle('hidden', currentNav === 'dp_penjualan');
-    if (booted && !kanal) {
+    if (booted && !kanal && !window.sedangTamu?.()) {
       kanal = db.channel('online', { config: { presence: { key: currentUserEmail } } });
       kanal.on('presence', { event: 'sync' }, () => {
         $('onlineList').innerHTML = '🟢 Online: <b>' +
@@ -5365,6 +5369,151 @@ function ringkasKegiatan(id) {
     pita.textContent = `🔔 ${n} kegiatan sudah selesai. Rekon di Accurate, lalu arsipkan di menu Kegiatan.`;
     pita.classList.toggle('hidden', !n || currentNav === 'dashboard');
   }, 1000);
+})();
+</script>
+<script>
+// ===== MODE LATIHAN: akun dengan email berawalan "trial" =====
+// Data dibaca seperti biasa, tetapi semua tambah/ubah/hapus hanya disimpan di memori halaman ini.
+(() => {
+  window.latihanAktif = () => /^trial/i.test(currentUserEmail || '');
+  let nomor = 900000000, faktur = 0;
+  const setelan = {};
+  const jawab = (data, status = 200) => new Response(data === null ? null : JSON.stringify(data), { status: data === null ? 204 : status, headers: { 'Content-Type': 'application/json' } });
+  const tolak = pesan => jawab({ message: 'Mode latihan: ' + pesan }, 400);
+  const tabel = async t => { if (!cacheData[t]) await ambilSemua(t); return cacheData[t]; };
+  const baru = x => ({ ...x, id: x.id || ++nomor, created_at: new Date().toISOString(), diubah_pada: new Date().toISOString() });
+  const cocok = params => {
+    const syarat = [];
+    for (const [k, v] of params) {
+      if (['select', 'columns', 'on_conflict', 'order'].includes(k)) continue;
+      if (v.startsWith('eq.')) syarat.push(r => String(r[k]) === v.slice(3));
+      else if (v.startsWith('in.(')) { const set = new Set(v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, ''))); syarat.push(r => set.has(String(r[k]))); }
+      else if (v === 'not.is.true') syarat.push(r => r[k] !== true);
+      else return null;
+    }
+    return syarat.length ? r => syarat.every(f => f(r)) : null;
+  };
+  // Pengganti hitungan otomatis database (perkiraan): status tagihan dan saldo DP
+  async function hitung(ubahan) {
+    const trx = await tabel('transaksi'), bayar = await tabel('pembayaran'), dp = await tabel('dp_pelanggan'), refund = await tabel('refund_penjualan');
+    const aktif = bayar.filter(p => String(p.status || 'Aktif') !== 'Batal');
+    const idTrx = new Set(), idDp = new Set();
+    ubahan.forEach(([t, r]) => {
+      if (t === 'transaksi') idTrx.add(Number(r.id));
+      if (r.transaksi_id) idTrx.add(Number(r.transaksi_id));
+      if (t === 'dp_pelanggan') idDp.add(Number(r.id));
+      for (const m of String(r.keterangan || '').matchAll(/\[DP_ID:(\d+)\]/g)) idDp.add(Number(m[1]));
+    });
+    trx.filter(t => idTrx.has(Number(t.id)) && String(t.status) !== 'Batal').forEach(t => {
+      const lunas = aktif.filter(p => Number(p.transaksi_id) === Number(t.id)).reduce((a, p) => a + Number(p.nominal || 0), 0), tagihan = Number(t.total_tagihan || 0);
+      t.terbayar = lunas; t.sisa = Math.max(0, tagihan - lunas);
+      if (tagihan > 0) t.status = lunas >= tagihan ? 'Lunas' : 'Belum Lunas';
+    });
+    dp.filter(d => idDp.has(Number(d.id))).forEach(d => {
+      const tag = `[DP_ID:${d.id}]`;
+      const pakai = aktif.filter(p => String(p.keterangan || '').includes(tag)).reduce((a, p) => a + extractDpUsedAmount(p), 0);
+      const kembali = refund.filter(r => String(r.keterangan || '').includes(tag)).reduce((a, r) => a + Number(r.nominal || 0), 0);
+      d.sisa_saldo = Math.max(0, Number(d.nominal || 0) - pakai - kembali);
+    });
+  }
+  async function simpanPenjualan({ p_items = [], p_hapus = [], p_bayar = null }) {
+    const trx = await tabel('transaksi'), bayar = await tabel('pembayaran'), ubahan = [];
+    for (const id of p_hapus || []) { const i = trx.findIndex(t => Number(t.id) === Number(id)); if (i >= 0) trx.splice(i, 1); }
+    const ids = p_items.map(item => {
+      const { versi, id, ...isi } = item;
+      let baris = id && trx.find(t => Number(t.id) === Number(id));
+      if (baris) Object.assign(baris, isi); else trx.unshift(baris = baru(isi));
+      ubahan.push(['transaksi', baris]);
+      return baris.id;
+    });
+    if (p_bayar) { const b = baru({ ...p_bayar, transaksi_id: ids[0] }); bayar.unshift(b); ubahan.push(['pembayaran', b]); }
+    await hitung(ubahan);
+    return jawab(ids);
+  }
+  // Tidak ada satu pun permintaan tulis yang diteruskan ke server
+  window.latihanFetch = async (url, opt = {}) => {
+    const u = new URL(url), jalur = u.pathname.split('/rest/v1/')[1], metode = String(opt.method || 'GET').toUpperCase();
+    const satu = String(new Headers(opt.headers).get('accept') || '').includes('pgrst.object');
+    if (metode === 'GET' || metode === 'HEAD') {
+      // Tamu tidak pernah membaca server: semua dari data contoh di memori
+      if (tamu) {
+        if (jalur === 'pengaturan') { const k = String(u.searchParams.get('kunci') || '').replace('eq.', ''), ada = k in setelan ? { nilai: setelan[k] } : null; return jawab(satu ? ada || { nilai: null } : ada ? [ada] : []); }
+        return jawab(satu ? {} : cacheData[jalur] || []);
+      }
+      const kunci = jalur === 'pengaturan' ? String(u.searchParams.get('kunci') || '').replace('eq.', '') : '';
+      if (kunci in setelan) return jawab(satu ? { nilai: setelan[kunci] } : [{ nilai: setelan[kunci] }]);
+      return fetch(url, opt);
+    }
+    const isi = opt.body ? JSON.parse(opt.body) : {};
+    if (jalur === 'rpc/info_pemakaian') return tamu ? tolak('tidak tersedia untuk tamu.') : fetch(url, opt);
+    if (jalur === 'rpc/nomor_faktur_baru') return jawab('TRIAL-' + String(++faktur).padStart(4, '0'));
+    if (jalur === 'rpc/simpan_penjualan') return simpanPenjualan(isi);
+    if (jalur.startsWith('rpc/')) return tolak('fungsi ini tidak tersedia.');
+    if (jalur === 'pengaturan') { [].concat(isi).forEach(x => { setelan[x.kunci] = x.nilai; }); return jawab(null); }
+    if (!TABEL.includes(jalur)) return tolak('tabel ini tidak bisa diubah.');
+    const data = await tabel(jalur);
+    let hasil;
+    if (metode === 'POST') { hasil = [].concat(isi).map(x => baru(jalur === 'kegiatan' ? { diarsip: false, ...x } : x)); data.unshift(...hasil); }
+    else {
+      const f = cocok(u.searchParams);
+      if (!f) return tolak('perintah tidak dikenali.');
+      hasil = data.filter(f);
+      if (metode === 'DELETE') cacheData[jalur] = data.filter(r => !f(r));
+      else hasil.forEach(r => Object.assign(r, isi, { diubah_pada: new Date().toISOString() }));
+    }
+    await hitung(hasil.map(r => [jalur, r]));
+    if (!u.searchParams.has('select')) return jawab(null);
+    return jawab(satu ? hasil[0] : hasil, metode === 'POST' ? 201 : 200);
+  };
+  // ----- LOGIN TAMU: tanpa email dan kata sandi, hanya data contoh -----
+  let tamu = false;
+  function dataContoh() {
+    const hari = todayJakarta(), dicatat_oleh = 'trial@tamu';
+    const isi = (daftar) => daftar.map(x => ({ created_at: new Date().toISOString(), diubah_pada: new Date().toISOString(), dicatat_oleh, ...x }));
+    const orang = ['dr. Contoh Satu', 'dr. Contoh Dua', 'drg. Contoh Tiga'].map((n, i) => ({ id: i + 1, nomor_wa: '62800000000' + (i + 1), nama_lengkap_gelar: n, label_profesi: 'Dokter Umum', kota_domisili: 'Malang' }));
+    return {
+      pelanggan: isi(orang),
+      kegiatan: isi([
+        { id: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Workshop Contoh USG', jenis_kegiatan: 'Workshop', tanggal_mulai: hari, diarsip: false },
+        { id: 2, brand: 'Dokter Dentist (DD)', nama_webinar: 'Webinar Contoh Gigi', jenis_kegiatan: 'Webinar', tanggal_mulai: hari, diarsip: false }
+      ]),
+      transaksi: isi([1, 2].map(i => ({ id: i, kode_transaksi: 'TRIAL-C00' + i, nomor_wa: orang[i - 1].nomor_wa, webinar_id: i, tanggal_penjualan: hari, lead_source: 'Organik Konten', total_tagihan: 500000, terbayar: i === 1 ? 500000 : 0, sisa: i === 1 ? 0 : 500000, status: i === 1 ? 'Lunas' : 'Belum Lunas', tipe: i === 1 ? 'A' : null, keterangan: '[PKG:dapat_skp]' }))),
+      pembayaran: isi([{ id: 1, transaksi_id: 1, nomor_wa: orang[0].nomor_wa, tanggal_bayar: hari, jam_bayar: '09:00', nominal: 500000, nominal_dp: 0, metode_pembayaran: 'Transfer BCA', rekening_tujuan: 'Mandiri', jenis: 'Pelunasan', keterangan: '' }]),
+      dp_pelanggan: [], refund_penjualan: []
+    };
+  }
+  // Pengaturan pilihan yang diubah tamu tidak disimpan di perangkat
+  function tahanSimpananLokal() {
+    const asli = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem }, sementara = new Map();
+    Storage.prototype.getItem = function (k) { if (this !== localStorage) return asli.get.call(this, k); return sementara.has(k) ? sementara.get(k) : asli.get.call(this, k); };
+    Storage.prototype.setItem = function (k, v) { if (this !== localStorage) return asli.set.call(this, k, v); sementara.set(k, String(v)); };
+    Storage.prototype.removeItem = function (k) { if (this !== localStorage) return asli.del.call(this, k); sementara.set(k, null); };
+  }
+  async function masukTamu() {
+    if (booted) return;
+    tamu = true; tahanSimpananLokal();
+    currentUserEmail = 'trial@tamu'; currentFilterUserId = 'tamu';
+    Object.assign(cacheData, dataContoh());
+    document.getElementById('userEmailPill').textContent = 'Tamu';
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    booted = true; simpanAktif(); resetIdleTimer();
+    muatTerakhir = Date.now();
+    terapkanData(TABEL.map(t => cacheData[t].slice()));
+    await navigateTo('dashboard');
+  }
+  document.getElementById('loginForm').insertAdjacentHTML('afterend', '<button type="button" id="tamuBtn" class="secondary" style="width:100%;padding:10px;margin-top:10px;">Masuk sebagai Tamu (latihan)</button>');
+  document.getElementById('tamuBtn').addEventListener('click', () => masukTamu().catch(e => { console.error(e); showToast('error', 'Mode tamu gagal dibuka: ' + e.message, 5000); }));
+  window.sedangTamu = () => tamu;
+
+  // Tanda di layar; keluar dari akun latihan memuat ulang halaman agar data latihan terbuang
+  document.body.insertAdjacentHTML('beforeend', '<div id="pitaLatihan" class="hidden" style="position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:200;background:#b45309;color:#fff;border-radius:999px;padding:6px 16px;font-weight:700;font-size:12.5px;pointer-events:none;white-space:nowrap;">MODE LATIHAN: data tidak disimpan</div>');
+  let pernah = false;
+  setInterval(() => {
+    const aktif = booted && window.latihanAktif();
+    document.getElementById('pitaLatihan').classList.toggle('hidden', !aktif);
+    if (aktif) pernah = true; else if (pernah && !booted) location.reload();
+  }, 500);
 })();
 </script>
 </body>
