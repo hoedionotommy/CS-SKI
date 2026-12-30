@@ -1950,7 +1950,7 @@
       // Muat ulang agar pencarian/filter pengguna sebelumnya tidak tertinggal di layar
       if (pernahMasuk) { try { sessionStorage.setItem('sk_pesan', pesan); } catch (e) {} location.reload(); }
     }
-    function cekIdle() { if (booted && sudahKedaluwarsa()) keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.'); }
+    function cekIdle() { if (booted && !window.sedangTamu?.() && sudahKedaluwarsa()) keluarAplikasi('Sesi berakhir karena tidak dipakai selama 30 menit. Silakan login lagi.'); }
     function resetIdleTimer() {
       if (!booted) return;
       if (sudahKedaluwarsa()) return cekIdle();
@@ -2196,6 +2196,7 @@
     // PERBAIKAN: callback tidak boleh menunggu query Supabase (bisa membuat login macet).
     let isRecovery = window.location.hash.includes('type=recovery');
     db.auth.onAuthStateChange((event, session) => {
+      if (window.sedangTamu?.()) return;
       if (event === 'PASSWORD_RECOVERY') {
         isRecovery = true;
         clearIdleTimer();
@@ -5431,7 +5432,7 @@ function ringkasKegiatan(id) {
     return jawab(ids);
   }
   // Tidak ada satu pun permintaan tulis yang diteruskan ke server
-  window.latihanFetch = async (url, opt = {}) => {
+  const layani = async (url, opt = {}) => {
     const u = new URL(url), jalur = u.pathname.split('/rest/v1/')[1], metode = String(opt.method || 'GET').toUpperCase();
     const satu = String(new Headers(opt.headers).get('accept') || '').includes('pgrst.object');
     if (metode === 'GET' || metode === 'HEAD') {
@@ -5465,6 +5466,7 @@ function ringkasKegiatan(id) {
     if (!u.searchParams.has('select')) return jawab(null);
     return jawab(satu ? hasil[0] : hasil, metode === 'POST' ? 201 : 200);
   };
+  window.latihanFetch = async (url, opt) => { const r = await layani(url, opt); if (!['GET', 'HEAD'].includes(String(opt?.method || 'GET').toUpperCase())) simpanTamu(); return r; };
   // ----- LOGIN TAMU: tanpa email dan kata sandi, hanya data contoh -----
   let tamu = false;
   function dataContoh() {
@@ -5501,28 +5503,56 @@ function ringkasKegiatan(id) {
     return { pelanggan: isi(orang), kegiatan: isi(kegiatan), transaksi: isi(transaksi), pembayaran: isi(pembayaran), dp_pelanggan: isi(dp), refund_penjualan: isi(refund) };
   }
   // Pengaturan pilihan yang diubah tamu tidak disimpan di perangkat
+  const KUNCI_TAMU = 'sk_tamu', sementara = new Map();
+  let keluar = false;
+  // sessionStorage: bertahan saat halaman dimuat ulang, hilang saat logout atau tab ditutup
+  function simpanTamu() {
+    if (!tamu || keluar) return;
+    try { sessionStorage.setItem(KUNCI_TAMU, JSON.stringify({ data: cacheData, setelan, nomor, faktur, lokal: [...sementara] })); }
+    catch (e) { console.warn('Data tamu tidak muat disimpan:', e.message); }
+  }
   function tahanSimpananLokal() {
-    const asli = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem }, sementara = new Map();
+    const asli = { get: Storage.prototype.getItem, set: Storage.prototype.setItem, del: Storage.prototype.removeItem };
     Storage.prototype.getItem = function (k) { if (this !== localStorage) return asli.get.call(this, k); return sementara.has(k) ? sementara.get(k) : asli.get.call(this, k); };
     Storage.prototype.setItem = function (k, v) { if (this !== localStorage) return asli.set.call(this, k, v); sementara.set(k, String(v)); };
     Storage.prototype.removeItem = function (k) { if (this !== localStorage) return asli.del.call(this, k); sementara.set(k, null); };
   }
-  async function masukTamu() {
+  async function masukTamu(lama = null) {
     if (booted) return;
     tamu = true; tahanSimpananLokal();
     currentUserEmail = 'trial@tamu'; currentFilterUserId = 'tamu';
-    Object.assign(cacheData, dataContoh());
+    if (lama) { Object.assign(setelan, lama.setelan); nomor = lama.nomor; faktur = lama.faktur; lama.lokal.forEach(([k, v]) => sementara.set(k, v)); }
+    Object.assign(cacheData, lama ? lama.data : dataContoh());
     document.getElementById('userEmailPill').textContent = 'Tamu';
     document.getElementById('loginView').classList.add('hidden');
     document.getElementById('appView').classList.remove('hidden');
     booted = true; simpanAktif(); resetIdleTimer();
     muatTerakhir = Date.now();
     terapkanData(TABEL.map(t => cacheData[t].slice()));
-    await navigateTo('dashboard');
+    simpanTamu();
+    let menu = ''; try { menu = sessionStorage.getItem('sk_nav') || ''; } catch (e) {}
+    await navigateTo(menu || 'dashboard');
   }
   document.getElementById('loginForm').insertAdjacentHTML('afterend', '<button type="button" id="tamuBtn" class="secondary" style="width:100%;padding:10px;margin-top:10px;">Masuk sebagai Tamu (latihan)</button>');
   document.getElementById('tamuBtn').addEventListener('click', () => masukTamu().catch(e => { console.error(e); showToast('error', 'Mode tamu gagal dibuka: ' + e.message, 5000); }));
   window.sedangTamu = () => tamu;
+  window.addEventListener('beforeunload', e => { if (!keluar && booted && window.latihanAktif()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('pagehide', simpanTamu);
+  document.addEventListener('click', async e => {
+    if (!e.target.closest?.('#logoutBtn') || !window.latihanAktif()) return;
+    e.stopPropagation(); e.preventDefault();
+    if (!await askConfirm('Keluar dari Mode Latihan', 'Semua data yang Anda input selama latihan akan hilang. Lanjutkan logout?', 'Ya, Logout')) return;
+    keluar = true;
+    try { sessionStorage.removeItem(KUNCI_TAMU); } catch (err) {}
+    keluarAplikasi();
+  }, true);
+  (async () => {
+    let lama = null; try { lama = JSON.parse(sessionStorage.getItem(KUNCI_TAMU) || 'null'); } catch (e) {}
+    if (!lama) return;
+    const { data } = await db.auth.getSession();
+    if (data?.session) return sessionStorage.removeItem(KUNCI_TAMU);
+    await masukTamu(lama);
+  })().catch(e => console.error(e));
 
   // Tanda di layar; keluar dari akun latihan memuat ulang halaman agar data latihan terbuang
   document.body.insertAdjacentHTML('beforeend', '<div id="pitaLatihan" class="hidden" style="position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:200;background:#b45309;color:#fff;border-radius:999px;padding:6px 16px;font-weight:700;font-size:12.5px;pointer-events:none;white-space:nowrap;">MODE LATIHAN: data tidak disimpan</div>');
