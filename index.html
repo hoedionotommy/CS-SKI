@@ -3463,7 +3463,7 @@
         const ExcelJS = await ensureExcelJsLoaded(), wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data'), cols = Object.keys(spec.rows[0]);
         const start = document.getElementById('expStartDate').value || '-', end = document.getElementById('expEndDate').value || '-';
         ws.mergeCells(1, 1, 1, cols.length); const tCell = ws.getCell(1, 1); tCell.value = `PT. SONO KLUB INDONESIA — ${spec.title.toUpperCase()}`; tCell.font = { bold: true, size: 14, color: { argb: 'FF1F3F8F' } }; tCell.alignment = { horizontal: 'right', vertical: 'middle' }; ws.getRow(1).height = 58;
-        ws.mergeCells(2, 1, 2, cols.length); const sCell = ws.getCell(2, 1); sCell.value = `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`; sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } }; sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } }; ws.getRow(2).height = 20;
+        ws.mergeCells(2, 1, 2, cols.length); const sCell = ws.getCell(2, 1); sCell.value = spec.subtitle || `Rentang Tanggal: ${start} s/d ${end}  |  Total Data: ${spec.rows.length}`; sCell.font = { italic: true, size: 10, color: { argb: 'FF334155' } }; sCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } }; ws.getRow(2).height = 20;
         const hdrRow = ws.getRow(4); cols.forEach((c, idx) => { const cell = hdrRow.getCell(idx + 1); cell.value = c; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; cell.alignment = { vertical: 'middle', horizontal: spec.numCols.includes(c) ? 'right' : (c === 'No' ? 'center' : 'left') }; });
         spec.rows.forEach((r, rIdx) => { const row = ws.getRow(5 + rIdx), zebra = rIdx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF'; cols.forEach((c, cIdx) => { const cell = row.getCell(cIdx + 1); cell.value = r[c] ?? ''; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } }; if (spec.numCols.includes(c)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c === 'No') cell.alignment = { horizontal: 'center', vertical: 'middle' }; }); });
         if (spec.numCols.length) { const totRow = ws.getRow(5 + spec.rows.length); cols.forEach((c, cIdx) => { const cell = totRow.getCell(cIdx + 1); if (cIdx === 0) cell.value = 'TOTAL'; else if (spec.numCols.includes(c)) { cell.value = spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0); cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; } cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } }; }); }
@@ -3473,7 +3473,7 @@
         const a = document.createElement('a'); a.href = url; a.download = `${fileName}.xlsx`; a.click(); URL.revokeObjectURL(url);
       } catch (err) { const XLSX = await ensureXlsxLoaded(), wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(spec.rows); XLSX.utils.book_append_sheet(wb, ws, 'Data'); XLSX.writeFile(wb, `${fileName}.xlsx`); }
     }
-    function exportPdfClean(spec, fileName) { if (!spec.rows.length) return showToast('warn', 'Tidak ada data.', 3000); const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape' }), cols = Object.keys(spec.rows[0]); const body = spec.rows.map(r => cols.map(c => spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : String(r[c] ?? ''))); if (spec.numCols.length) body.push(cols.map((c, idx) => idx === 0 ? 'TOTAL' : (spec.numCols.includes(c) ? (formatRibuan(spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0)) || '0') : ''))); const colStyles = {}; cols.forEach((c, idx) => { if (spec.numCols.includes(c)) colStyles[idx] = { halign: 'right' }; if (c === 'No') colStyles[idx] = { halign: 'center' }; }); doc.autoTable({ head: [cols], body, startY: 22, styles: { fontSize: 8.5 }, headStyles: { fillColor: [5, 150, 105] }, columnStyles: colStyles }); doc.save(`${fileName}.pdf`); }
+    function exportPdfClean(spec, fileName) { if (!spec.rows.length) return showToast('warn', 'Tidak ada data.', 3000); const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape' }), cols = Object.keys(spec.rows[0]); const body = spec.rows.map(r => cols.map(c => spec.numCols.includes(c) ? (formatRibuan(r[c]) || '0') : String(r[c] ?? ''))); if (spec.numCols.length) body.push(cols.map((c, idx) => idx === 0 ? 'TOTAL' : (spec.numCols.includes(c) ? (formatRibuan(spec.rows.reduce((a, r) => a + Number(r[c] || 0), 0)) || '0') : ''))); const colStyles = {}; cols.forEach((c, idx) => { if (spec.numCols.includes(c)) colStyles[idx] = { halign: 'right' }; if (c === 'No') colStyles[idx] = { halign: 'center' }; }); doc.setFontSize(12); doc.text(`PT. SONO KLUB INDONESIA - ${spec.title}`, 14, 12); if (spec.subtitle) { doc.setFontSize(9); doc.text(spec.subtitle, 14, 18); } doc.autoTable({ head: [cols], body, startY: 22, margin: { left: 8, right: 8 }, styles: { fontSize: cols.length > 12 ? 6 : 8.5, overflow: 'linebreak' }, headStyles: { fillColor: [5, 150, 105] }, columnStyles: colStyles }); doc.save(`${fileName}.pdf`); }
     document.getElementById('tplXlsBtn').onclick = unduhTemplate;
     document.getElementById('expXlsBtn').onclick = () => exportStyledExcel(getExportSpec(), `ekspor_${currentNav}`);
     document.getElementById('expPdfBtn').onclick = () => exportPdfClean(getExportSpec(), `ekspor_${currentNav}`);
@@ -5096,8 +5096,20 @@ function ringkasKegiatan(id) {
 (() => {
   const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
   document.body.insertAdjacentHTML('beforeend', `<div id="pesertaModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:96vw;width:96%;">
-    <div class="modal-header"><h3 id="psJudul"></h3><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></div>
+    <div class="modal-header"><h3 id="psJudul"></h3><span style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="primary btn-sm" id="psXls">Ekspor Excel</button><button type="button" class="primary btn-sm" id="psPdf">Ekspor PDF</button><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></span></div>
     <p id="psRingkas" style="font-weight:700;"></p><div id="psIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
+  let psId = null;
+  const specPeserta = () => {
+    const w = webinarMapById.get(psId), x = ringkasKegiatan(w.id);
+    return { title: `Peserta ${w.nama_webinar}`, subtitle: `Total peserta: ${x.peserta}  |  Total baris: ${x.trx.length}`, numCols: ['Tagihan', 'Dibayar'], rows: x.trx.map((t, i) => {
+      const c = pelangganMapByWa.get(normalizeWa(t.nomor_wa)) || {}, p = x.bayarList.filter(b => b.transaksi_id === t.id);
+      return { No: i + 1, 'No. Faktur': t.kode_transaksi || '', Nama: c.nama_lengkap_gelar || t.nomor_wa, WA: [t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '), Email: c.email_plataran || '', NIK: c.nik || '', 'L/P': c.jenis_kelamin || '', Usia: c.usia ?? '', Domisili: normalizeKotaDomisili(c.kota_domisili) || '', Instansi: c.asal_instansi || '', Profesi: c.label_profesi || '', Spesialis: c.spesialis || '',
+        Tagihan: Number(t.total_tagihan || 0), Dibayar: p.reduce((a, b) => a + Number(b.nominal || 0), 0), 'Tanggal Bayar': p.map(b => formatDateId(b.tanggal_bayar)).join(', '), Ke: [...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', '), Accurate: p.length && p.every(b => b.sudah_accurate) ? 'Sudah' : '-' };
+    }) };
+  };
+  const namaFile = () => `peserta_${sanitizeFileNamePart(webinarMapById.get(psId)?.nama_webinar)}`;
+  $('psXls').addEventListener('click', () => exportStyledExcel(specPeserta(), namaFile()));
+  $('psPdf').addEventListener('click', () => exportPdfClean(specPeserta(), namaFile()));
   $('psTutup').addEventListener('click', () => $('pesertaModal').classList.add('hidden'));
   const wrap = $('mainDataTable').closest('.table-wrap');
   wrap.insertAdjacentHTML('beforebegin', '<div id="pitaRekon" class="hidden" style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-weight:700;"></div><label id="cekArsip" class="hidden" style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><input type="checkbox" style="width:auto;">Tampilkan data kegiatan yang diarsip</label>');
@@ -5105,6 +5117,7 @@ function ringkasKegiatan(id) {
   $('dataBody').addEventListener('click', e => {
     const { wPeserta, wArsip } = e.target.dataset;
     if (wPeserta) {
+      psId = wPeserta;
       const w = webinarMapById.get(wPeserta), x = ringkasKegiatan(w.id);
       $('psJudul').textContent = w.nama_webinar;
       $('psRingkas').textContent = `Total peserta: ${x.peserta} · Total pembayaran: Rp ${formatRibuan(x.bayar) || 0} · Sudah diinput Accurate: ${x.bayarList.filter(p => p.sudah_accurate).length} dari ${x.bayarList.length}`;
