@@ -272,8 +272,9 @@
     input[readonly] { background: #f1f5f9; color: #475569; cursor: not-allowed; }
     .multi-web-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 14px; }
     .multi-web-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .multi-web-row.pakai-tipe { grid-template-columns: minmax(220px, 1.8fr) minmax(110px, .6fr) minmax(140px, 1fr) auto; }
     .multi-web-row { display: grid; grid-template-columns: minmax(220px, 1.8fr) minmax(140px, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
-    @media (max-width: 640px) { .multi-web-row { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .multi-web-row, .multi-web-row.pakai-tipe { grid-template-columns: 1fr; } }
     .summary-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 14px; }
     .summary-bar div span { display: block; font-size: 11.5px; color: var(--muted); }
     .summary-bar div b { font-size: 15px; }
@@ -1243,7 +1244,7 @@
                 <tr class="val-group-hdr">
                   <th colspan="3" class="val-grp-meta">Kontrol</th>
                   <th colspan="10" class="val-grp-pel">Pelanggan</th>
-                  <th colspan="6" class="val-grp-trx">Transaksi</th>
+                  <th colspan="6" id="apGrupTrx" class="val-grp-trx">Transaksi</th>
                   <th colspan="4" class="val-grp-pay">Pembayaran</th>
                   <th colspan="2" class="val-grp-meta">Info</th>
                 </tr>
@@ -1264,6 +1265,7 @@
                   <th class="val-grp-trx">Tanggal</th>
                   <th class="val-grp-trx">Jam</th>
                   <th class="val-grp-trx">Kegiatan</th>
+                  <th id="apTipeHead" class="val-grp-trx hidden">Type *</th>
                   <th class="val-grp-trx">SKP / Akses</th>
                   <th class="val-grp-trx">Jenis Kegiatan</th>
                   <th class="val-grp-trx">Lead Source</th>
@@ -3678,23 +3680,33 @@
     function refreshSalesWebinarSelects(selectedNewId = null, targetSelect = null) {
       const opts = '<option value="">-- Pilih --</option>' + kegiatanAktif().map(w => `<option value="${w.id}">${escapeHtml(formatWebinarLabel(w))}</option>`).join('');
       document.querySelectorAll('.si-web').forEach(sel => { const prev = sel.value; sel.innerHTML = opts; if (sel === targetSelect && selectedNewId) sel.value = String(selectedNewId); else if (prev) sel.value = prev; const inp = sel.closest('.multi-web-row')?.querySelector('.si-web-search'); if (inp) inp.value = labelKegiatanAuto(sel.value); });
+      document.querySelectorAll('.multi-web-row').forEach(r => r.syncTipe?.());
       const dl = document.getElementById('salesWebinarOptions'); if (dl) dl.innerHTML = kegiatanAktif().map(w => `<option value="${escapeHtml(formatWebinarLabel(w))}"></option>`).join('');
+    }
+    const perluTipe = webId => Boolean(window.adalahWorkshop?.(webinarMapById.get(String(webId))));
+    async function simpanTipeTrx(ids, webId, tipe) {
+      const { error } = await db.from('transaksi').update({ tipe }).in('id', ids).eq('webinar_id', webId);
+      if (error) showToast('error', 'Penjualan tersimpan, tetapi Type gagal disimpan: ' + error.message, 8000);
     }
     function addSalesItemRow(webId = '', nom = 0, trxId = null) {
       const wrap = document.getElementById('salesItemsRows'), row = document.createElement('div'); row.className = 'multi-web-row'; row.dataset.trxId = trxId || '';
       const selectedLabel = labelKegiatanAuto(webId);
-      row.innerHTML = `<div><label>Kegiatan</label><input type="search" class="si-web-search" list="salesWebinarOptions" value="${escapeHtml(selectedLabel)}" placeholder="Ketik untuk mencari kegiatan..." autocomplete="off" /><select class="si-web hidden"><option value="">-- Pilih --</option>${kegiatanAktif().map(w => `<option value="${w.id}" ${String(w.id) === String(webId) ? 'selected' : ''}>${escapeHtml(formatWebinarLabel(w))}</option>`).join('')}</select></div><div><label>Nominal (Rp)</label><input type="text" inputmode="numeric" class="si-nom" value="${formatRibuan(nom) || '0'}" /></div><div class="actions"><button type="button" class="btn-sm btn-edit si-add-row">+ Tambah Kegiatan</button><button type="button" class="btn-sm btn-del si-del">Hapus</button></div>`;
+      row.innerHTML = `<div><label>Kegiatan</label><input type="search" class="si-web-search" list="salesWebinarOptions" value="${escapeHtml(selectedLabel)}" placeholder="Ketik untuk mencari kegiatan..." autocomplete="off" /><select class="si-web hidden"><option value="">-- Pilih --</option>${kegiatanAktif().map(w => `<option value="${w.id}" ${String(w.id) === String(webId) ? 'selected' : ''}>${escapeHtml(formatWebinarLabel(w))}</option>`).join('')}</select></div><div class="si-tipe-box hidden"><label>Type <span class="req">*</span></label><select class="si-tipe"></select></div><div><label>Nominal (Rp)</label><input type="text" inputmode="numeric" class="si-nom" value="${formatRibuan(nom) || '0'}" /></div><div class="actions"><button type="button" class="btn-sm btn-edit si-add-row">+ Tambah Kegiatan</button><button type="button" class="btn-sm btn-del si-del">Hapus</button></div>`;
       wrap.appendChild(row);
       const selEl = row.querySelector('.si-web'), searchEl = row.querySelector('.si-web-search'), nEl = row.querySelector('.si-nom');
       attachRibuan(nEl);
-      const syncSearch = () => { const q = searchEl.value.trim().toLocaleLowerCase('id'); const found = kegiatanAktif().find(w => formatWebinarLabel(w).toLocaleLowerCase('id') === q); selEl.value = found ? String(found.id) : ''; lastSavedSalesSignature = ''; };
+      const tipeEl = row.querySelector('.si-tipe');
+      tipeEl.innerHTML = window.opsiTipe?.(transaksiList.find(t => t.id === trxId)?.tipe || '') || '';
+      row.syncTipe = () => { const perlu = perluTipe(selEl.value); row.querySelector('.si-tipe-box').classList.toggle('hidden', !perlu); row.classList.toggle('pakai-tipe', perlu); };
+      tipeEl.addEventListener('change', async () => { lastSavedSalesSignature = ''; if (tipeEl.value === '__baru') tipeEl.innerHTML = window.opsiTipe(await window.tambahTipe()); });
+      const syncSearch = () => { const q = searchEl.value.trim().toLocaleLowerCase('id'); const found = kegiatanAktif().find(w => formatWebinarLabel(w).toLocaleLowerCase('id') === q); selEl.value = found ? String(found.id) : ''; lastSavedSalesSignature = ''; row.syncTipe(); };
       searchEl.addEventListener('input', syncSearch);
       searchEl.addEventListener('change', () => { syncSearch(); if (selEl.value) searchEl.value = labelKegiatanAuto(selEl.value); });
       nEl.addEventListener('input', () => { lastSavedSalesSignature = ''; recalcSalesTotal(); });
-      selEl.addEventListener('change', () => { searchEl.value = labelKegiatanAuto(selEl.value); lastSavedSalesSignature = ''; });
+      selEl.addEventListener('change', () => { searchEl.value = labelKegiatanAuto(selEl.value); lastSavedSalesSignature = ''; row.syncTipe(); });
       row.querySelector('.si-add-row').addEventListener('click', () => { addSalesItemRow(); lastSavedSalesSignature = ''; });
       row.querySelector('.si-del').addEventListener('click', () => { row.remove(); if (!wrap.children.length) addSalesItemRow(); lastSavedSalesSignature = ''; recalcSalesTotal(); });
-      refreshSalesWebinarSelects(); recalcSalesTotal();
+      refreshSalesWebinarSelects(); recalcSalesTotal(); row.syncTipe();
     }
     document.getElementById('addNewWebinarFromSalesBtn').addEventListener('click', () => { const firstSel = document.querySelector('.si-web'); openGenericModal('webinar', null, async () => { await refreshAllCaches(); const newest = webinarList[0]; refreshSalesWebinarSelects(newest?.id || null, firstSel); lastSavedSalesSignature = ''; showToast('success', `Kegiatan "${formatWebinarLabel(newest)}" ditambahkan.`, 3000); }, 'salesModal'); });
     function recalcSalesTotal() { document.getElementById('salesTotalDisplay').textContent = `Rp ${formatRibuan(Array.from(document.querySelectorAll('.si-nom')).reduce((a, el) => a + parseNum(el.value), 0)) || '0'}`; }
@@ -3944,6 +3956,10 @@
       let dlSpec = document.getElementById('dlAutoSpesialis'); if (!dlSpec) { dlSpec = document.createElement('datalist'); dlSpec.id = 'dlAutoSpesialis'; document.body.appendChild(dlSpec); }
       const specialtyOptions = Array.from(new Set(autoValidatedRows.flatMap(r => getSpesialisOptions(r.profesi))));
       dlSpec.innerHTML = specialtyOptions.map(o => `<option value="${escapeHtml(o)}"></option>`).join('');
+      const webAtas = document.getElementById('autoWebinarSelect').value;
+      const adaTipe = autoValidatedRows.some(r => perluTipe(r.webId || webAtas));
+      document.getElementById('apTipeHead').classList.toggle('hidden', !adaTipe);
+      document.getElementById('apGrupTrx').colSpan = adaTipe ? 7 : 6;
       tbody.innerHTML = autoValidatedRows.map((r, i) => {
         const tagCls = r.status === 'error' ? 'err' : (r.status === 'warning' ? 'warn' : 'ok'), tagLbl = r.status === 'error' ? 'Error' : (r.status === 'warning' ? 'Warning' : 'OK');
         return `<tr>
@@ -3963,6 +3979,7 @@
           <td class="val-col-trx"><input type="date" class="mini-inp" data-ap-f="tanggal" data-i="${i}" value="${escapeHtml(r.tanggal)}" /></td>
           <td class="val-col-trx"><input type="time" class="mini-inp" data-ap-f="jam" data-i="${i}" value="${escapeHtml(r.jam)}" /></td>
           <td class="val-col-trx"><select class="mini-sel" data-ap-f="webId" data-i="${i}"><option value="">(pilihan di atas)</option>${kegiatanAktif().map(w => `<option value="${w.id}" ${String(r.webId || '') === String(w.id) ? 'selected' : ''}>${escapeHtml(w.nama_webinar)}</option>`).join('')}</select></td>
+          ${adaTipe ? `<td class="val-col-trx">${perluTipe(r.webId || webAtas) ? `<select class="mini-sel" data-ap-f="tipe" data-i="${i}" style="min-width:130px;">${window.opsiTipe(r.tipe || '')}</select>` : '-'}</td>` : ''}
           <td class="val-col-trx"><select class="mini-sel" data-ap-f="pkgMode" data-i="${i}" style="min-width:180px;${packageStatusStyle(r.pkgMode)}"><option value="">-- Pilih SKP / Akses --</option><option value="dapat_skp" ${r.pkgMode === 'dapat_skp' ? 'selected' : ''}>Dapat SKP (Default)</option><option value="free_skp" ${r.pkgMode === 'free_skp' ? 'selected' : ''}>Free SKP</option><option value="tanpa_skp" ${r.pkgMode === 'tanpa_skp' ? 'selected' : ''}>Tanpa SKP</option><option value="free_akses" ${r.pkgMode === 'free_akses' ? 'selected' : ''}>Free Akses Saja</option><option value="akses_saja" ${r.pkgMode === 'akses_saja' ? 'selected' : ''}>Akses Saja</option><option value="akses_skp" ${r.pkgMode === 'akses_skp' ? 'selected' : ''}>Akses + SKP</option></select></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="jenisKegiatan" data-i="${i}"><option value="">-- Jenis --</option>${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${r.jenisKegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-jenis="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-jenis="${i}">✎</button></div></td>
           <td class="val-col-trx"><div class="cell-edit-wrap"><select class="mini-sel" data-ap-f="leadSource" data-i="${i}">${leadOpts.map(o => `<option value="${escapeHtml(o)}" ${r.leadSource === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select><button type="button" class="mini-add-btn" data-ap-add-lead="${i}">+</button><button type="button" class="mini-rename-btn" data-ap-ren-lead="${i}">✎</button></div></td>
@@ -3988,6 +4005,7 @@
         else if (f === 'kota') { r.kota = normalizeCityFromListAuto(inp.value); inp.value = r.kota; }
         else if (f === 'profesi') { r.profesi = getProfesiOptions().find(x => x.toLocaleLowerCase('id') === inp.value.trim().toLocaleLowerCase('id')) || mapProfesiAuto(inp.value); if (!getProfesiOptions().includes(r.profesi)) r.profesi = ''; if (!getSpesialisOptions(r.profesi).length) r.spesialis = ''; }
         else if (f === 'spesialis') { r.spesialis = normalizeSpecialtyFromListAuto(inp.value, r.profesi, r.nama); inp.value = r.spesialis; }
+        else if (f === 'tipe' && inp.value === '__baru') { window.tambahTipe().then(v => { r.tipe = v; revalidateAutoRowsState(); }); return; }
         else r[f] = inp.value;
         if (['nama', 'wa', 'email'].includes(f)) cocokkanUlang(r, f);
         revalidateAutoRowsState();
@@ -4014,7 +4032,8 @@
         const dup = transaksiList.some(t => normalizeWa(t.nomor_wa) === r.wa && (r.webId ? String(t.webinar_id) === String(r.webId) : String(t.tanggal_penjualan || '').slice(0, 10) === r.tanggal));
         const okContact = Boolean(r.wa || r.email), notes = [];
         if (!r.nama) notes.push('Nama kosong'); if (!okContact) notes.push('Wajib WA atau Email'); if (dup) notes.push('Duplikat');
-        r.status = (!r.nama || !okContact) ? 'error' : (dup ? 'warning' : 'ok'); r.notesText = notes.join(', ') || 'Siap';
+        const kurangTipe = perluTipe(r.webId || document.getElementById('autoWebinarSelect').value) && !r.tipe; if (kurangTipe) notes.push('Type belum dipilih');
+        r.status = (!r.nama || !okContact || kurangTipe) ? 'error' : (dup ? 'warning' : 'ok'); r.notesText = notes.join(', ') || 'Siap';
         if (dup && dupAct === 'skip') r.selected = false;
       });
       renderAutoPreviewTable();
@@ -4164,6 +4183,8 @@
       if (!rows.length) return showToast('error', 'Tidak ada baris valid untuk disimpan.', 3000);
       if (rows.some(r => !r.pkgMode)) return showToast('error', 'Pilih SKP / Akses untuk setiap baris di kolom validasi.', 4000);
       if (rows.some(r => !Number(r.webId || webId))) return showToast('error', 'Pilih Kegiatan di atas atau di kolom Kegiatan setiap baris.', 4000);
+      const tanpaTipe = rows.filter(r => perluTipe(r.webId || webId) && !r.tipe);
+      if (tanpaTipe.length) return showToast('error', `Type wajib diisi untuk workshop: ${tanpaTipe.map(r => r.nama).slice(0, 3).join(', ')}`, 5000);
       const kurang = rows.filter(r => !isFreePackageMode(r.pkgMode) && Number(r.payAmount) > 0 && (!r.metode || !r.rekening));
       if (kurang.length) return showToast('error', `Metode (dari) dan Ke wajib diisi: ${kurang.map(r => r.nama).slice(0, 3).join(', ')}`, 5000);
       const sig = JSON.stringify({ webId, rows });
@@ -4208,6 +4229,7 @@
           if (simpan.error && barisBayar && String(simpan.error.message).includes('pembayaran_jenis_check')) { delete barisBayar.jenis; simpan = await db.rpc('simpan_penjualan', { p_items: [barisTrx], p_bayar: barisBayar }); }
           if (simpan.error && String(simpan.error.message).includes('DOUBLE')) continue;
           if (simpan.error) throw simpan.error;
+          if (perluTipe(barisTrx.webinar_id)) await simpanTipeTrx(simpan.data, barisTrx.webinar_id, r.tipe);
           if (!firstTrxId) firstTrxId = simpan.data[0];
           savedCount++;
         }
@@ -4252,8 +4274,9 @@
       // PERBAIKAN FK: harus sama persis dengan pelanggan.nomor_wa di database
       const waDb = pelangganMapByWa.get(wa).nomor_wa;
       const itemRows = Array.from(document.querySelectorAll('.multi-web-row'));
-      const items = itemRows.map(r => ({ trxId: r.dataset.trxId ? Number(r.dataset.trxId) : null, webId: Number(r.querySelector('.si-web').value || 0), nom: isFree ? 0 : parseNum(r.querySelector('.si-nom').value) })).filter(x => x.webId > 0);
+      const items = itemRows.map(r => ({ trxId: r.dataset.trxId ? Number(r.dataset.trxId) : null, webId: Number(r.querySelector('.si-web').value || 0), nom: isFree ? 0 : parseNum(r.querySelector('.si-nom').value), tipe: r.querySelector('.si-tipe').value })).filter(x => x.webId > 0);
       if (!items.length) return showToast('error', 'Pilih minimal 1 kegiatan.', 3000);
+      if (items.some(x => perluTipe(x.webId) && !x.tipe)) return showToast('error', 'Type wajib diisi untuk kegiatan workshop.', 4000);
       const sig = getSalesFormSignature();
       if (lastSavedSalesSignature && lastSavedSalesSignature === sig && lastSavedSalesFirstId) {
         if (openPayAfter && !isFree) { document.getElementById('salesModal').classList.add('hidden'); openPaymentModal(lastSavedSalesFirstId, null, 'salesModal', 'Transfer BRI', lastSavedSalesMeta); }
@@ -4280,6 +4303,7 @@
         const { data: idTersimpan, error: eSimpan } = await db.rpc('simpan_penjualan', { p_items: barisSimpan, p_hapus: delIds });
         if (eSimpan) throw eSimpan;
         const firstTrxId = idTersimpan[0];
+        for (const it of items) if (perluTipe(it.webId)) await simpanTipeTrx(idTersimpan, it.webId, it.tipe);
         await refreshAllCaches();
         if (editingSalesGroup) editingSalesGroup.items = editingSalesGroup.items.map(t => transaksiList.find(x => x.id === t.id) || t);
         lastSavedSalesSignature = sig; lastSavedSalesFirstId = firstTrxId; lastSavedSalesMeta = { wa: waDb, tgl, lead, pkgMode, ketRaw, totalTagihan: items.reduce((a, x) => a + x.nom, 0) };
@@ -5226,6 +5250,11 @@ function ringkasKegiatan(id) {
   const adalahWorkshop = w => /workshop/i.test(`${w?.jenis_kegiatan || ''} ${w?.nama_webinar || ''}`);
   const pilihanTipe = t => `<select data-tipe="${t.id}" ${terarsip(t.webinar_id) ? 'disabled' : ''} style="min-width:90px;"><option value="">-</option>${[...new Set([...daftarTipe, t.tipe].filter(Boolean))].map(x => `<option value="${esc(x)}" ${t.tipe === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__baru">+ Tambah...</option></select>`;
   window.adalahWorkshop = adalahWorkshop; window.pilihanTipe = pilihanTipe;
+  window.opsiTipe = nilai => `<option value="">-- Pilih Type --</option>${[...new Set([...daftarTipe, nilai].filter(Boolean))].map(x => `<option value="${esc(x)}" ${nilai === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__baru">+ Tambah...</option>`;
+  window.tambahTipe = async () => {
+    const nilai = String(prompt('Nama type baru:') || '').trim();
+    return nilai && (daftarTipe.includes(nilai) || await simpanTipe([...daftarTipe, nilai])) ? nilai : '';
+  };
   let tipeTermuat = false;
   setInterval(() => { if (booted && !tipeTermuat) { tipeTermuat = true; muatTipe().then(gambarUlang); } }, 1000);
   async function muatTipe() {
