@@ -935,6 +935,7 @@
           <div class="nav-submenu">
             <button class="sub-nav-btn" data-dept="sudah_accurate" type="button">🧮 Finance</button>
             <button class="sub-nav-btn" data-dept="masuk_grup" type="button">💬 CS</button>
+            <button class="sub-nav-btn" data-dept="cek_akun" type="button">📣 Marketing</button>
           </div>
         </div>
       <button class="nav-btn" id="btnPengaturan" type="button"><span>⚙️ Pengaturan</span></button>
@@ -5051,7 +5052,7 @@
     if (format === 'ui_vision' && $('deptPilih').value !== 'sudah_accurate') return showToast('warn', 'Format UI Vision hanya tersedia untuk Finance.', 3000);
     const data = getDeptExportData(format);
     if (format === 'table') return openDeptExportTable(data);
-    const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : 'cs';
+    const bagian = $('deptPilih').value === 'sudah_accurate' ? 'finance' : ({ cek_akun: 'marketing_akun', cek_order: 'marketing_order' }[$('deptPilih').value] || 'cs');
     const suffix = format === 'ui_vision' ? 'ui_vision' : 'database';
     downloadDeptCsv(`departemen_${bagian}_${suffix}_${new Date().toISOString().slice(0, 10)}.csv`, data.headers, data.rows);
     showToast('success', `Format ${data.title} berhasil diekspor (${data.rows.length} baris).`, 3000);
@@ -5062,7 +5063,9 @@
     const dept = b.dataset.dept;
     const pilih = $('deptPilih');
     // Setiap menu hanya menampilkan pilihan milik departemennya sendiri.
-    pilih.innerHTML = dept === 'sudah_accurate'
+    pilih.innerHTML = dept === 'cek_akun'
+      ? '<option value="cek_akun">Marketing: akun sudah dicek</option><option value="cek_order">Marketing: order sudah dicek</option>'
+      : dept === 'sudah_accurate'
       ? '<option value="sudah_accurate">Finance: sudah diinput Accurate</option>'
       : '<option value="masuk_grup">CS: sudah dimasukkan grup WA</option>' ;
     pilih.value = dept;
