@@ -2786,9 +2786,9 @@
         participantMount.querySelectorAll('.sales-bar-group').forEach(el => { el.addEventListener('mousemove', ev => showTooltip(ev, el.dataset.tip)); el.addEventListener('mouseleave', hideTooltip); });
       }
 
-      const webAgg = new Map(); filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => { const w = webinarMapById.get(String(t.webinar_id)); const k = String(t.webinar_id); const cur = webAgg.get(k) || { name: formatWebinarLabel(w), total: 0 }; cur.total += Number(t.total_tagihan || 0); webAgg.set(k, cur); });
+      const webAgg = new Map(); filteredTrx.filter(t => String(t.status) !== 'Batal').forEach(t => { const w = webinarMapById.get(String(t.webinar_id)); const k = String(t.webinar_id); const cur = webAgg.get(k) || { name: formatWebinarLabel(w), total: 0, peserta: new Set() }; cur.total += Number(t.total_tagihan || 0); cur.peserta.add(normalizeWa(t.nomor_wa) || t.id); webAgg.set(k, cur); });
       const topWeb = Array.from(webAgg.values()).sort((a, b) => b.total - a.total).slice(0, 5), maxW = Math.max(1, ...topWeb.map(x => x.total));
-      document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>Rp ${formatRibuan(w.total)}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
+      document.getElementById('topWebinarMount').innerHTML = topWeb.length ? topWeb.map((w, i) => `<div class="rank-item"><div class="rank-top"><b>${i + 1}. ${escapeHtml(w.name)}</b><span>${w.peserta.size} peserta · Rp ${formatRibuan(w.total) || '0'}</span></div><div class="rank-bar"><i style="width:${Math.round((w.total / maxW) * 100)}%"></i></div></div>`).join('') : '<div style="color:var(--muted);">Kosong.</div>';
       const trxById = new Map(transaksiList.map(t => [t.id, t]));
       const pays = getActivePembayaranList().filter(p => { if ((brand || keg || cari) && !cocok(trxById.get(p.transaksi_id))) return false; const dt = String(p.tanggal_bayar || p.created_at || '').slice(0, 10); return dt >= startDate && dt <= endDate; });
       const pmAgg = new Map(); pays.forEach(p => { const k = p.rekening_tujuan || 'Belum diisi'; pmAgg.set(k, (pmAgg.get(k) || 0) + Number(p.nominal || 0)); });
@@ -3299,13 +3299,44 @@
 
     const colMenu = document.getElementById('colDropdownMenu');
     let colSel = new Set();
+    function gambarTanggal(wadah, vals, q, buka) {
+      const format = (v, opsi) => v ? new Date(v.slice(0, 10) + 'T00:00:00').toLocaleDateString('id-ID', opsi) : '(Kosong)';
+      const grup = new Map();
+      [...vals].reverse().forEach(v => {
+        const bulan = v ? format(v, { month: 'long', year: 'numeric' }) : '(Kosong)', tgl = format(v, { day: 'numeric', month: 'short', year: 'numeric' });
+        if (q && !`${bulan} ${tgl}`.toLowerCase().includes(q)) return;
+        if (!grup.has(bulan)) grup.set(bulan, []);
+        grup.get(bulan).push({ v, tgl });
+      });
+      const daftar = [...grup];
+      wadah.innerHTML = daftar.map(([bulan, isi], i) => {
+        const terbuka = q || buka.has(bulan);
+        return `<div class="col-opt" style="font-weight:700;"><button type="button" data-buka="${i}" aria-label="Buka tanggal ${bulan}" style="border:0;background:none;color:inherit;padding:0 4px;cursor:pointer;">${terbuka ? '▾' : '▸'}</button><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer;"><input type="checkbox" data-bulan="${i}" style="width:auto;" />${bulan}</label></div>`
+          + (terbuka ? isi.map(x => `<label class="col-opt" style="padding-left:36px;"><input type="checkbox" data-v="${escapeHtml(x.v)}" ${colSel.has(x.v) ? 'checked' : ''} /><span>${x.tgl}</span></label>`).join('') : '');
+      }).join('');
+      const ulang = () => gambarTanggal(wadah, vals, q, buka);
+      wadah.querySelectorAll('[data-bulan]').forEach(cb => {
+        const isi = daftar[Number(cb.dataset.bulan)][1], n = isi.filter(x => colSel.has(x.v)).length;
+        cb.checked = n === isi.length; cb.indeterminate = n > 0 && n < isi.length;
+        cb.addEventListener('change', () => { isi.forEach(x => cb.checked ? colSel.add(x.v) : colSel.delete(x.v)); ulang(); });
+      });
+      wadah.querySelectorAll('[data-buka]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        const bulan = daftar[Number(b.dataset.buka)][0]; if (!buka.delete(bulan)) buka.add(bulan); ulang();
+      }));
+      wadah.querySelectorAll('[data-v]').forEach(cb => cb.addEventListener('change', () => { cb.checked ? colSel.add(cb.dataset.v) : colSel.delete(cb.dataset.v); ulang(); }));
+    }
+
     function openColMenu(btn, key, label, ctx) {
       const c = ctx || { rows: currentRowsCache, val: colVal, state: colState, render: renderTable };
       activeMenuColKey = key; activeMenuColLabel = label || key;
       const vals = Array.from(new Set(c.rows.map(r => c.val(r, key)))).sort(); colSel = new Set(c.state.filters[key] || []);
       document.getElementById('colMenuFilterInput').value = '';
+      const tanggalSaja = vals.some(v => /^\d{4}-\d{2}-\d{2}/.test(v)) && vals.every(v => !v || /^\d{4}-\d{2}-\d{2}/.test(v));
+      const bulanBuka = new Set();
       const draw = () => {
         const q = document.getElementById('colMenuFilterInput').value.toLowerCase();
+        if (tanggalSaja) return gambarTanggal(document.getElementById('colOptList'), vals, q, bulanBuka);
         document.getElementById('colOptList').innerHTML = vals.filter(v => !q || v.toLowerCase().includes(q)).slice(0, 150).map(v => `<label class="col-opt"><input type="checkbox" data-v="${escapeHtml(v)}" ${colSel.has(v) ? 'checked' : ''} /><span>${escapeHtml(v || '(Kosong)')}</span></label>`).join('');
         document.getElementById('colOptList').querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => cb.checked ? colSel.add(cb.dataset.v) : colSel.delete(cb.dataset.v)));
       };
@@ -3360,13 +3391,16 @@
     // EKSPOR & IMPOR
     function inDateRange(val, start, end) { if (!val) return true; const d = String(val).slice(0, 10); if (start && d < start) return false; if (end && d > end) return false; return true; }
     function getExportSpec() {
+      // Bila tabel sedang difilter/dicari, yang diekspor hanya baris hasil filter (urutan sama dengan layar)
+      const tersaring = Object.values(colState.filters).some(v => v?.length) || (pelangganQuickSearchTerm && ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav));
+      const sumber = semua => tersaring ? currentRowsCache : semua;
       const start = document.getElementById('expStartDate').value || '', end = document.getElementById('expEndDate').value || '';
-      if (currentNav === 'pelanggan') return { title: 'Data Pelanggan', numCols: [], rows: pelangganList.filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({ No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', '), NIK: p.nik || '', Email: p.email_plataran || '', Umur: p.usia ?? '', Kota: normalizeKotaDomisili(p.kota_domisili), Instansi: p.asal_instansi, Profesi: p.label_profesi })) };
-      if (currentNav === 'record_penjualan') return { title: 'Record Penjualan', numCols: ['HARGA'], rows: buildGroupedSalesRows().filter(g => inDateRange(g.tanggal_penjualan, start, end)).map((g, i) => { const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa)); return { No: i + 1, NIK: p?.nik || '', 'Email Plataran': p?.email_plataran || '', 'Nama Lengkap (dengan gelar)': p?.nama_lengkap_gelar || g.nomor_wa, Paket: formatPackageLabel(g.package_mode), Kegiatan: g.kegiatanText, 'L/P': p?.jenis_kelamin || '', Usia: p?.usia ?? '', 'Nomor WA': g.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(p?.kota_domisili) || '', 'Asal Instansi': p?.asal_instansi || '', Profesi: p?.label_profesi || '', 'LEAD SOURCE': g.lead_source || '', HARGA: Number(g.total_tagihan || 0), 'ID Invoice': normalizeInvoiceKode(g.kode_transaksi) || '' }; }) };
-      if (currentNav === 'pembayaran') return { title: 'Pembayaran', numCols: ['Pembayaran'], rows: getActivePembayaranList().filter(p => inDateRange(p.tanggal_bayar, start, end)).map((r, i) => { const trx = transaksiList.find(t => t.id === r.transaksi_id), g = findGroupByTrxId(r.transaksi_id), c = pelangganMapByWa.get(normalizeWa(r.nomor_wa)); return { No: i + 1, 'Tanggal Closing': String(g?.tanggal_penjualan || trx?.tanggal_penjualan || '').slice(0, 10), Timestamp: formatTime24(r.jam_bayar), NIK: c?.nik || '', 'Email Plataran': c?.email_plataran || '', 'Nama Lengkap (dengan gelar)': c?.nama_lengkap_gelar || r.nomor_wa, Paket: formatPackageLabel(g?.package_mode || ''), Kegiatan: r.kegiatanText || '', 'Nomor WA': r.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(c?.kota_domisili) || '', 'Asal Instansi': c?.asal_instansi || '', Profesi: c?.label_profesi || '', 'LEAD SOURCE': g?.lead_source || '', Pembayaran: Number(r.nominal || 0), 'ID Invoice': normalizeInvoiceKode(g?.kode_transaksi) || '', 'ID Kwitansi': r.id ?? '' }; }) };
-      if (currentNav === 'dp_penjualan') return { title: 'DP / Uang Muka', numCols: ['Nominal', 'Sisa Saldo'], rows: dpList.filter(d => inDateRange(d.tanggal_dp, start, end)).map((d, i) => ({ No: i + 1, Tanggal: String(d.tanggal_dp || '').slice(0, 10), Jam: formatTime24(d.jam_bayar), Pelanggan: pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa, 'No. WA': d.nomor_wa, Nominal: Number(d.nominal || 0), 'Sisa Saldo': Number(d.sisa_saldo ?? d.nominal ?? 0), Metode: d.metode || '', Status: d.status || 'Aktif' })) };
-      if (currentNav === 'refund_penjualan') return { title: 'Refund Penjualan', numCols: ['Nominal Refund'], rows: refundList.filter(r => inDateRange(r.tanggal_refund, start, end)).map((r, i) => ({ No: i + 1, Tanggal: String(r.tanggal_refund || '').slice(0, 10), 'ID Transaksi': r.transaksi_id, 'ID DP': r.dp_pelanggan_id || '', 'Nominal Refund': Number(r.nominal || 0), Keterangan: r.keterangan || '' })) };
-      return { title: 'Daftar Kegiatan', numCols: [], rows: webinarList.filter(w => inDateRange(w.tanggal_mulai, start, end)).map((w, i) => ({ No: i + 1, Kode: w.kode_webinar || '', Brand: w.brand || '', 'Nama Kegiatan': w.nama_webinar, Panggilan: w.judul_panggilan || '', Jenis: w.jenis_kegiatan || '', 'Tanggal Mulai': String(w.tanggal_mulai || '').slice(0, 10), Bulan: namaBulan(w.tanggal_mulai) })) };
+      if (currentNav === 'pelanggan') return { title: 'Data Pelanggan', numCols: [], rows: sumber(pelangganList).filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({ No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', '), NIK: p.nik || '', Email: p.email_plataran || '', Umur: p.usia ?? '', Kota: normalizeKotaDomisili(p.kota_domisili), Instansi: p.asal_instansi, Profesi: p.label_profesi })) };
+      if (currentNav === 'record_penjualan') return { title: 'Record Penjualan', numCols: ['HARGA'], rows: sumber(buildGroupedSalesRows()).filter(g => inDateRange(g.tanggal_penjualan, start, end)).map((g, i) => { const p = pelangganMapByWa.get(normalizeWa(g.nomor_wa)); return { No: i + 1, NIK: p?.nik || '', 'Email Plataran': p?.email_plataran || '', 'Nama Lengkap (dengan gelar)': p?.nama_lengkap_gelar || g.nomor_wa, Paket: formatPackageLabel(g.package_mode), Kegiatan: g.kegiatanText, 'L/P': p?.jenis_kelamin || '', Usia: p?.usia ?? '', 'Nomor WA': g.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(p?.kota_domisili) || '', 'Asal Instansi': p?.asal_instansi || '', Profesi: p?.label_profesi || '', 'LEAD SOURCE': g.lead_source || '', HARGA: Number(g.total_tagihan || 0), 'ID Invoice': normalizeInvoiceKode(g.kode_transaksi) || '' }; }) };
+      if (currentNav === 'pembayaran') return { title: 'Pembayaran', numCols: ['Pembayaran'], rows: sumber(getActivePembayaranList()).filter(p => inDateRange(p.tanggal_bayar, start, end)).map((r, i) => { const trx = transaksiList.find(t => t.id === r.transaksi_id), g = findGroupByTrxId(r.transaksi_id), c = pelangganMapByWa.get(normalizeWa(r.nomor_wa)); return { No: i + 1, 'Tanggal Closing': String(g?.tanggal_penjualan || trx?.tanggal_penjualan || '').slice(0, 10), Timestamp: formatTime24(r.jam_bayar), NIK: c?.nik || '', 'Email Plataran': c?.email_plataran || '', 'Nama Lengkap (dengan gelar)': c?.nama_lengkap_gelar || r.nomor_wa, Paket: formatPackageLabel(g?.package_mode || ''), Kegiatan: r.kegiatanText || '', 'Nomor WA': r.nomor_wa || '', 'KOTA DOMISILI': normalizeKotaDomisili(c?.kota_domisili) || '', 'Asal Instansi': c?.asal_instansi || '', Profesi: c?.label_profesi || '', 'LEAD SOURCE': g?.lead_source || '', Pembayaran: Number(r.nominal || 0), 'ID Invoice': normalizeInvoiceKode(g?.kode_transaksi) || '', 'ID Kwitansi': r.id ?? '' }; }) };
+      if (currentNav === 'dp_penjualan') return { title: 'DP / Uang Muka', numCols: ['Nominal', 'Sisa Saldo'], rows: sumber(dpList).filter(d => inDateRange(d.tanggal_dp, start, end)).map((d, i) => ({ No: i + 1, Tanggal: String(d.tanggal_dp || '').slice(0, 10), Jam: formatTime24(d.jam_bayar), Pelanggan: pelangganMapByWa.get(normalizeWa(d.nomor_wa))?.nama_lengkap_gelar || d.nomor_wa, 'No. WA': d.nomor_wa, Nominal: Number(d.nominal || 0), 'Sisa Saldo': Number(d.sisa_saldo ?? d.nominal ?? 0), Metode: d.metode || '', Status: d.status || 'Aktif' })) };
+      if (currentNav === 'refund_penjualan') return { title: 'Refund Penjualan', numCols: ['Nominal Refund'], rows: sumber(refundList).filter(r => inDateRange(r.tanggal_refund, start, end)).map((r, i) => ({ No: i + 1, Tanggal: String(r.tanggal_refund || '').slice(0, 10), 'ID Transaksi': r.transaksi_id, 'ID DP': r.dp_pelanggan_id || '', 'Nominal Refund': Number(r.nominal || 0), Keterangan: r.keterangan || '' })) };
+      return { title: 'Daftar Kegiatan', numCols: [], rows: sumber(webinarList).filter(w => inDateRange(w.tanggal_mulai, start, end)).map((w, i) => ({ No: i + 1, Kode: w.kode_webinar || '', Brand: w.brand || '', 'Nama Kegiatan': w.nama_webinar, Panggilan: w.judul_panggilan || '', Jenis: w.jenis_kegiatan || '', 'Tanggal Mulai': String(w.tanggal_mulai || '').slice(0, 10), Bulan: namaBulan(w.tanggal_mulai) })) };
     }
     function getTemplateSpec() {
       if (currentNav === 'webinar') return { title: 'Template Impor Kegiatan', numCols: [], rows: [{ No: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Kegiatan Contoh', judul_panggilan: 'KC-2026', jenis_kegiatan: 'Webinar', tanggal_mulai: '2026-12-25' }] };
@@ -4695,7 +4729,7 @@
         return {
           p, trx, webinar, customer,
           id: String(p.id),
-          tanggal: formatDateId(p.tanggal_bayar),
+          tanggal: formatDateId(p.tanggal_bayar), tanggalIso: String(p.tanggal_bayar || '').slice(0, 10),
           tanggalTransaksi: trx?.tanggal_penjualan || '',
           tanggalKegiatan: webinar?.tanggal_mulai || '',
           jam: formatTime24(p.jam_bayar),
@@ -4804,7 +4838,7 @@
 
   function deptFilterValue(x, idx) {
     return String([
-      x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
+      x.tanggalIso, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
       x.nominal, x.rekening, x.dicatat, x.ditandai
     ][Number(idx)] ?? '');
   }
@@ -5061,7 +5095,7 @@ function ringkasKegiatan(id) {
 }
 (() => {
   const $ = id => document.getElementById(id), esc = s => escapeHtml(String(s ?? ''));
-  document.body.insertAdjacentHTML('beforeend', `<div id="pesertaModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:1000px;width:96%;">
+  document.body.insertAdjacentHTML('beforeend', `<div id="pesertaModal" class="modal-backdrop hidden" style="z-index:50;"><div class="modal-card" style="max-width:96vw;width:96%;">
     <div class="modal-header"><h3 id="psJudul"></h3><button type="button" class="secondary btn-sm" id="psTutup">Tutup</button></div>
     <p id="psRingkas" style="font-weight:700;"></p><div id="psIsi" class="table-wrap" style="max-height:60vh;overflow:auto;min-height:0;"></div></div></div>`);
   $('psTutup').addEventListener('click', () => $('pesertaModal').classList.add('hidden'));
@@ -5074,7 +5108,7 @@ function ringkasKegiatan(id) {
       const w = webinarMapById.get(wPeserta), x = ringkasKegiatan(w.id);
       $('psJudul').textContent = w.nama_webinar;
       $('psRingkas').textContent = `Total peserta: ${x.peserta} · Total pembayaran: Rp ${formatRibuan(x.bayar) || 0} · Sudah diinput Accurate: ${x.bayarList.filter(p => p.sudah_accurate).length} dari ${x.bayarList.length}`;
-      $('psIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>No</th><th>No. Faktur</th><th>Nama</th><th>WA</th><th>Tagihan</th><th>Dibayar</th><th>Tanggal bayar</th><th>Ke</th><th>Accurate</th></tr></thead><tbody>${x.trx.map((t, i) => { const p = x.bayarList.filter(b => b.transaksi_id === t.id); return `<tr><td>${i + 1}</td><td>${esc(t.kode_transaksi)}</td><td>${esc(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)}</td><td>${esc(t.nomor_wa)}</td><td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(p.reduce((s, b) => s + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(p.map(b => formatDateId(b.tanggal_bayar)).join(', ') || '-')}</td><td>${esc([...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', ') || '-')}</td><td>${p.length && p.every(b => b.sudah_accurate) ? '✅' : '-'}</td></tr>`; }).join('')}</tbody></table>`;
+      $('psIsi').innerHTML = `<table class="grid-excel"><thead><tr><th>No</th><th>No. Faktur</th><th>Nama</th><th>WA</th><th>Email</th><th>NIK</th><th>L/P</th><th>Usia</th><th>Domisili</th><th>Instansi</th><th>Profesi</th><th>Spesialis</th><th>Tagihan</th><th>Dibayar</th><th>Tanggal bayar</th><th>Ke</th><th>Accurate</th></tr></thead><tbody>${x.trx.map((t, i) => { const p = x.bayarList.filter(b => b.transaksi_id === t.id); const c = pelangganMapByWa.get(normalizeWa(t.nomor_wa)) || {}; return `<tr><td>${i + 1}</td><td>${esc(t.kode_transaksi)}</td><td>${esc(pelangganMapByWa.get(normalizeWa(t.nomor_wa))?.nama_lengkap_gelar || t.nomor_wa)}</td><td>${esc([t.nomor_wa, c.nomor_wa_lain].filter(Boolean).join(', '))}</td>${[c.email_plataran, c.nik, c.jenis_kelamin, c.usia, normalizeKotaDomisili(c.kota_domisili), c.asal_instansi, c.label_profesi, c.spesialis].map(v => `<td>${esc(v || '-')}</td>`).join('')}<td>Rp ${formatRibuan(t.total_tagihan) || 0}</td><td>Rp ${formatRibuan(p.reduce((s, b) => s + Number(b.nominal || 0), 0)) || 0}</td><td>${esc(p.map(b => formatDateId(b.tanggal_bayar)).join(', ') || '-')}</td><td>${esc([...new Set(p.map(b => b.rekening_tujuan).filter(Boolean))].join(', ') || '-')}</td><td>${p.length && p.every(b => b.sudah_accurate) ? '✅' : '-'}</td></tr>`; }).join('')}</tbody></table>`;
       $('pesertaModal').classList.remove('hidden');
     }
     if (wArsip) sekaliSaja(async () => {
