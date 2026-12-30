@@ -5468,19 +5468,37 @@ function ringkasKegiatan(id) {
   // ----- LOGIN TAMU: tanpa email dan kata sandi, hanya data contoh -----
   let tamu = false;
   function dataContoh() {
-    const hari = todayJakarta(), dicatat_oleh = 'trial@tamu';
-    const isi = (daftar) => daftar.map(x => ({ created_at: new Date().toISOString(), diubah_pada: new Date().toISOString(), dicatat_oleh, ...x }));
-    const orang = ['dr. Contoh Satu', 'dr. Contoh Dua', 'drg. Contoh Tiga'].map((n, i) => ({ id: i + 1, nomor_wa: '62800000000' + (i + 1), nama_lengkap_gelar: n, label_profesi: 'Dokter Umum', kota_domisili: 'Malang' }));
-    return {
-      pelanggan: isi(orang),
-      kegiatan: isi([
-        { id: 1, brand: 'Dokter Spesial (DS)', nama_webinar: 'Workshop Contoh USG', jenis_kegiatan: 'Workshop', tanggal_mulai: hari, diarsip: false },
-        { id: 2, brand: 'Dokter Dentist (DD)', nama_webinar: 'Webinar Contoh Gigi', jenis_kegiatan: 'Webinar', tanggal_mulai: hari, diarsip: false }
-      ]),
-      transaksi: isi([1, 2].map(i => ({ id: i, kode_transaksi: 'TRIAL-C00' + i, nomor_wa: orang[i - 1].nomor_wa, webinar_id: i, tanggal_penjualan: hari, lead_source: 'Organik Konten', total_tagihan: 500000, terbayar: i === 1 ? 500000 : 0, sisa: i === 1 ? 0 : 500000, status: i === 1 ? 'Lunas' : 'Belum Lunas', tipe: i === 1 ? 'A' : null, keterangan: '[PKG:dapat_skp]' }))),
-      pembayaran: isi([{ id: 1, transaksi_id: 1, nomor_wa: orang[0].nomor_wa, tanggal_bayar: hari, jam_bayar: '09:00', nominal: 500000, nominal_dp: 0, metode_pembayaran: 'Transfer BCA', rekening_tujuan: 'Mandiri', jenis: 'Pelunasan', keterangan: '' }]),
-      dp_pelanggan: [], refund_penjualan: []
-    };
+    const hari = todayJakarta(), awalBulan = startOfMonthJakarta();
+    // tanggal relatif terhadap hari ini; riwayat tetap di bulan berjalan supaya tampil di Dashboard
+    const geser = n => { const d = new Date(hari + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); const t = d.toISOString().slice(0, 10); return n < 0 && t < awalBulan ? awalBulan : t; };
+    const isi = daftar => daftar.map(x => ({ created_at: new Date().toISOString(), diubah_pada: new Date().toISOString(), dicatat_oleh: 'trial@tamu', ...x })).reverse();
+    const orang = [
+      ['dr. Andi Contoh', 'Dokter Umum', 'Malang', 'L'], ['dr. Bunga Contoh, Sp.PD', 'Dokter Spesialis', 'Surabaya', 'P'],
+      ['drg. Citra Contoh', 'Dokter Gigi', 'Sidoarjo', 'P'], ['dr. Dimas Contoh', 'Dokter Umum', 'Kediri', 'L'],
+      ['dr. Eka Contoh, Sp.A', 'Dokter Spesialis', 'Jember', 'P'], ['dr. Fajar Contoh', 'Dokter Umum', 'Blitar', 'L'],
+      ['drg. Gita Contoh', 'Dokter Gigi', 'Madiun', 'P'], ['dr. Hadi Contoh, Sp.OG', 'Dokter Spesialis', 'Gresik', 'L']
+    ].map(([n, profesi, kota, jk], i) => ({ id: i + 1, nomor_wa: '62800000000' + (i + 1), nama_lengkap_gelar: n, label_profesi: profesi, kota_domisili: kota, jenis_kelamin: jk, usia: 28 + i * 3, asal_instansi: 'RS Contoh', email_plataran: `contoh${i + 1}@example.com` }));
+    const kegiatan = [
+      ['Dokter Spesial (DS)', 'Workshop Contoh USG Dasar', 'Workshop', 10, false],
+      ['Dokter Dentist (DD)', 'Webinar Contoh Kesehatan Gigi', 'Webinar', 5, false],
+      ['Global Pain Academy (GPA)', 'Workshop Contoh Manajemen Nyeri', 'Workshop', 20, false],
+      ['KI (Klinik Ilmiah)', 'Webinar Contoh EKG', 'Webinar', 2, false],
+      ['Dokter Spesial (DS)', 'Webinar Contoh Sudah Diarsip', 'Webinar', -25, true]
+    ].map(([brand, nama, jenis, n, diarsip], i) => ({ id: i + 1, brand, nama_webinar: nama, judul_panggilan: nama.replace(/^\w+ Contoh /, ''), jenis_kegiatan: jenis, tanggal_mulai: geser(n), diarsip }));
+    // [pelanggan, kegiatan, tagihan, dibayar, hari lalu, type, lead source]
+    const jual = [
+      [1, 1, 1500000, 1500000, 9, 'A', 'Organik Konten'], [2, 1, 1500000, 500000, 8, 'B', 'Iklan IG'],
+      [3, 2, 150000, 150000, 7, null, 'Iklan IG'], [4, 2, 150000, 0, 6, null, 'Organik Konten'],
+      [5, 3, 2000000, 2000000, 5, 'C', 'Organik Konten'], [6, 3, 2000000, 1000000, 4, 'A', 'Iklan IG'],
+      [7, 4, 100000, 100000, 3, null, 'Organik Konten'], [8, 4, 100000, 100000, 2, null, 'Iklan IG'],
+      [1, 2, 150000, 150000, 1, null, 'Organik Konten'], [2, 5, 100000, 100000, 12, null, 'Organik Konten']
+    ];
+    const transaksi = jual.map(([o, k, tagihan, bayar, n, tipe, lead], i) => ({ id: i + 1, kode_transaksi: 'TRIAL-C' + String(i + 1).padStart(3, '0'), nomor_wa: orang[o - 1].nomor_wa, webinar_id: k, tanggal_penjualan: geser(-n), lead_source: lead, total_tagihan: tagihan, terbayar: bayar, sisa: tagihan - bayar, status: bayar >= tagihan ? 'Lunas' : 'Belum Lunas', tipe, keterangan: '[PKG:dapat_skp]' }));
+    // sebagian sudah dicentang Departemen supaya daftar Arsip departemen juga ada isinya
+    const pembayaran = transaksi.filter(t => t.terbayar > 0).map((t, i) => ({ id: i + 1, transaksi_id: t.id, nomor_wa: t.nomor_wa, tanggal_bayar: t.tanggal_penjualan, jam_bayar: `${String(9 + i % 8).padStart(2, '0')}:15`, nominal: t.terbayar, nominal_dp: 0, metode_pembayaran: ['Transfer BCA', 'Transfer BRI', 'QRIS'][i % 3], rekening_tujuan: i % 2 ? 'Payment Gateway' : 'Mandiri', jenis: t.sisa ? 'DP' : 'Pelunasan', keterangan: '', masuk_grup: i < 3, cek_akun: i < 2, cek_order: i < 2, sudah_accurate: i < 2 }));
+    const dp = [[4, 100000, 4], [6, 500000, 2]].map(([o, nominal, n], i) => ({ id: i + 1, nomor_wa: orang[o - 1].nomor_wa, tanggal_dp: geser(-n), jam_bayar: '10:30', nominal, sisa_saldo: nominal, metode: 'Transfer BCA', metode_pembayaran: 'Transfer BCA', rekening_tujuan: 'Mandiri', status: 'Aktif', keterangan: 'DP contoh' }));
+    const refund = [{ id: 1, transaksi_id: 8, nomor_wa: orang[7].nomor_wa, tanggal_refund: geser(-1), nominal: 100000, keterangan: 'Refund contoh: peserta berhalangan' }];
+    return { pelanggan: isi(orang), kegiatan: isi(kegiatan), transaksi: isi(transaksi), pembayaran: isi(pembayaran), dp_pelanggan: isi(dp), refund_penjualan: isi(refund) };
   }
   // Pengaturan pilihan yang diubah tamu tidak disimpan di perangkat
   function tahanSimpananLokal() {
