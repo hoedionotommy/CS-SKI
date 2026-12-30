@@ -1512,6 +1512,26 @@
     }
 
     const BRAND_OPTIONS = ['Dokter Spesial (DS)', 'Dokter Dentist (DD)', 'Global Pain Academy (GPA)', 'KI (Klinik Ilmiah)'];
+    // Daftar brand bisa ditambah/diubah, disimpan di tabel pengaturan supaya sama untuk semua pengguna
+    let daftarBrand = [...BRAND_OPTIONS];
+    const semuaBrand = () => [...new Set([...daftarBrand, ...webinarList.map(w => w.brand)].filter(Boolean))];
+    const opsiBrand = nilai => [...new Set([...daftarBrand, nilai].filter(Boolean))].map(b => `<option value="${escapeHtml(b)}" ${nilai === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
+    async function muatBrand() {
+      const { data } = await db.from('pengaturan').select('nilai').eq('kunci', 'brand').maybeSingle();
+      if (Array.isArray(data?.nilai) && data.nilai.length) daftarBrand = data.nilai;
+    }
+    async function simpanBrand(daftar) {
+      daftarBrand = [...new Set(daftar)];
+      const { error } = await db.from('pengaturan').upsert({ kunci: 'brand', nilai: daftarBrand });
+      if (error) showToast('error', 'Daftar brand gagal disimpan: ' + error.message, 6000);
+    }
+    async function ubahNamaBrand(lama, baru) {
+      await simpanBrand(daftarBrand.map(b => b === lama ? baru : b));
+      // Kegiatan aktif ikut berganti nama; yang sudah diarsip tidak diubah.
+      const { error } = await db.from('kegiatan').update({ brand: baru }).eq('brand', lama).not('diarsip', 'is', true);
+      if (error) return showToast('error', 'Brand di kegiatan gagal diubah: ' + error.message, 6000);
+      await refreshAllCaches();
+    }
     const DEFAULT_LEAD_SOURCES = ['Iklan IG', 'Iklan FB', 'Organik Konten', 'Organik Lainnya', 'Blast', 'WhatsApp', 'Instagram', 'TikTok', 'Rekomendasi / Alumni', 'Lainnya'];
     const DEFAULT_PROFESI = ['Dokter Umum', 'Dokter Spesialis', 'Dokter Gigi', 'Dokter Gigi Spesialis', 'Bidan', 'Perawat', 'Tenaga Medis Lainnya', 'Mahasiswa / Non-Nakes'];
     const SPESIALIS_MEDIS = [
@@ -1694,13 +1714,14 @@
 
     function openOptionManager(type, onDone) {
       optManagerCtx = { type, onDone: onDone || null };
-      const titles = { method: 'Kelola Metode Pembayaran', lead: 'Kelola Lead Source', jenis: 'Kelola Jenis Kegiatan', profesi: 'Kelola Profesi', spesialis: 'Kelola Spesialis' };
+      const titles = { method: 'Kelola Metode Pembayaran', lead: 'Kelola Lead Source', jenis: 'Kelola Jenis Kegiatan', profesi: 'Kelola Profesi', spesialis: 'Kelola Spesialis', brand: 'Kelola Brand' };
       document.getElementById('optManagerTitle').textContent = titles[type] || 'Kelola Opsi';
       document.getElementById('optNewInput').value = '';
       renderOptionManagerList();
       document.getElementById('optionManagerModal').classList.remove('hidden');
     }
     function getOptionManagerItems(type) {
+      if (type === 'brand') return daftarBrand;
       if (type === 'method') return getPaymentMethods();
       if (type === 'lead') return getLeadSourceOptions();
       if (type === 'jenis') return getJenisKegiatanOptions();
@@ -1717,18 +1738,18 @@
         const oldVal = items[Number(btn.dataset.optEdit)], nextVal = prompt('Edit nama opsi:', oldVal);
         if (!nextVal || !nextVal.trim() || nextVal.trim() === oldVal) return;
         const t = optManagerCtx.type;
-        if (t === 'method') renamePaymentMethod(oldVal, nextVal.trim()); else if (t === 'lead') renameLeadSourceOption(oldVal, nextVal.trim()); else if (t === 'jenis') renameJenisKegiatanOption(oldVal, nextVal.trim()); else if (t === 'profesi') renameProfesiOption(oldVal, nextVal.trim()); else if (t === 'spesialis') renameSpesialisOption(oldVal, nextVal.trim());
+        if (t === 'brand') ubahNamaBrand(oldVal, nextVal.trim()); else if (t === 'method') renamePaymentMethod(oldVal, nextVal.trim()); else if (t === 'lead') renameLeadSourceOption(oldVal, nextVal.trim()); else if (t === 'jenis') renameJenisKegiatanOption(oldVal, nextVal.trim()); else if (t === 'profesi') renameProfesiOption(oldVal, nextVal.trim()); else if (t === 'spesialis') renameSpesialisOption(oldVal, nextVal.trim());
         renderOptionManagerList(); if (optManagerCtx.onDone) optManagerCtx.onDone(nextVal.trim());
       }));
       listEl.querySelectorAll('[data-opt-del]').forEach(btn => btn.addEventListener('click', () => {
         const val = items[Number(btn.dataset.optDel)], t = optManagerCtx.type;
-        if (t === 'method') deletePaymentMethod(val); else if (t === 'lead') deleteLeadSourceOption(val); else if (t === 'jenis') deleteJenisKegiatanOption(val); else if (t === 'profesi') deleteProfesiOption(val); else if (t === 'spesialis') deleteSpesialisOption(val);
+        if (t === 'brand') simpanBrand(daftarBrand.filter(b => b !== val)); else if (t === 'method') deletePaymentMethod(val); else if (t === 'lead') deleteLeadSourceOption(val); else if (t === 'jenis') deleteJenisKegiatanOption(val); else if (t === 'profesi') deleteProfesiOption(val); else if (t === 'spesialis') deleteSpesialisOption(val);
         renderOptionManagerList(); if (optManagerCtx.onDone) optManagerCtx.onDone('');
       }));
     }
     document.getElementById('optAddBtn').addEventListener('click', () => {
       if (!optManagerCtx) return; const val = document.getElementById('optNewInput').value.trim(); if (!val) return; const t = optManagerCtx.type;
-      if (t === 'method') addPaymentMethod(val); else if (t === 'lead') addLeadSourceOption(val); else if (t === 'jenis') addJenisKegiatanOption(val); else if (t === 'profesi') addProfesiOption(val); else if (t === 'spesialis') addSpesialisOption(val);
+      if (t === 'brand') simpanBrand([...daftarBrand, val]); else if (t === 'method') addPaymentMethod(val); else if (t === 'lead') addLeadSourceOption(val); else if (t === 'jenis') addJenisKegiatanOption(val); else if (t === 'profesi') addProfesiOption(val); else if (t === 'spesialis') addSpesialisOption(val);
       document.getElementById('optNewInput').value = ''; renderOptionManagerList(); if (optManagerCtx.onDone) optManagerCtx.onDone(val);
     });
     document.getElementById('closeOptManagerBtn').addEventListener('click', () => { document.getElementById('optionManagerModal').classList.add('hidden'); optManagerCtx = null; });
@@ -2704,7 +2725,10 @@
     }
 
     function renderDashboard() {
-      const brand = document.getElementById('dashBrandFilter').value, startDate = document.getElementById('dashStartDate').value || startOfMonthJakarta(), endDate = document.getElementById('dashEndDate').value || todayJakarta();
+      const elBrand = document.getElementById('dashBrandFilter'), pilihanBrand = elBrand.value;
+      elBrand.innerHTML = '<option value="">Semua Brand</option>' + semuaBrand().map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+      elBrand.value = pilihanBrand;
+      const brand = elBrand.value, startDate = document.getElementById('dashStartDate').value || startOfMonthJakarta(), endDate = document.getElementById('dashEndDate').value || todayJakarta();
       const pilihKeg = document.getElementById('dashKegiatanFilter');
       const cari = document.getElementById('dashKegiatanCari').value.trim().toLowerCase();
       const daftarKeg = webinarList.filter(w => (!brand || w.brand === brand) && (!cari || String(w.nama_webinar || '').toLowerCase().includes(cari)));
@@ -4613,8 +4637,10 @@
         loadWilayah();
       } else {
         const jenisOpts = getJenisKegiatanOptions();
-        wrap.innerHTML = `<div><label>Brand <span class="req">*</span></label><select id="gf_brand" required>${BRAND_OPTIONS.map(b => `<option value="${escapeHtml(b)}" ${row?.brand === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')}</select></div><div><label>Nama Kegiatan <span class="req">*</span></label><input id="gf_nama" value="${escapeHtml(row?.nama_webinar || '')}" required /></div><div><label>Judul Panggilan</label><input id="gf_panggil" value="${escapeHtml(row?.judul_panggilan || '')}" /></div><div><div class="label-inline"><label for="gf_jenis">Jenis Kegiatan</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddJenisBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManJenisBtn">Kelola</button></span></div><select id="gf_jenis">${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${row?.jenis_kegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></div><div><label>Tanggal Mulai <span class="req">*</span></label><input id="gf_tgl" type="date" value="${escapeHtml((row?.tanggal_mulai || todayJakarta()).slice(0, 10))}" required /></div>`;
-        const jSel = document.getElementById('gf_jenis');
+        wrap.innerHTML = `<div><div class="label-inline"><label for="gf_brand">Brand <span class="req">*</span></label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddBrandBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManBrandBtn">Kelola</button></span></div><select id="gf_brand" required>${opsiBrand(row?.brand || daftarBrand[0])}</select></div><div><label>Nama Kegiatan <span class="req">*</span></label><input id="gf_nama" value="${escapeHtml(row?.nama_webinar || '')}" required /></div><div><label>Judul Panggilan</label><input id="gf_panggil" value="${escapeHtml(row?.judul_panggilan || '')}" /></div><div><div class="label-inline"><label for="gf_jenis">Jenis Kegiatan</label><span class="mini-actions"><button type="button" class="mini-link-btn" id="gfAddJenisBtn">+ Baru</button><button type="button" class="mini-link-btn" id="gfManJenisBtn">Kelola</button></span></div><select id="gf_jenis">${jenisOpts.map(o => `<option value="${escapeHtml(o)}" ${row?.jenis_kegiatan === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></div><div><label>Tanggal Mulai <span class="req">*</span></label><input id="gf_tgl" type="date" value="${escapeHtml((row?.tanggal_mulai || todayJakarta()).slice(0, 10))}" required /></div>`;
+        const jSel = document.getElementById('gf_jenis'), bSel = document.getElementById('gf_brand');
+        document.getElementById('gfAddBrandBtn').onclick = () => { const v = String(prompt('Brand baru:') || '').trim(); if (v) { simpanBrand([...daftarBrand, v]); bSel.innerHTML = opsiBrand(v); } };
+        document.getElementById('gfManBrandBtn').onclick = () => openOptionManager('brand', v => { bSel.innerHTML = opsiBrand(v || (daftarBrand.includes(bSel.value) ? bSel.value : daftarBrand[0])); });
         document.getElementById('gfAddJenisBtn').onclick = () => { const v = addJenisKegiatanOption(prompt('Jenis kegiatan baru:')); if (v) { jSel.innerHTML = getJenisKegiatanOptions().map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); jSel.value = v; } };
         document.getElementById('gfManJenisBtn').onclick = () => openOptionManager('jenis', v => { jSel.innerHTML = getJenisKegiatanOptions().map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); if (v) jSel.value = v; });
       }
@@ -5260,6 +5286,7 @@ function ringkasKegiatan(id) {
   async function muatTipe() {
     const { data } = await db.from('pengaturan').select('nilai').eq('kunci', 'tipe_workshop').maybeSingle();
     if (Array.isArray(data?.nilai)) daftarTipe = data.nilai;
+    await muatBrand();
   }
   async function simpanTipe(daftar) {
     const { error } = await db.from('pengaturan').upsert({ kunci: 'tipe_workshop', nilai: daftar });
