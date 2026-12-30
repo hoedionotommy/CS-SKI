@@ -5564,5 +5564,184 @@ function ringkasKegiatan(id) {
   }, 500);
 })();
 </script>
+<script>
+// ===== REVISI PEMBAYARAN + DP =====
+(() => {
+  const $ = id => document.getElementById(id);
+  const rp = n => formatRibuan(n) || '0';
+  const cb = $('payUseDpCheck'), dpEl = $('payDpNominal'), nomEl = $('payNominal');
+  let manual = null, trxAktif = null, membuka = false;
+
+  const barisEdit = () => pembayaranList.find(p => String(p.id) === $('payEditId').value) || null;
+
+  function hitung() {
+    const trxId = Number($('payTrxSelect').value || 0);
+    const grp = buildGroupedSalesRows().find(g => g.items.some(t => Number(t.id) === trxId)) || null;
+    const edit = barisEdit();
+    const nomLama = edit ? Number(edit.nominal || 0) - getRefundAmountForPayment(edit) : 0;
+    const dpLama = edit ? extractDpUsedAmount(edit) : 0;
+    const lain = grp ? Math.max(0, Number(grp.terbayar || 0) - nomLama) : 0;
+    const sisa = grp ? Math.max(0, Number(grp.total_tagihan || 0) - lain) : 0;
+    const saldo = grp ? getDpSaldoByWa(grp.nomor_wa) + dpLama : 0;
+    const dp = cb.checked ? Math.min(parseNum(dpEl.value), saldo, sisa) : 0;
+    return { trxId, grp, edit, dpLama, sisa, saldo, dp };
+  }
+
+  function dpSumber(h) {
+    const tag = h.edit ? extractTaggedDpIds(h.edit.keterangan) : [];
+    const milik = dpList.filter(d => normalizeWa(d.nomor_wa) === normalizeWa(h.grp.nomor_wa) && String(d.status || 'Aktif') !== 'Batal');
+    return milik.find(d => tag.includes(Number(d.id))) || milik.find(d => Number(d.sisa_saldo ?? d.nominal ?? 0) > 0);
+  }
+
+  // Dikunci HANYA jika DP melunasi seluruh sisa tagihan
+  function terapkan() {
+    const h = hitung();
+    dpEl.disabled = !cb.checked;
+    const kunci = h.sisa > 0 && h.dp >= h.sisa;
+    if (kunci) {
+      if (!manual) manual = { tgl: $('payTanggalBayar').value, jam: $('payJamBayar').value };
+      const d = dpSumber(h);
+      if (d) {
+        $('payTanggalBayar').value = String(d.tanggal_dp || todayJakarta()).slice(0, 10);
+        $('payJamBayar').value = formatTime24(d.jam_bayar) !== '-' ? formatTime24(d.jam_bayar) : nowTimeJakarta();
+      }
+      nomEl.value = '0';
+    } else if (manual) {
+      $('payTanggalBayar').value = manual.tgl;
+      $('payJamBayar').value = manual.jam;
+      manual = null;
+    }
+    applyDpLockUI(kunci);
+  }
+
+  const refreshLama = refreshPaySummaryAndDp;
+  refreshPaySummaryAndDp = function () {
+    refreshLama();
+    if (membuka) return;
+    const id = Number($('payTrxSelect').value || 0);
+    if (cb.disabled || id !== trxAktif) {
+      cb.checked = false; dpEl.value = '';
+      if (id !== trxAktif) { trxAktif = id; nomEl.value = rp(hitung().sisa); }
+    }
+    terapkan();
+  };
+
+  const bukaLama = openPaymentModal;
+  openPaymentModal = function (...args) {
+    if (trxTerarsip(args[1]?.transaksi_id || args[0])) return bukaLama(...args);
+    membuka = true; manual = null;
+    try { bukaLama(...args); } finally { membuka = false; }
+    const h = hitung();
+    trxAktif = h.trxId;
+    // Saat edit: kolom nominal hanya uang di luar DP (tidak dobel)
+    if (h.edit) nomEl.value = rp(Math.max(0, Number(h.edit.nominal || 0) - h.dpLama));
+    if (cb.disabled) { cb.checked = false; dpEl.value = ''; }
+    terapkan();
+  };
+
+  // Mengganti perilaku lama pada centang DP, nominal DP, dan nominal bayar
+  function ganti(e) {
+    const el = e.target;
+    const cocok = (el === cb && e.type === 'change') || ((el === dpEl || el === nomEl) && e.type === 'input');
+    if (!cocok) return;
+    e.stopImmediatePropagation();
+    markDraftDirty();
+    if (el === cb) {
+      const h = hitung();
+      const pakai = cb.checked ? Math.min(h.saldo, h.sisa) : 0;
+      dpEl.value = pakai ? rp(pakai) : '';
+      nomEl.value = rp(h.sisa - pakai);
+      terapkan();
+      $('payKeterangan').syncAuto?.(true);
+    } else if (el === dpEl) {
+      const ketik = parseNum(dpEl.value);
+      dpEl.value = ketik ? rp(ketik) : '';
+      const h = hitung();
+      if (ketik > h.dp) { dpEl.value = rp(h.dp); showToast('warn', `DP maksimal Rp ${rp(h.dp)}.`); }
+      nomEl.value = rp(h.sisa - h.dp);
+      terapkan();
+    } else {
+      const ketik = parseNum(nomEl.value), h = hitung(), maks = h.sisa - h.dp;
+      nomEl.value = ketik ? rp(Math.min(ketik, maks)) : '';
+      if (ketik > maks) showToast('warn', `Total pembayaran tidak boleh melebihi tagihan (maks. Rp ${rp(maks)}).`);
+    }
+  }
+  document.addEventListener('change', ganti, true);
+  document.addEventListener('input', ganti, true);
+
+  async function simpanBayar() {
+    const alertEl = $('paymentModalAlert'); alertEl.classList.add('hidden');
+    const isFree = isFreePackageMode($('payPackageMode').value || 'dapat_skp');
+    const h = hitung(), editId = $('payEditId').value;
+    if (!h.grp) return showToast('error', 'Pilih tagihan / faktur terlebih dahulu.', 3000);
+    const dp = isFree ? 0 : h.dp;
+    const cash = isFree ? 0 : parseNum(nomEl.value);
+    const total = dp + cash;
+    if (!isFree && total <= 0) return showToast('error', 'Nominal pembayaran harus lebih dari 0.', 3000);
+    if (total > h.sisa) return showToast('error', `Total pembayaran melebihi sisa tagihan Rp ${rp(h.sisa)}.`, 4000);
+    const tgl = $('payTanggalBayar').value || todayJakarta();
+    const jam = formatTime24($('payJamBayar').value) || nowTimeJakarta();
+    const metode = dp > 0 && cash === 0 ? 'Saldo DP' : $('payMetode').value;
+    const rekening = metode === 'Saldo DP' ? null : $('payRekening').value;
+    if (!isFree && metode !== 'Saldo DP' && (!metode || !rekening)) return showToast('error', 'Metode bayar (dari) dan rekening tujuan (ke) wajib diisi.', 3500);
+
+    const ketBase = $('payKeterangan').value.replace(/\s*\[DP(_ID)?:\d+\]/g, '').trim() || `${dp > 0 ? 'DP' : 'Transaksi'} - ${h.grp.kode_transaksi}`;
+    const aktif = dpList.filter(d => normalizeWa(d.nomor_wa) === normalizeWa(h.grp.nomor_wa) && String(d.status || 'Aktif') !== 'Batal' && Number(d.sisa_saldo ?? d.nominal ?? 0) > 0);
+    const ids = new Set([...(h.edit ? extractTaggedDpIds(h.edit.keterangan) : []), ...aktif.map(d => Number(d.id))]);
+    const ket = dp > 0 ? `${ketBase} [DP:${dp}] ${[...ids].map(i => `[DP_ID:${i}]`).join('')}` : ketBase;
+    const isi = { tanggal_bayar: tgl, jam_bayar: jam, nominal: total, nominal_dp: dp, metode_pembayaran: metode, rekening_tujuan: rekening, keterangan: ket };
+
+    try {
+      if (editId) {
+        const { data, error } = await db.from('pembayaran').update(isi).eq('id', editId).eq('diubah_pada', $('payEditId').dataset.versi).select('id');
+        if (error) throw error;
+        if (!data.length) { muatTerakhir = 0; throw new Error('Pembayaran ini baru saja diubah pengguna lain. Tutup form, lalu buka lagi.'); }
+      } else {
+        const { error } = await insertPembayaranSafe([{ ...isi, transaksi_id: h.grp.items[0].id, nomor_wa: h.grp.nomor_wa, jenis: dp > 0 ? 'Potong DP' : 'Pelunasan', status: 'Aktif', dicatat_oleh: currentUserEmail }]);
+        if (error) throw error;
+      }
+      await refreshAllCaches();
+      clearDraftDirty(); showToast('success', 'Pembayaran tersimpan.', 3000);
+      $('paymentModal').classList.add('hidden'); modalStack = []; returnToSalesAutoAfterPay = false;
+      navigateTo(currentNav === 'record_penjualan' ? 'record_penjualan' : 'pembayaran');
+    } catch (err) {
+      alertEl.className = 'alert error'; alertEl.textContent = err.message;
+      showToast('error', err.message, 3000);
+    }
+  }
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'paymentForm') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    sekaliSaja(simpanBayar);
+  }, true);
+
+  // Edit DP tidak menimpa tanggal pembayaran yang belum terkunci
+  syncDpPaymentsWithDpRow = async function (dpRow) {
+    if (!dpRow) return;
+    const tag = `[DP_ID:${dpRow.id}]`;
+    const terkait = pembayaranList.filter(p => String(p.status || 'Aktif') !== 'Batal' && isDpPaymentRow(p) && String(p.keterangan || '').includes(tag));
+    for (const p of terkait) {
+      const lama = extractDpUsedAmount(p), cash = Math.max(0, Number(p.nominal || 0) - lama);
+      const pakai = Math.min(lama, Number(dpRow.nominal || 0));
+      const isi = { nominal: pakai + cash, nominal_dp: pakai, keterangan: String(p.keterangan || '').replace(/\[DP:\d+\]/, `[DP:${pakai}]`) };
+      if (cash === 0 && findGroupByTrxId(p.transaksi_id)?.sisa === 0) {
+        isi.tanggal_bayar = dpRow.tanggal_dp;
+        isi.jam_bayar = formatTime24(dpRow.jam_bayar) !== '-' ? formatTime24(dpRow.jam_bayar) : p.jam_bayar;
+      }
+      const { error } = await db.from('pembayaran').update(isi).eq('id', p.id);
+      if (error) throw error;
+    }
+    await refreshAllCaches();
+  };
+
+  // Paste Otomatis juga tidak boleh bayar melebihi tagihan
+  const autoLama = saveAutoValidatedBatch;
+  saveAutoValidatedBatch = async function () {
+    const lebih = autoValidatedRows.filter(r => r.selected && !isFreePackageMode(r.pkgMode) && Number(r.payAmount || 0) > Number(r.tagihan || 0));
+    if (lebih.length) { showToast('error', `Bayar melebihi tagihan: ${lebih.map(r => r.nama).slice(0, 3).join(', ')}`, 5000); return null; }
+    return autoLama();
+  };
+})();
+</script>
 </body>
 </html>
