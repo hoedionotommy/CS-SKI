@@ -211,6 +211,10 @@
     .col-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer; }
     .col-opt input { width: auto; }
     #deptBaris tr[draggable="true"] { cursor: grab; }
+    #deptIsi table.grid-excel { table-layout:fixed; min-width:0; }
+    #deptIsi table.grid-excel td { min-width:0 !important; white-space:normal !important; overflow:hidden; overflow-wrap:anywhere; }
+    #deptIsi table.grid-excel th { white-space:normal; overflow:hidden; }
+    #deptIsi .col-resizer { touch-action:none; }
     #dataBody tr[draggable="true"] { cursor: grab; }
     #dataBody tr.drag-order-active { opacity: .45; }
     #dataBody .order-grip { cursor: grab; color: var(--muted); font-size: 18px; user-select: none; }
@@ -4711,6 +4715,23 @@
     'Tanggal', 'Jam', 'Brand', 'Nama', 'Judul Panggilan',
     'WA', 'Kegiatan', 'Nominal', 'Ke', 'Dicatat oleh', 'Ditandai oleh'
   ];
+  // Lebar kolom Departemen (px), bisa ditarik dan tersimpan di browser ini
+  const LEBAR_KEY = 'sk_dept_col_widths_v1';
+  const LEBAR_AWAL = {
+    No: 52, Geser: 60, cek_akun: 64, cek_order: 64, masuk_grup: 64, sudah_accurate: 64,
+    Tanggal: 105, Jam: 80, Brand: 130, Nama: 220, 'Judul Panggilan': 180, WA: 135,
+    Kegiatan: 340, Nominal: 120, Ke: 140, 'Dicatat oleh': 120, 'Ditandai oleh': 180
+  };
+  function bacaLebar() {
+    try { return JSON.parse(localStorage.getItem(LEBAR_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  const lebarKolom = bacaLebar();
+  const lebar = k => Number(lebarKolom[k]) || LEBAR_AWAL[k] || 120;
+  const gagang = k => `<span class="col-resizer" data-lebar="${esc(k)}"></span>`;
+  function aturLebarTabel() {
+    const t = $('deptIsi').querySelector('table');
+    if (t) t.style.width = [...t.querySelectorAll('col')].reduce((a, c) => a + parseFloat(c.style.width), 0) + 'px';
+  }
   const stateDept = { filters: {}, sortKey: null, sortDir: 'asc', order: [] };
   let dasar = [];
   let tampil = [];
@@ -4781,7 +4802,7 @@
     stateDept.order.forEach(id => { if (byId.has(id)) { ordered.push(byId.get(id)); byId.delete(id); } });
     records.forEach(x => { if (byId.has(x.id)) { ordered.push(x); byId.delete(x.id); } });
     stateDept.order = ordered.map(x => x.id);
-    return ordered.map((x, i) => ({ ...x, no: i + 1 }));
+    return ordered;
   }
 
   function gambarDept() {
@@ -4789,7 +4810,10 @@
     const cari = $('deptCari').value.trim().toLocaleLowerCase('id');
     const allOrdered = applySavedOrder(getDeptRecords());
     // Daftar aktif hanya memuat data yang belum dicentang; data yang dicentang pindah ke Arsip.
-    dasar = allOrdered.filter(x => Boolean(selesai(x.p)) === tampilArsipDept &&
+    // Nomor mulai dari 1 lagi di daftar Aktif maupun Arsip, jadi tidak bolong setelah data diarsip.
+    const daftar = allOrdered.filter(x => Boolean(selesai(x.p)) === tampilArsipDept)
+      .map((x, i) => ({ ...x, no: i + 1 }));
+    dasar = daftar.filter(x =>
       (!cari || [
         x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
         x.nominal, x.rekening, x.dicatat, x.ditandai
@@ -4813,15 +4837,19 @@
     const cek = kolomCek(), dua = cek.length > 1;
     if (!$('deptHead') || table.dataset.mode !== kol) {
       table.dataset.mode = kol; table.classList.toggle('dua-cek', dua);
+      const kolom = ['No', 'Geser', ...cek, ...KOL_DEPT];
       table.innerHTML = `
         <table class="grid-excel">
+          <colgroup>${kolom.map(k => `<col data-col="${esc(k)}" style="width:${lebar(k)}px">`).join('')}</colgroup>
           <thead id="deptHead"><tr>
-            <th style="width:38px;">Geser</th>
-            ${cek.map(k => `<th style="width:56px;">${LABEL_CEK[k] || 'Status'}<br><input type="checkbox" data-semua="${k}" style="width:auto;" title="Centang semua baris yang tampil" aria-label="Centang semua ${LABEL_CEK[k] || ''}"></th>`).join('')}<th style="width:42px;">No</th>
-            ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button></th>`).join('')}
+            <th>No${gagang('No')}</th>
+            <th>Geser${gagang('Geser')}</th>
+            ${cek.map(k => `<th>${LABEL_CEK[k] || 'Status'}<br><input type="checkbox" data-semua="${k}" style="width:auto;" title="Centang semua baris yang tampil" aria-label="Centang semua ${LABEL_CEK[k] || ''}">${gagang(k)}</th>`).join('')}
+            ${KOL_DEPT.map((k, i) => `<th>${esc(k)} <button type="button" class="col-menu-btn" data-saring="${i}">▾</button>${gagang(k)}</th>`).join('')}
           </tr></thead>
           <tbody id="deptBaris"></tbody>
         </table>`;
+      aturLebarTabel();
     }
 
     document.querySelectorAll('#deptHead [data-saring]').forEach(th =>
@@ -4841,9 +4869,9 @@
 
     $('deptBaris').innerHTML = tampil.slice(awal, awal + ukuran).map(x => `
       <tr class="${selesai(x.p) ? 'sudah' : ''}" draggable="true" data-dept-row="${esc(x.id)}">
+        <td><b>${x.no}</b></td>
         <td style="text-align:center;cursor:grab;" title="Tarik untuk mengurutkan">⠿</td>
         ${cek.map(k => `<td style="text-align:center;"><input type="checkbox" data-tandai="${esc(x.id)}" data-kol="${k}" ${x.p[k] ? 'checked' : ''} style="width:auto;" aria-label="${LABEL_CEK[k] || 'Status'}"></td>`).join('')}
-        <td><b>${x.no}</b></td>
         ${[
           x.tanggal, x.jam, x.brand, x.nama, x.judul, x.wa, x.kegiatan,
           'Rp ' + formatRibuan(x.nominal), x.rekening, x.dicatat, x.ditandai
@@ -4881,6 +4909,30 @@
       state: stateDept,
       render: gambarDept
     });
+  });
+
+  $('deptIsi').addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-lebar]');
+    if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = h.dataset.lebar;
+    const col = [...$('deptIsi').querySelectorAll('col')].find(c => c.dataset.col === k);
+    const x0 = e.clientX, w0 = parseFloat(col.style.width);
+    h.setPointerCapture(e.pointerId);
+    h.classList.add('resizing');
+    const geser = ev => {
+      lebarKolom[k] = Math.max(40, Math.min(800, w0 + ev.clientX - x0));
+      col.style.width = lebarKolom[k] + 'px';
+      aturLebarTabel();
+    };
+    const selesaiGeser = () => {
+      h.classList.remove('resizing');
+      h.removeEventListener('pointermove', geser);
+      h.removeEventListener('lostpointercapture', selesaiGeser);
+      try { localStorage.setItem(LEBAR_KEY, JSON.stringify(lebarKolom)); } catch (_) {}
+    };
+    h.addEventListener('pointermove', geser);
+    h.addEventListener('lostpointercapture', selesaiGeser);
   });
 
   $('deptIsi').addEventListener('dragstart', e => {
