@@ -1586,6 +1586,10 @@
     function stripPackageTag(ket) { return String(ket || '').replace(/\s*\[PKG:[^\]]+\]\s*/gi, ' ').trim(); }
     function formatPackageLabel(mode) { return PACKAGE_LABELS[mode] || PACKAGE_LABELS.dapat_skp; }
 
+    function bakuKota(nama) {
+      const rapat = v => String(v).toLowerCase().replace(/[\s.\-]+/g, '');
+      return KOTA_OPTIONS_LENGKAP.find(x => rapat(x) === rapat(nama)) || String(nama).toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+    }
     function normalizeKotaDomisili(raw) {
       let s = String(raw || '').trim();
       if (!s || s === '-') return s;
@@ -1600,15 +1604,15 @@
 
       // Jika sumber menyebut jenis wilayah, pertahankan jenisnya untuk semua daerah.
       let m = s.match(/^kota\s+(.+)$/i);
-      if (m) return `${m[1].trim().replace(/\b\w/g, c => c.toUpperCase())} Kota`;
+      if (m) return `${bakuKota(m[1].trim())} Kota`;
       m = s.match(/^(?:kabupaten|kab\.? )\s*(.+)$/i);
-      if (m) return `${m[1].trim().replace(/\b\w/g, c => c.toUpperCase())} Kab`;
+      if (m) return `${bakuKota(m[1].trim())} Kab`;
       m = s.match(/^(.+?)\s+kota$/i);
-      if (m) return `${m[1].trim().replace(/\b\w/g, c => c.toUpperCase())} Kota`;
+      if (m) return `${bakuKota(m[1].trim())} Kota`;
       m = s.match(/^(.+?)\s+kab(?:upaten)?\.?$/i);
-      if (m) return `${m[1].trim().replace(/\b\w/g, c => c.toUpperCase())} Kab`;
+      if (m) return `${bakuKota(m[1].trim())} Kab`;
 
-      return s.replace(/\b\w+/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+      return bakuKota(s);
     }
 
     function populateKotaDatalist() {
@@ -3394,7 +3398,7 @@
       const draw = () => {
         const q = document.getElementById('colMenuFilterInput').value.toLowerCase();
         if (tanggalSaja) return gambarTanggal(document.getElementById('colOptList'), vals, q, bulanBuka);
-        document.getElementById('colOptList').innerHTML = vals.filter(v => !q || v.toLowerCase().includes(q)).map(v => `<label class="col-opt"><input type="checkbox" data-v="${escapeHtml(v)}" ${colSel.has(v) ? 'checked' : ''} /><span>${escapeHtml(v || '(Kosong)')}</span></label>`).join('');
+        document.getElementById('colOptList').innerHTML = vals.filter(v => !q || v.toLowerCase().includes(q)).slice(0, 150).map(v => `<label class="col-opt"><input type="checkbox" data-v="${escapeHtml(v)}" ${colSel.has(v) ? 'checked' : ''} /><span>${escapeHtml(v || '(Kosong)')}</span></label>`).join('');
         document.getElementById('colOptList').querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => cb.checked ? colSel.add(cb.dataset.v) : colSel.delete(cb.dataset.v)));
       };
       draw();
@@ -3763,7 +3767,7 @@
     // PARSER & VALIDATOR PASTE OTOMATIS
     const MONTHS_ID = { januari: '01', jan: '01', februari: '02', feb: '02', maret: '03', mar: '03', april: '04', apr: '04', mei: '05', juni: '06', jun: '06', juli: '07', jul: '07', agustus: '08', agu: '08', ags: '08', september: '09', sep: '09', oktober: '10', okt: '10', november: '11', nov: '11', desember: '12', des: '12' };
     function extractDateFromTextAuto(blk) { const iso = blk.match(/\b(20\d{2}-\d{2}-\d{2})\b/); if (iso) return iso[1]; const m = blk.match(/\b(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|juni|jun|juli|jul|agustus|agu|ags|september|sep|oktober|okt|november|nov|desember|des)(?:\s+(20\d{2}))?\b/i); if (m) return `${m[3] || todayJakarta().slice(0, 4)}-${MONTHS_ID[m[2].toLowerCase()] || '01'}-${String(m[1]).padStart(2, '0')}`; return todayJakarta(); }
-    function extractTimeFromTextAuto(blk) { const m = blk.match(/\b([01]?\d|2[0-3])[:;.]([0-5]\d)(?::([0-5]\d))?\b/); if (!m) return nowTimeJakarta(); return `${String(m[1]).padStart(2, '0')}:${m[2]}`; }
+    function extractTimeFromTextAuto(blk) { const m = blk.match(/\b([01]?\d|2[0-3])(?:\s*[:;；]\s*|\.)([0-5]\d)(?::([0-5]\d))?\b/); if (!m) return nowTimeJakarta(); return `${String(m[1]).padStart(2, '0')}:${m[2]}`; }
     // Cari pilihan buatan sendiri (dropdown) di teks chat; nama terpanjang menang.
     function cariOpsiAuto(teks, opsi) {
       const polos = s => ' ' + String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
@@ -3819,12 +3823,12 @@
       const combined = `${text} ${extractSpecialtyFromNameAuto(nama)}`.toLowerCase();
       for (const option of pool) {
         const code = option.match(/^(Sp\.[^(]+)/i)?.[1]?.trim().toLowerCase();
-        if (code && (combined.includes(code) || combined.replace(/\s/g, '').includes(code.replace(/\s/g, '')))) return option;
+        if (code && new RegExp(code.replace(/\s/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\./g, '\\.\\s*') + '(?![a-z])', 'i').test(combined)) return option;
         if (combined.includes(option.toLowerCase())) return option;
       }
       return '';
     }
-    function isLikelyCityAuto(v) { return Boolean(normalizeCityFromListAuto(v)); }
+    function isLikelyCityAuto(v) { const c = normalizeCityFromListAuto(v).replace(/^(?:kota|kab\.?|kabupaten)\s+|\s+(?:kota|kab)$/gi, ''); return Boolean(c) && KOTA_OPTIONS_LENGKAP.includes(c); }
     function repairAutoPatientFields(row, lama, nama) {
       let usia = row.usia, kota = String(row.kota || '').trim(), instansi = String(row.instansi || '').trim(), profesi = String(row.profesi || '').trim(), spesialis = String(row.spesialis || '').trim();
       if (isNumericAgeAuto(kota)) { if (!isNumericAgeAuto(usia)) usia = Number.parseInt(kota, 10); kota = ''; }
@@ -3849,7 +3853,7 @@
     function extractAmountAuto(blk) { const m = String(blk || '').match(/(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(k|rb|ribu|jt|juta)?\b/i); if (!m) return 0; let n = Number(String(m[1]).replace(',', '.')); const u = (m[2] || '').toLowerCase(); if (u === 'k' || u === 'rb' || u === 'ribu') n *= 1000; if (u === 'jt' || u === 'juta') n *= 1000000; return Math.round(n); }
     function splitTanpaHeaderAuto(rawText) { const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n'), blocks = []; let cur = []; for (const line of lines) { if (/^\s*(?:FORMULIR\s*PENDAFTARAN|DATA\s*PENDAFTARAN)/i.test(line) && cur.some(x => /\b(?:nama|wa|no\.?\s*hp|email|nik)\b/i.test(x))) { blocks.push(cur.join('\n').trim()); cur = [line]; } else cur.push(line); } if (cur.join('\n').trim()) blocks.push(cur.join('\n').trim()); return blocks.filter(Boolean); }
     // Baris judul tiap peserta: "20 Desember 19:16 99k (BSI) - (Iklan IG)"
-    const HEADER_AUTO = /^\s*\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*(?:\s+20\d{2})?.*?\b\d{1,2}[:;.]\d{2}/i;
+    const HEADER_AUTO = /^\s*(?:\d{1,3}\s*[.)]\s*)?\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*(?:\s+20\d{2})?.*?\b\d{1,2}(?:\s*[:;；]\s*|\.)\d{2}/i;
     function splitBlocksAuto(rawText) {
       const lines = String(rawText || '').replace(/\r/g, '').split('\n')
         .map(l => l.replace(/^\s*\[\d{1,2}[.:]\d{2}[^\]]*\]\s*[^:]*:\s*/, ''))
@@ -3932,7 +3936,7 @@
         let email = getVal([/(?:Email\s*(?:Plataran|Aktif|LMS)?|E-?mail)\s*[:=-][ \t]*([^\s\n,;]+)/i]);
         let kota = normalizeKotaDomisili(getVal([/(?:Kota\s*Domisili|Kabupaten|Kab\.?|Kota|Domisili)\s*[:=-][ \t]*([^\n]+)/i]));
         let instansi = getVal([/(?:Asal\s*Instansi|Instansi|RS|Klinik)\s*[:=-][ \t]*([^\n]+)/i]);
-        let profesi = mapProfesiAuto(getVal([/Profesi\s*[:=-][ \t]*([^\n]+)/i]));
+        let profesi = mapProfesiAuto(getVal([/Profesi(?:\s*\/\s*Spesiali(?:s|sasi))?\s*[:=-][ \t]*([^\n]+)/i]));
         let spesialis = getVal([/Spesialis\s*[:=-][ \t]*([^\n]+)/i]);
         let jk = mapGenderAuto(getVal([/(?:Jenis\s*Kelamin|JK)\s*[:=-][ \t]*([^\n]+)/i])) || nikInfo?.jk || '';
         const usiaRaw = parseInt(getVal([/(?:Usia|Umur)\s*[:=-][ \t]*(\d{1,3})/i]), 10);
@@ -3947,16 +3951,16 @@
         const metode = cariDi(x => cariOpsiAuto(x, metodeBuatan)) || (/\bbsi\b/i.test(header) ? 'Transfer BSI' : extractMethodAuto(header || blk));
         const rekeningChat = cariDi(x => cariOpsiAuto(x, daftarRekening().filter(r => r !== 'Mandiri'))) || 'Mandiri';
         // Data singkat: baris pertama setelah judul dianggap nama, lalu dicari di database
-        if (!nama && header) nama = (blk.split('\n').slice(1).find(l => l.trim() && !/[:=]|formulir|tanpa\s*skp|terima\s*kasih/i.test(l)) || '').trim();
+        if (!nama && header) nama = (blk.split('\n').slice(1).map(l => l.replace(/\s*\((?!\s*K\s*\)).*$/i, '')).find(l => l.trim() && !/[:=]|formulir|tanpa\s*skp|terima\s*kasih/i.test(l)) || '').trim();
         // Buang keterangan tambahan dalam tanda kurung di belakang nama, misalnya '(web semaglutide 2)'.
-        nama = nama.replace(/\s*\([^)]*\)\s*$/, '').trim();
+        nama = nama.replace(/\s*\((?!\s*K\s*\))[^)]*\)?\s*$/i, '').trim();
         const lama = cariPelangganAuto(wa, email, nama, nik);
         if (lama && semuaWa(lama).includes(wa)) wa = normalizeWa(lama.nomor_wa);
         if (lama) {
           if (namaPolos(nama) === namaPolos(lama.nama_lengkap_gelar)) nama = lama.nama_lengkap_gelar;
           wa = wa || normalizeWa(lama.nomor_wa); email = email || lama.email_plataran || ''; kota = kota || lama.kota_domisili || '';
           instansi = instansi || lama.asal_instansi || ''; spesialis = spesialis || lama.spesialis || ''; jk = jk || lama.jenis_kelamin || '';
-          usia = usia ?? lama.usia ?? null; if (!/Profesi[ \t]*[:=-][ \t]*\S/i.test(blk)) profesi = lama.label_profesi || profesi;
+          usia = usia ?? lama.usia ?? null; if (!/Profesi(?:[ \t]*\/[ \t]*Spesiali(?:s|sasi))?[ \t]*[:=-][ \t]*\S/i.test(blk)) profesi = lama.label_profesi || profesi;
         }
         const repaired = repairAutoPatientFields({ usia, kota, instansi, profesi, spesialis }, lama, nama);
         usia = repaired.usia; kota = repaired.kota; instansi = repaired.instansi; profesi = repaired.profesi; spesialis = repaired.spesialis;
@@ -5741,215 +5745,6 @@ function ringkasKegiatan(id) {
     if (lebih.length) { showToast('error', `Bayar melebihi tagihan: ${lebih.map(r => r.nama).slice(0, 3).join(', ')}`, 5000); return null; }
     return autoLama();
   };
-})();
-</script>
-<style>.galat{border:2px solid #dc2626!important;background:#fee2e2!important;color:#7f1d1d!important}</style>
-<script>
-// ===== REVISI: search per menu, validasi list, keterangan, nomor rekening, laporan =====
-const bersih = s => String(s || '').replace(/\[(PKG|GRP|DP|DP_ID|PAYMENT_ID):[^\]]*\]/g, '').trim();
-function noUrut() {
-  const n = {}, m = new Map(), k = p => `${p.tanggal_bayar} ${p.jam_bayar || ''}`;
-  getActivePembayaranList().sort((a, b) => k(a).localeCompare(k(b)) || a.id - b.id).forEach(p => { const r = p.rekening_tujuan || '-'; m.set(p.id, n[r] = (n[r] || 0) + 1); });
-  return m;
-}
-(() => {
-  const $ = id => document.getElementById(id), box = $('pelangganQuickSearch'), cari = {};
-  const low = s => String(s || '').trim().toLocaleLowerCase('id');
-
-  // SEARCH sendiri per menu
-  const nav0 = navigateTo;
-  navigateTo = async function (nav, diam) {
-    pelangganQuickSearchTerm = low(cari[nav]);
-    await nav0(nav, diam);
-    box.classList.toggle('hidden', nav === 'dashboard');
-    if (document.activeElement !== box) box.value = cari[nav] || '';
-    if (!['pelanggan', 'record_penjualan', 'pembayaran'].includes(nav)) box.placeholder = '🔎 Cari di menu ini...';
-  };
-  let jeda;
-  box.addEventListener('input', () => { cari[currentNav] = box.value; pelangganQuickSearchTerm = low(box.value); clearTimeout(jeda); jeda = setTimeout(renderTable, 250); });
-  $('reloadBtn').addEventListener('click', () => { delete cari[currentNav]; pelangganQuickSearchTerm = ''; box.value = ''; }, true);
-  const tabel0 = renderTable;
-  renderTable = function () {
-    tabel0();
-    const q = pelangganQuickSearchTerm;
-    if (!q || ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) return;
-    currentRowsCache = currentRowsCache.filter(x => low(JSON.stringify([x, pelangganMapByWa.get(normalizeWa(x.nomor_wa))?.nama_lengkap_gelar])).includes(q)).map((x, i) => ({ ...x, _no_statis: i + 1 }));
-    pagerState.items = currentRowsCache; renderPagedRows();
-  };
-
-  // Kolom Keterangan, Metode, Rekening, nomor per rekening
-  let urut = new Map();
-  const val0 = colVal;
-  colVal = (r, k) => k === '_ket' ? bersih(r.keterangan) : k === '_urut' ? String(urut.get(r.id) || '') : val0(r, k);
-  const baris0 = renderPagedRows;
-  renderPagedRows = function () {
-    urut = noUrut(); baris0();
-    if (!pagerState.items.length || currentNav === 'refund_penjualan') return;
-    const kol = [...(currentNav === 'pembayaran' ? [['Metode Bayar', 'metode_pembayaran'], ['Ke Rekening', 'rekening_tujuan'], ['No. per Rekening', '_urut']] : []), ['Keterangan', '_ket']];
-    const head = $('dataHead').rows[0], awal = (pagerState.page - 1) * pagerState.size;
-    kol.forEach(([label, key]) => {
-      head.insertAdjacentHTML('beforeend', thFilter(label, key, key === '_ket' ? 260 : 150));
-      const b = head.lastElementChild.querySelector('button');
-      b.addEventListener('click', e => { e.stopPropagation(); openColMenu(b, key, label); });
-    });
-    [...$('dataBody').rows].forEach((tr, i) => kol.forEach(([, key]) => {
-      const td = tr.insertCell(); td.textContent = colVal(pagerState.items[awal + i], key) || '-'; td.title = td.textContent;
-    }));
-    attachColumnResizers();
-  };
-
-  // DROPDOWN ketik: saat diklik semua pilihan list tampil
-  document.addEventListener('focusin', e => { const el = e.target; if (!el.matches?.('input[list]') || !el.value) return; el.dataset.lama = el.value; el.placeholder = el.value; el.value = ''; delete el.dataset.ketik; });
-  document.addEventListener('input', e => { e.target.dataset.ketik = '1'; e.target.classList.remove('galat'); });
-  document.addEventListener('focusout', e => { const el = e.target; if (el.dataset?.lama && !el.value && !el.dataset.ketik) el.value = el.dataset.lama; if (el.dataset) delete el.dataset.lama; });
-
-  // VALIDASI: hanya nilai dari list
-  const ada = (v, list) => !v || list.some(x => low(x) === low(v));
-  const kota = () => KOTA_OPTIONS_LENGKAP.flatMap(n => [n, n + ' Kota', n + ' Kab']);
-  const arahkan = (el, pesan) => { showToast('error', pesan, 5000); if (el) setTimeout(() => { el.classList.add('galat'); el.title = pesan; el.scrollIntoView({ block: 'center', inline: 'center' }); el.focus({ preventScroll: true }); el.classList.add('galat'); }, 150); };
-  function salah(r) {
-    const s = [], bayar = !isFreePackageMode(r.pkgMode) && r.payAmount > 0, web = r.webId || $('autoWebinarSelect').value;
-    if (!r.nama) s.push(['nama', 'Nama wajib diisi']);
-    if (!r.wa && !r.email) s.push(['wa', 'Isi WA atau email']);
-    if (!ada(r.kota, kota())) s.push(['kota', 'Kota tidak ada di list']);
-    if (r.profesi !== 'Umum' && !ada(r.profesi, getProfesiOptions())) s.push(['profesi', 'Profesi tidak ada di list']);
-    if (!ada(r.spesialis, getSpesialisOptions(r.profesi))) s.push(['spesialis', 'Spesialis tidak ada di list']);
-    if (!ada(r.jk, ['L', 'P'])) s.push(['jk', 'JK hanya L atau P']);
-    if (!r.pkgMode) s.push(['pkgMode', 'Pilih SKP / Akses']);
-    if (window.adalahWorkshop?.(webinarMapById.get(String(web))) && !r.tipe) s.push(['tipe', 'Type wajib diisi']);
-    if (!ada(r.metode, getPaymentMethods()) || (bayar && !r.metode)) s.push(['metode', 'Metode bayar harus dari list']);
-    if (bayar && !r.rekening) s.push(['rekening', 'Rekening tujuan wajib diisi']);
-    return s;
-  }
-  const sel = (f, i) => document.querySelector(`#autoPreviewBody [data-ap-f="${f}"][data-i="${i}"]`);
-  const pratinjau0 = renderAutoPreviewTable;
-  renderAutoPreviewTable = function () {
-    pratinjau0();
-    autoValidatedRows.forEach((r, i) => salah(r).forEach(([f, p]) => { const el = sel(f, i); if (el) { el.classList.add('galat'); el.title = p; } }));
-  };
-  const simpanAuto0 = saveAutoValidatedBatch;
-  saveAutoValidatedBatch = async function () {
-    const i = autoValidatedRows.findIndex(r => r.selected && salah(r).length);
-    if (i < 0) return simpanAuto0();
-    const [f, p] = salah(autoValidatedRows[i])[0];
-    arahkan(sel(f, i), `Baris ${i + 1}: ${p}`); return null;
-  };
-
-  // TAB pindah antar kolom tabel walau tabel digambar ulang
-  document.addEventListener('keydown', e => {
-    const wadah = e.target.closest?.('#autoPreviewBody,#imporBody');
-    if (e.key !== 'Tab' || !wadah || ['date', 'time'].includes(e.target.type)) return;
-    const q = 'input:not([type=checkbox]):not([disabled]),select:not([disabled])', semua = [...wadah.querySelectorAll(q)];
-    const n = semua.indexOf(e.target) + (e.shiftKey ? -1 : 1);
-    if (n < 0 || n >= semua.length) return;
-    e.preventDefault(); e.target.blur();
-    setTimeout(() => wadah.querySelectorAll(q)[n]?.focus(), 0);
-  });
-
-  // Tabel impor
-  const aturan = { jenis_kelamin: v => /^(l|p|laki.*|pria|perempuan|wanita)?$/i.test(v), kota_domisili: v => ada(v, kota()), label_profesi: v => ada(v, getProfesiOptions()), brand: v => ada(v, semuaBrand()), jenis_kegiatan: v => ada(v, getJenisKegiatanOptions()) };
-  const cekImpor = () => [...document.querySelectorAll('#imporBody input')].filter(el => { const k = kolomImpor[el.dataset.c], buruk = aturan[k] && !aturan[k](el.value.trim()); el.classList.toggle('galat', Boolean(buruk)); if (buruk) el.title = `${k}: tidak ada di list`; return buruk; });
-  const impor0 = gambarImpor;
-  gambarImpor = b => { impor0(b); cekImpor(); };
-  $('imporSimpanBtn').addEventListener('click', e => { const el = cekImpor()[0]; if (el) { e.stopImmediatePropagation(); arahkan(el, `Baris ${+el.dataset.r + 1}, ${el.title}`); } }, true);
-
-  // Form pelanggan
-  document.addEventListener('submit', e => {
-    if (e.target.id !== 'genericForm' || editingGenericTable !== 'pelanggan') return;
-    const buruk = [['gf_kota', kota(), 'Kota'], ['gf_prof', [...getProfesiOptions(), 'Umum'], 'Profesi'], ['gf_spec', getSpesialisOptions($('gf_prof').value), 'Spesialis']].find(([id, list]) => !ada($(id).value.trim(), list));
-    if (buruk) { e.preventDefault(); e.stopImmediatePropagation(); arahkan($(buruk[0]), `${buruk[2]} tidak ada di list`); }
-  }, true);
-
-  // Form penjualan + keterangan otomatis saat edit
-  let manual = false;
-  $('salesKeterangan').addEventListener('input', () => { manual = true; });
-  const buka0 = openSalesModal;
-  openSalesModal = (...a) => { manual = false; buka0(...a); };
-  const ketOtomatis = () => {
-    if (!editingSalesGroup || manual) return;
-    const w = [...document.querySelectorAll('.si-web')].map(s => webinarMapById.get(s.value)).filter(Boolean);
-    const nama = pelangganMapByWa.get(normalizeWa($('salesNomorWa').value))?.nama_lengkap_gelar;
-    $('salesKeterangan').value = [nama, ...w.flatMap(x => [x.nama_webinar, x.judul_panggilan])].filter(Boolean).join(' - ');
-  };
-  ['change', 'click'].forEach(ev => $('salesForm').addEventListener(ev, e => { if (e.target.matches('.si-web-search,.si-web,.si-del,#salesCustomerInput')) setTimeout(ketOtomatis); }));
-  const jual0 = saveSalesRecord;
-  saveSalesRecord = async function (bayar) {
-    ketOtomatis();
-    let el = !$('salesCustomerInput').value.trim() ? $('salesCustomerInput') : !$('salesLeadSource').value ? $('salesLeadSource') : null, p = 'Kolom ini wajib diisi';
-    for (const r of document.querySelectorAll('.multi-web-row')) {
-      if (el) break;
-      const c = r.querySelector('.si-web-search'), w = r.querySelector('.si-web').value, t = r.querySelector('.si-tipe');
-      if (!w) { el = c; p = 'Pilih kegiatan dari list'; }
-      else if (window.adalahWorkshop?.(webinarMapById.get(w)) && !t.value) { el = t; p = 'Type wajib diisi'; }
-    }
-    return el ? arahkan(el, p) : jual0(bayar);
-  };
-
-
-  // Label tanggal transaksi
-  const th0 = thFilter;
-  thFilter = (label, ...a) => th0(label === 'Tanggal Closing' ? 'Tanggal Transaksi' : label, ...a);
-  document.querySelectorAll('th.val-grp-trx').forEach(t => { if (t.textContent === 'Tanggal') t.textContent = 'Tanggal Transaksi'; });
-  // Nilai di luar list tetap diterima di pratinjau (lalu ditandai merah)
-  $('autoPreviewBody').addEventListener('change', e => {
-    const { apF: f, i } = e.target.dataset;
-    if (!['kota', 'profesi', 'spesialis'].includes(f)) return;
-    e.stopPropagation(); autoValidatedRows[i][f] = e.target.value.trim(); revalidateAutoRowsState();
-  }, true);
-  // Ekspor: ikut hasil search, label tanggal, keterangan, metode & nomor rekening
-  const ekspor0 = getExportSpec;
-  getExportSpec = function () {
-    const semu = Boolean(pelangganQuickSearchTerm);
-    if (semu) colState.filters.__cari = ['x'];
-    const spec = ekspor0(); delete colState.filters.__cari;
-    const no = noUrut();
-    spec.rows = spec.rows.map(r => {
-      const o = Object.fromEntries(Object.entries(r).map(([k, v]) => [k === 'Tanggal Closing' ? 'Tanggal Transaksi' : k, v]));
-      if (currentNav === 'pembayaran') { const p = pembayaranList.find(x => x.id === r['ID Kwitansi']) || {}; Object.assign(o, { 'Metode Bayar': p.metode_pembayaran || '', 'Ke Rekening': p.rekening_tujuan || '', 'No. per Rekening': no.get(p.id) || '', Keterangan: bersih(p.keterangan) }); }
-      if (currentNav === 'record_penjualan') o.Keterangan = bersih(buildGroupedSalesRows().find(g => normalizeInvoiceKode(g.kode_transaksi) === r['ID Invoice'] && g.nomor_wa === r['Nomor WA'])?.keterangan);
-      if (currentNav === 'pelanggan') o.Keterangan = bersih(pelangganList.find(p => String(r['No. WA']).startsWith(p.nomor_wa))?.keterangan);
-      if (currentNav === 'dp_penjualan') o.Keterangan = bersih(dpList.find(d => d.nomor_wa === r['No. WA'] && Number(d.nominal) === r.Nominal && String(d.tanggal_dp).slice(0, 10) === r.Tanggal)?.keterangan);
-      return o;
-    });
-    return spec;
-  };
-
-  // LAPORAN
-  $('btnPengaturan').insertAdjacentHTML('beforebegin', '<button class="nav-btn" id="btnLaporan" type="button"><span>📑 Laporan</span></button>');
-  document.body.insertAdjacentHTML('beforeend', `<div id="lapModal" class="modal-backdrop hidden"><div class="modal-card"><div class="modal-header"><h3>Laporan</h3><button type="button" class="secondary btn-sm" id="lapTutup">Tutup</button></div>
-    <div class="actions" style="margin-bottom:10px"><select id="lapJenis" style="width:auto"><option value="brand">Per brand</option><option value="peserta">Penjualan per peserta</option><option value="kegiatan">Peserta per kegiatan</option></select><select id="lapBrand" style="width:auto"></select><input type="date" id="lapDari" style="width:auto"><input type="date" id="lapSampai" style="width:auto"><button type="button" class="primary btn-sm" id="lapXls">Excel</button><button type="button" class="primary btn-sm" id="lapPdf">PDF</button></div>
-    <div class="table-wrap" style="max-height:60vh;overflow:auto" id="lapIsi"></div></div></div>`);
-  let spec;
-  function laporan() {
-    const jenis = $('lapJenis').value, brand = $('lapBrand').value, dari = $('lapDari').value, sampai = $('lapSampai').value, map = new Map();
-    const trx = transaksiList.filter(t => { const d = String(t.tanggal_penjualan || '').slice(0, 10); return t.status !== 'Batal' && (!brand || webinarMapById.get(String(t.webinar_id))?.brand === brand) && (!dari || d >= dari) && (!sampai || d <= sampai); });
-    trx.forEach(t => {
-      const w = webinarMapById.get(String(t.webinar_id)) || {}, wa = normalizeWa(t.nomor_wa), nama = pelangganMapByWa.get(wa)?.nama_lengkap_gelar || t.nomor_wa;
-      const k = jenis === 'brand' ? w.brand : jenis === 'peserta' ? wa : `${t.webinar_id}|${wa}`;
-      const x = map.get(k) || { w, wa, nama, keg: new Set(), org: new Set(), n: 0, tag: 0, byr: 0, ket: new Set() };
-      x.keg.add(w.nama_webinar); x.org.add(wa); x.n++; x.tag += Number(t.total_tagihan || 0); x.byr += Number(t.terbayar || 0); x.ket.add(bersih(t.keterangan)); map.set(k, x);
-    });
-    const kunci = x => jenis === 'brand' ? String(x.w.brand) : jenis === 'peserta' ? x.nama : `${x.w.nama_webinar}|${x.nama}`, no = {};
-    const rows = [...map.values()].sort((a, b) => kunci(a).localeCompare(kunci(b), 'id')).map((x, i) => ({
-      ...(jenis === 'brand' ? { No: i + 1, Brand: x.w.brand || '-', 'Jumlah Kegiatan': x.keg.size, Peserta: x.org.size, Penjualan: x.n }
-        : jenis === 'peserta' ? { No: i + 1, Nama: x.nama, WA: x.wa, 'Jumlah Pembelian': x.n, Kegiatan: [...x.keg].join(', ') }
-        : { Kegiatan: x.w.nama_webinar, Brand: x.w.brand, 'No Peserta': no[x.w.id] = (no[x.w.id] || 0) + 1, Nama: x.nama, WA: x.wa }),
-      Tagihan: x.tag, Dibayar: x.byr, Sisa: Math.max(0, x.tag - x.byr), ...(jenis === 'brand' ? {} : { Keterangan: [...x.ket].filter(Boolean).join('; ') }) }));
-    const uang = ['Tagihan', 'Dibayar', 'Sisa'];
-    spec = { title: 'Laporan ' + $('lapJenis').selectedOptions[0].text, subtitle: `Tanggal transaksi: ${dari || '-'} s/d ${sampai || '-'}`, numCols: uang, rows };
-    const c = Object.keys(rows[0] || {});
-    $('lapIsi').innerHTML = rows.length ? `<table class="grid-excel"><thead><tr>${c.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${c.map(x => `<td>${escapeHtml(uang.includes(x) ? 'Rp ' + (formatRibuan(r[x]) || 0) : r[x] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p style="padding:16px">Tidak ada data.</p>';
-  }
-  $('btnLaporan').addEventListener('click', async () => {
-    await refreshAllCaches();
-    $('lapBrand').innerHTML = '<option value="">Semua brand</option>' + semuaBrand().map(b => `<option>${escapeHtml(b)}</option>`).join('');
-    $('lapDari').value = startOfMonthJakarta(); $('lapSampai').value = todayJakarta();
-    laporan(); $('lapModal').classList.remove('hidden'); $('sidebar').classList.remove('open'); $('sidebarOverlay').classList.remove('show');
-  });
-  ['lapJenis', 'lapBrand', 'lapDari', 'lapSampai'].forEach(id => $(id).addEventListener('change', laporan));
-  $('lapTutup').addEventListener('click', () => $('lapModal').classList.add('hidden'));
-  $('lapXls').addEventListener('click', () => exportStyledExcel(spec, 'laporan_' + $('lapJenis').value));
-  $('lapPdf').addEventListener('click', () => exportPdfClean(spec, 'laporan_' + $('lapJenis').value));
 })();
 </script>
 </body>
