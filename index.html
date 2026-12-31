@@ -2946,14 +2946,21 @@
       document.getElementById('openPrimaryActionBtn').classList.toggle('hidden', !meta.showCrud);
       document.getElementById('reloadBtn').classList.toggle('hidden', !meta.showCrud);
       const quickSearch = document.getElementById('pelangganQuickSearch');
-      const tampilQuickSearch = ['pelanggan', 'record_penjualan', 'pembayaran'].includes(nav);
+      const tampilQuickSearch = MENU_CARI.includes(nav);
+      clearTimeout(jedaCariPelanggan);
+      quickSearch.value = cariPerMenu[nav] || '';
+      pelangganQuickSearchTerm = quickSearch.value.trim().toLocaleLowerCase('id');
       quickSearch.classList.toggle('hidden', !tampilQuickSearch);
-      quickSearch.placeholder = nav === 'record_penjualan'
-        ? '🔎 Cari penjualan: nama, WA, invoice, paket, kegiatan, status...'
-        : nav === 'pembayaran'
-          ? '🔎 Cari pembayaran: nama, WA, invoice, kwitansi, paket, kegiatan...'
-          : '🔎 Cari nama, No. WA, email, NIK, kota...';
-      quickSearch.setAttribute('aria-label', nav === 'record_penjualan' ? 'Cari record penjualan' : nav === 'pembayaran' ? 'Cari pembayaran' : 'Cari pelanggan');
+      const petunjuk = {
+        record_penjualan: 'Cari penjualan: nama, WA, invoice, paket, kegiatan, status...',
+        pembayaran: 'Cari pembayaran: nama, WA, invoice, kwitansi, paket, kegiatan...',
+        pelanggan: 'Cari nama, No. WA, email, NIK, kota...',
+        webinar: 'Cari kegiatan: nama, judul panggilan, brand, jenis, bulan...',
+        dp_penjualan: 'Cari DP: nama, WA, metode, rekening, keterangan...',
+        refund_penjualan: 'Cari refund: nama, WA, invoice, keterangan...'
+      }[nav] || 'Cari...';
+      quickSearch.placeholder = '🔎 ' + petunjuk;
+      quickSearch.setAttribute('aria-label', petunjuk);
       document.getElementById('dashboardSection').classList.toggle('hidden', meta.showCrud);
       document.getElementById('crudSection').classList.toggle('hidden', !meta.showCrud);
       if (!meta.showCrud) renderDashboard(); else renderTable();
@@ -2962,10 +2969,13 @@
     document.getElementById('reloadBtn').addEventListener('click', async () => { colState = { sortKey: null, sortDir: 'asc', filters: {} }; saveColState(currentNav); activeMenuColKey = null; document.querySelectorAll('.column-filter-popover').forEach(x => x.remove()); muatTerakhir = 0; await refreshAllCaches(); await navigateTo(currentNav, true); showToast('success', 'Data dimuat ulang dan semua filter dilepas.', 2500); });
     let pelangganQuickSearchTerm = '';
     let jedaCariPelanggan = null;
+    const MENU_CARI = ['pelanggan', 'webinar', 'record_penjualan', 'pembayaran', 'dp_penjualan', 'refund_penjualan'];
+    const cariPerMenu = {};
     document.getElementById('pelangganQuickSearch').addEventListener('input', e => {
+      cariPerMenu[currentNav] = e.target.value;
       pelangganQuickSearchTerm = String(e.target.value || '').trim().toLocaleLowerCase('id');
       clearTimeout(jedaCariPelanggan);
-      jedaCariPelanggan = setTimeout(() => { if (['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) renderTable(); }, 200);
+      jedaCariPelanggan = setTimeout(() => { if (MENU_CARI.includes(currentNav)) renderTable(); }, 200);
     });
     document.getElementById('mobileMenuBtn').addEventListener('click', () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebarOverlay').classList.toggle('show'); });
     document.getElementById('sidebarOverlay').addEventListener('click', () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebarOverlay').classList.remove('show'); });
@@ -3182,10 +3192,15 @@
       if (currentNav === 'record_penjualan') rows = rows.map(g => ({ ...g, jam_bayar: jamPenjualan(g), _tipe: teksTipe(g) }));
       if (currentNav === 'pembayaran') rows = rows.map(p => ({ ...p, _tipe: teksTipe(p) }));
       rows = applyManualOrder(rows, currentNav);
-      if (pelangganQuickSearchTerm && ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav)) {
+      if (pelangganQuickSearchTerm && MENU_CARI.includes(currentNav)) {
         const cocok = values => values.some(v => String(v ?? '').toLocaleLowerCase('id').includes(pelangganQuickSearchTerm));
         rows = rows.filter(r => {
           if (currentNav === 'pelanggan') return cocok([r.nama_lengkap_gelar, r.nomor_wa, r.nomor_wa_lain, r.email_plataran, r.nik, r.kota_domisili, r.asal_instansi, r.label_profesi, r.spesialis]);
+          if (currentNav === 'webinar') return cocok([r.nama_webinar, r.judul_panggilan, r.brand, r.jenis_kegiatan, r.bulan, r.status_arsip, r.tanggal_mulai]);
+          if (currentNav === 'dp_penjualan' || currentNav === 'refund_penjualan') {
+            const t = transaksiList.find(x => x.id === r.transaksi_id), wa = r.nomor_wa || t?.nomor_wa || '', c = pelangganMapByWa.get(normalizeWa(wa));
+            return cocok([c?.nama_lengkap_gelar, wa, c?.email_plataran, t?.kode_transaksi, r.metode, r.rekening_tujuan, r.keterangan, r.status, r.nominal, r.tanggal_dp, r.tanggal_refund]);
+          }
           const trxId = currentNav === 'pembayaran' ? r.transaksi_id : null;
           const grp = currentNav === 'pembayaran' ? findGroupByTrxId(trxId) : r;
           const wa = r.nomor_wa || grp?.nomor_wa || '';
@@ -3540,7 +3555,7 @@
     function inDateRange(val, start, end) { if (!val) return true; const d = String(val).slice(0, 10); if (start && d < start) return false; if (end && d > end) return false; return true; }
     function getExportSpec() {
       // Bila tabel sedang difilter/dicari, yang diekspor hanya baris hasil filter (urutan sama dengan layar)
-      const tersaring = Object.values(colState.filters).some(v => v?.length) || (pelangganQuickSearchTerm && ['pelanggan', 'record_penjualan', 'pembayaran'].includes(currentNav));
+      const tersaring = Object.values(colState.filters).some(v => v?.length) || (pelangganQuickSearchTerm && MENU_CARI.includes(currentNav));
       const sumber = semua => tersaring ? currentRowsCache : semua;
       const start = document.getElementById('expStartDate').value || '', end = document.getElementById('expEndDate').value || '';
       if (currentNav === 'pelanggan') return { title: 'Data Pelanggan', numCols: [], rows: sumber(pelangganList).filter(p => inDateRange(p.created_at, start, end)).map((p, i) => ({ No: i + 1, Nama: p.nama_lengkap_gelar, 'No. WA': [p.nomor_wa, p.nomor_wa_lain].filter(Boolean).join(', '), NIK: p.nik || '', Email: p.email_plataran || '', Umur: p.usia ?? '', Kota: normalizeKotaDomisili(p.kota_domisili), Instansi: p.asal_instansi, Profesi: p.label_profesi })) };
@@ -5836,5 +5851,56 @@ function ringkasKegiatan(id) {
   };
 })();
 </script>
+  <script>
+  // Semua dropdown bisa dicari: klik atau mulai mengetik, lalu pilih dari saran.
+  (function () {
+    let kotak = null, asal = null;
+    const tutup = () => { kotak?.remove(); kotak = null; asal = null; };
+    const bisaDicari = el => el instanceof HTMLSelectElement && !el.disabled && !el.multiple && el.id !== 'pgSize';
+    function buka(sel, awal = '') {
+      tutup(); asal = sel;
+      kotak = document.createElement('div');
+      kotak.style.cssText = 'position:fixed;z-index:10000;background:var(--card);color:var(--ink);border:1px solid #94a3b8;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;gap:6px;';
+      const cari = document.createElement('input'), daftar = document.createElement('div');
+      cari.type = 'text'; cari.placeholder = 'Ketik untuk mencari...'; cari.autocomplete = 'off'; cari.value = awal;
+      daftar.style.cssText = 'overflow:auto;max-height:220px;';
+      kotak.append(cari, daftar); document.body.appendChild(kotak);
+      let hasil = [], aktif = 0;
+      const pilih = o => { const el = asal; tutup(); if (!o) return; el.value = o.value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.focus(); };
+      const sorot = () => Array.from(daftar.children).forEach((d, i) => { d.style.background = i === aktif ? 'rgba(59,130,246,.18)' : ''; if (i === aktif) d.scrollIntoView({ block: 'nearest' }); });
+      const gambar = () => {
+        const q = cari.value.trim().toLocaleLowerCase('id');
+        hasil = Array.from(sel.options).filter(o => !o.disabled && o.text.toLocaleLowerCase('id').includes(q));
+        aktif = Math.max(0, q ? 0 : hasil.findIndex(o => o.value === sel.value));
+        daftar.replaceChildren(...hasil.map(o => { const d = document.createElement('div'); d.textContent = o.text; d.style.cssText = 'padding:8px 10px;border-radius:6px;cursor:pointer;font-size:13px;'; d.addEventListener('mousedown', e => { e.preventDefault(); pilih(o); }); return d; }));
+        if (!hasil.length) daftar.textContent = 'Tidak ditemukan';
+        sorot();
+      };
+      cari.addEventListener('input', gambar);
+      cari.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hasil.length) aktif = (aktif + (e.key === 'ArrowDown' ? 1 : -1) + hasil.length) % hasil.length; sorot(); }
+        else if (e.key === 'Enter') { e.preventDefault(); pilih(hasil[aktif]); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tutup(); sel.focus(); }
+        else if (e.key === 'Tab') tutup();
+      });
+      const r = sel.getBoundingClientRect(), lebar = Math.min(Math.max(r.width, 260), innerWidth - 16);
+      kotak.style.width = lebar + 'px';
+      kotak.style.left = Math.max(8, Math.min(r.left, innerWidth - lebar - 8)) + 'px';
+      gambar();
+      const tinggi = kotak.offsetHeight;
+      kotak.style.top = (r.bottom + tinggi + 4 > innerHeight && r.top > tinggi ? r.top - tinggi - 4 : r.bottom + 4) + 'px';
+      cari.focus();
+    }
+    document.addEventListener('mousedown', e => {
+      if (bisaDicari(e.target)) { e.preventDefault(); asal === e.target ? tutup() : buka(e.target); }
+      else if (kotak && !kotak.contains(e.target)) tutup();
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (!bisaDicari(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1 || e.key === 'Enter') { e.preventDefault(); buka(e.target, e.key.trim().length === 1 ? e.key : ''); }
+    }, true);
+    addEventListener('scroll', e => { if (kotak && !kotak.contains(e.target)) tutup(); }, true);
+  })();
+  </script>
 </body>
 </html>
